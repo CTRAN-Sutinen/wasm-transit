@@ -684,9 +684,11 @@ impl Names<'_> {
             }
         }
         match (l.quantity, l.over) {
-            (Quantity::DaysWorked | Quantity::Rest, Window::Run) => return Err(format!(
+            (Quantity::DaysWorked | Quantity::Rest, Window::Run) => {
+                return Err(format!(
                 "{what} spans days, so it is limited over a rolling 24 hours or a week, not a run"
-            )),
+            ))
+            }
             (
                 Quantity::Piece | Quantity::Pieces | Quantity::Gap,
                 Window::Rolling24h | Window::Week,

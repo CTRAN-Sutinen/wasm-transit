@@ -31,7 +31,8 @@ pub use stats::{network_stats, NetworkStats, RouteStats, StopStats};
 mod findings;
 pub use findings::{
     hub_connections, network_findings, route_frequency, CostlyMiss, FindingParams, FrequencyHole,
-    HoleRow, LongWait, WaitRow, RouteConnections, NetworkFindings, RouteFrequency, RouteFrequencyRow,
+    HoleRow, LongWait, NetworkFindings, RouteConnections, RouteFrequency, RouteFrequencyRow,
+    WaitRow,
 };
 
 mod coverage;
@@ -46,8 +47,10 @@ pub use coverage::{
 
 mod calendar;
 use calendar::service_type_summaries;
-pub use calendar::{day_types, plan_compare, service_type_overview, type_coverage, DayTypeGroup,
-CombinationCoverage, DayType, DayTypeComparison};
+pub use calendar::{
+    day_types, plan_compare, service_type_overview, type_coverage, CombinationCoverage, DayType,
+    DayTypeComparison, DayTypeGroup,
+};
 
 mod stops;
 pub use stops::{stop_gaps, StopGaps, StopHourGaps, StopWait};
@@ -55,7 +58,7 @@ pub use stops::{stop_gaps, StopGaps, StopHourGaps, StopWait};
 mod transfers;
 pub use transfers::{
     hourly_trips, longest_waits, missed_connections, route_overlap, timed_transfers, HourlyTrips,
-    HourlyTypeTrips, MissedConnection, TransferWindow, RouteOverlap, TimedTransfer
+    HourlyTypeTrips, MissedConnection, RouteOverlap, TimedTransfer, TransferWindow,
 };
 
 mod detail;
