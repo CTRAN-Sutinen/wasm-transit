@@ -1,0 +1,4 @@
+exclude_globs = [
+  "crates/generator/**",
+  "crates/fixtures/**"
+]
