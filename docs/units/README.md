@@ -97,6 +97,12 @@ work; a group is only a way to find them.
 |---|---|
 | [ui-disruptions.md](ui-disruptions.md) | running today's service through disruptions and telling riders: late buses, detours drawn and proposed, today's cancels, internal notes, the agency's service alerts and what has none |
 
+### The hosts
+
+| unit | what it is |
+|---|---|
+| [one-ts-host.md](one-ts-host.md) | the browser and caps-run as one TypeScript host: one module core, one engine core, caps-run in TypeScript on it, typed ops in the runner and its gates |
+
 ### The code the agency owns
 
 | unit | what it is |
