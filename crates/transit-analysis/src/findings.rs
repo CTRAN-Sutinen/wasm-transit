@@ -452,6 +452,7 @@ pub struct RouteFrequencyRow {
     pub route_id: String,
     pub name: String,
     pub headway_stop: Option<String>,
+    pub headway_stop_name: Option<String>,
     pub hours: Vec<RouteHourGaps>,
     pub stats: RouteStats,
 }
@@ -541,6 +542,7 @@ pub fn route_frequency(net: &Network, members: &[String]) -> Option<RouteFrequen
                     .map_or(route_id.clone(), |r| r.label().to_string()),
                 stats: stats.remove(&route_id)?,
                 route_id,
+                headway_stop_name: net.stops.get(&stop).map(|s| s.name.clone()),
                 headway_stop: Some(stop),
                 hours,
             })

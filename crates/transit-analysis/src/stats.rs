@@ -63,6 +63,7 @@ pub struct RouteStats {
     /// runs.
     pub typical_headway_secs: Option<u32>,
     pub headway_stop: Option<String>,
+    pub headway_stop_name: Option<String>,
     pub revenue_hours: f64,
     pub revenue_miles: f64,
 }
@@ -173,6 +174,9 @@ fn stats_fold(net: &Network, include: impl Fn(&str) -> bool, date: Date) -> Netw
             last_arrival_secs: route_last.get(route_id).copied(),
             typical_headway_secs: typical,
             headway_stop: busiest.map(|(stop, _)| stop.clone()),
+            headway_stop_name: busiest
+                .and_then(|(stop, _)| net.stops.get(stop))
+                .map(|s| s.name.clone()),
             revenue_hours: *route_runtime.get(route_id).unwrap_or(&0) as f64 / 3600.0,
             revenue_miles: *route_meters.get(route_id).unwrap_or(&0.0) / METERS_PER_MILE,
         });

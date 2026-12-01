@@ -197,7 +197,7 @@ export const SESSIONS = [
   }],
   ["analysis: routes 10 and 20 share A to B (QAF-22)", () => {
     has(caps(["analysis", "--op", LOAD, "--op", '{"op":"route_overlap","network_hash":"$load_network.network_hash","date":"2026-10-23"}']).stdout,
-      '"a":"10","b":"20","shared_stops":2,"shared_segments":1,"stack_stop":"A","stack_departures":3');
+      '"a":"10","b":"20","shared_stops":2,"shared_segments":1,"stack_stop":"A","stack_stop_name":"Main & 1st","stack_departures":3');
   }],
   ["analysis: the timed transfer at A under a 25-minute window (QAF-27)", () => {
     has(caps(["analysis", "--op", LOAD, "--op", '{"op":"timed_transfers","network_hash":"$load_network.network_hash","date":"2026-10-23","stop_id":"A","window":{"min_secs":60,"max_secs":1500}}']).stdout,

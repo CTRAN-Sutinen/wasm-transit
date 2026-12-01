@@ -27,7 +27,7 @@ Trust what you check over what this file says.
    `cargo install --force --git https://github.com/ssutinen/cartograph`
    The same command updates an installed carto to the latest commit.
 2. Run `carto index` at the repo root. It reads `.carto.toml` and
-   writes `.carto/graph.db` in 15 to 40 seconds. `.carto/` is ignored
+   writes `.carto/graph.db` in about 15 seconds. `.carto/` is ignored
    by git. It also holds `.carto/sources/`, a copy of every file as of
    the last index, so `grep -r` from the root finds each match twice,
    and finds files that are deleted. Use `rg` or `git grep`, which skip
@@ -51,10 +51,12 @@ empty answer, not an error.
 | What is this name's id? | `carto query search <name> --kind symbol --limit 5` |
 | Where is the risk (complexity times churn)? | `carto query hotspots` |
 
-Which tests call a symbol, which docs name it, and which files change
-together with a file:
+Which tests reach a symbol, which docs name it, and which files change
+together with a file. `coverage` follows calls transitively, so it
+picks the test files to run for a narrow change:
 
 ```sh
+carto query coverage <id> | jq -r .id
 carto query deps <id> --in --type calls | jq 'select(.id | startswith("test:"))'
 carto query deps <id> --in --type references | jq 'select(.id | startswith("doc:"))'
 carto query cochange --top 100000 | jq 'select(.a == "<path>" or .b == "<path>")'
@@ -75,6 +77,24 @@ loosely and puts the exact name first, so check the first result. Use
 `cochange` reads the git history at index time. The files that change
 with a source file include the docs that describe it, so it helps with
 the documentation sweep (`.claude/skills/doc-sweep/SKILL.md`).
+
+## Record a test run
+
+carto folds test runs into `.carto/observed.db` as evidence, beside
+the graph. Pipe the output of the tests that `coverage` picked through
+the adapter, then record and merge:
+
+```sh
+cargo test -p <crate> --test <file> > "$TMPDIR/run.txt" 2>&1
+carto trace adapt cargo-test --input "$TMPDIR/run.txt"
+carto trace record --check && carto trace merge
+carto query observed test:<path>::<name>
+```
+
+The cargo-test adapter records that each test ran, and whether it
+passed. It records no calls, so `coverage <id> --observed` answers
+`zero-observed`. Function-level evidence needs `cargo llvm-cov`, which
+builds into its own target directory: ask the user first.
 
 To show a person the graph, run `node tools/code-map.mjs` after
 `carto index`. It writes `.carto/dist/map.html`, one offline page with
@@ -123,25 +143,26 @@ current state.
 
 ## Known gaps
 
-Last checked against cartograph b9a5fb6 on 2026-12-01, by comparing
-carto's callers with grep on a sample of functions. When you find a
-gap fixed, delete its line. When you find a new gap, add it with the
-commit that you checked. `carto version` does not name the commit.
-This command shows the commit of the installed build:
-`grep cartograph ~/.cargo/.crates.toml`
+Last checked against cartograph 0.5.0 (ae42dad) on 2026-12-01, by
+comparing carto's callers with grep on a sample of functions. When you
+find a gap fixed, delete its line. When you find a new gap, add it
+with the commit that you checked. `carto version` prints the commit.
 
 - Go: none found.
-- Rust: calls inside macro arguments (`assert_eq!`, `prop_assert_eq!`,
-  `json!`, `vec!`, `proptest!` parameters) have no edge.
-- Rust: a bare call to a name that a `use` line imports through a
-  re-export (`pub use m::f` at a crate root) has no edge. A full path
-  (`transit_log::receive(...)`) resolves.
-- TypeScript: a call inside a `const` or `let` initializer has no edge
-  (`const x = await f()`). Most calls in `web/` take this form, so use
-  grep for callers there.
-- Svelte: calls in markup (`{f(x)}`, `onclick={() => f()}`) have no
-  edge.
-- TypeScript: a method call such as `Math.round(x)` can match a
-  function of the same name in a module that the file imports from.
-- `coverage <id>` can answer empty when tests call the symbol. Use the
-  `deps` query for tests in "Ask".
+- Rust: a call in a `proptest!` parameter strategy (`a in lat()`) has
+  no edge, and is not counted in `unresolved_sites`.
+- Rust: a call to a local closure (`let record = |..| ..; record(..)`)
+  can match a function of the same name in another crate, even a
+  private one in a `#[cfg(test)]` module. The edge is `inferred`, with
+  reason `imported-name-match`.
+- Svelte: a call in markup has an edge from the `.svelte` file, not
+  from a function in it.
+- `search` answers `id`, `kind`, a lowercased `label`, and `score`,
+  with no `path`. Filter on `.id`. It does not index struct fields:
+  use `rg` for a field name.
+- `trace adapt cargo-test` matches a test by its bare name, so a name
+  that more than one crate uses (`json_seam_round_trips_the_tagged_form`)
+  stays unresolved.
+- `coverage <id> --observed` with no call evidence prints its
+  `zero-observed` line and then a second line saying `observed: true`.
+  Trust the first.

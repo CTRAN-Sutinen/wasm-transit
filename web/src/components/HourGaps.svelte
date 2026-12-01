@@ -29,7 +29,7 @@
     <h2>Gaps by hour</h2>
     <span class="muted">
       {row?.headway_stop
-        ? `at its busiest stop (${row.headway_stop}), both directions`
+        ? `at its busiest stop (${row.headway_stop_name || row.headway_stop}), both directions`
         : ""} · bar: shortest to longest, tick: median
     </span>
   </header>

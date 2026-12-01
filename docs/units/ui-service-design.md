@@ -97,8 +97,7 @@ open), `layer`, `coverage-params`.
   `service_type_compare` per plan pair, a host loop today).
 - **Network**: the day profile stacked by member type.
 - **Coverage**: stops drawn served or frequent within the window.
-- **Corridors**: shared segments drawn on a map; the stop where a
-  corridor's departures stack, by name (QAF-102).
+- **Corridors**: shared segments drawn on a map.
 - **Links**: a route, a stop, or a corridor opens in service-change
   on the same plan.
 

@@ -134,14 +134,6 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   `retime_trip` 755845 to 58560 then answers `layover_infeasible`
   (600 s where 780 is required). In the UI: Route 006, Edit, Running
   time; Proposal, "Hold trip 755845 until 16:16".
-- **QAF-102 OP GAP** — analysis answers name a stop by id only:
-  `route_overlap`'s `stack_stop` and `route_frequency`'s
-  `headway_stop` carry no name, so CorridorTable shows "2847" and
-  HourGaps "busiest stop (2231)"; the name is a join the host may
-  not make.
-  Pin: `caps-run analysis` `route_overlap` on a C-TRAN weekday; the
-  Hubs view's corridor table.
-
 - **QAF-103 OP GAP** — a near miss is counted, and a count punishes
   more service: added trips make more arrivals that just miss
   something, so `missed_connections` rows and `network_findings`'

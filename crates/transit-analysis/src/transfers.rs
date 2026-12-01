@@ -147,6 +147,7 @@ pub struct RouteOverlap {
     pub shared_stops: u32,
     pub shared_segments: u32,
     pub stack_stop: Option<String>,
+    pub stack_stop_name: Option<String>,
     pub stack_departures: u32,
 }
 
@@ -214,6 +215,7 @@ pub fn route_overlap(net: &Network, date: Date) -> Vec<RouteOverlap> {
                 b: ids[j].clone(),
                 shared_stops: shared.len() as u32,
                 shared_segments,
+                stack_stop_name: net.stops.get(&stack_stop).map(|s| s.name.clone()),
                 stack_stop: Some(stack_stop),
                 stack_departures,
             });

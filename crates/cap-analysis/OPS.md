@@ -11,7 +11,7 @@ Every route of the document is a row, sorted by id. A route with no service on t
 Each route row carries:
 
 - `revenue_hours` and `revenue_miles`: the per-route cost basis. Every cost model is per hour and per mile. Average operating speed follows from the two.
-- its headway: the median gap between departures at its busiest stop. `headway_stop` says which stop. Arrivals never count.
+- its headway: the median gap between departures at its busiest stop. `headway_stop` says which stop, and `headway_stop_name` gives its name. Arrivals never count.
 
 `include_routes`, `include_stops`, and `include_service_types` (default true) shape the response. A false value empties the corresponding list. The day-shape question then answers in under a KiB.
 
@@ -107,7 +107,7 @@ Each pair has:
 
 - the shared stops.
 - the shared segments. A segment is a pair of consecutive stops that both routes run, in the same order. This is the corridor proper.
-- the shared stop where the pair's departures stack highest. `stack_stop` names it, with the combined count. Ties go to the lowest stop id.
+- the shared stop where the pair's departures stack highest. `stack_stop` is its id and `stack_stop_name` its name, with the combined count. Ties go to the lowest stop id.
 
 For example, the op answers where the Vine Green and Red run together, instead of leaving the planner to infer it.
 
@@ -210,7 +210,7 @@ The answer is null when the members never run together.
 
 Answers one service combination's frequency grid, by `members`. It covers every route that departs under the combination. These are the routes the members' `service_type_detail` pools, in route id order.
 
-The op reads each route at its headway stop hour by hour. The headway stop has the most departures, and the lowest id on a tie. It is `service_type_detail`'s `headway_stop`. For each hour the row has:
+The op reads each route at its headway stop hour by hour. The headway stop has the most departures, and the lowest id on a tie. It is `service_type_detail`'s `headway_stop`, with its name in `headway_stop_name`. For each hour the row has:
 
 - every departure in the hour.
 - the shortest, longest, and median gap between distinct departure times that start in the hour. The median is null below four gaps.

@@ -44,7 +44,7 @@
                   class="stop"
                   onclick={() => onstop(o.stack_stop!)}
                 >
-                  {o.stack_stop}
+                  {o.stack_stop_name || o.stack_stop}
                 </button>{/if}
             </td>
             <td class="n">{o.stack_departures}</td>

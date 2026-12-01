@@ -304,6 +304,7 @@ proptest! {
                     }
                 }
                 prop_assert_eq!(route.headway_stop.as_ref(), busiest.map(|(s, _)| s), "route {} headway stop", route.route_id);
+                prop_assert_eq!(route.headway_stop_name.as_ref(), busiest.map(|(s, _)| &net.stops[s].name), "route {} headway stop's name", route.route_id);
                 let typical = busiest.and_then(|(stop, _)| {
                     let mut times = route_departures[&(route.route_id.clone(), stop.clone())].clone();
                     times.sort();
@@ -1124,6 +1125,7 @@ proptest! {
             prop_assert_eq!(row.shared_stops, exp.2, "{} + {} stops", row.a, row.b);
             prop_assert_eq!(row.shared_segments, exp.3, "{} + {} segments", row.a, row.b);
             prop_assert_eq!(row.stack_stop.as_deref(), Some(exp.4.as_str()), "{} + {} stack stop", row.a, row.b);
+            prop_assert_eq!(row.stack_stop_name.as_deref(), Some(net.stops[&exp.4].name.as_str()), "{} + {} stack stop's name", row.a, row.b);
             prop_assert_eq!(row.stack_departures, exp.5, "{} + {} stack", row.a, row.b);
         }
     }
@@ -1388,6 +1390,7 @@ proptest! {
                 prop_assert_eq!(row.headway_stop.as_deref(), Some(stop.as_str()), "{} headway stop", row.route_id);
                 let stats = detail.routes.iter().find(|r| r.route_id == row.route_id).expect("the detail lists it");
                 prop_assert_eq!(&row.headway_stop, &stats.headway_stop, "the detail's headway stop");
+                prop_assert_eq!(row.headway_stop_name.as_deref(), Some(net.stops[&stop].name.as_str()), "{} headway stop's name", row.route_id);
                 prop_assert_eq!(
                     (row.stats.trips, row.stats.first_start_secs, row.stats.last_arrival_secs, row.stats.typical_headway_secs),
                     (stats.trips, stats.first_start_secs, stats.last_arrival_secs, stats.typical_headway_secs)
