@@ -80,3 +80,6 @@ crates/*/bindings/
 /deploy/
 
 /exports/
+
+mutants.out/
+mutants.out.old/
