@@ -78,3 +78,5 @@ crates/*/bindings/
 # An operator's deployment folder (DEPLOYMENTS.md): live-feed addresses,
 # Cloudflare settings, and each app's site/. Never committed.
 /deploy/
+
+/exports/
