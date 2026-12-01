@@ -5,7 +5,7 @@
   type TabItem = { id: string; label?: string };
   let {
     items,
-    selected,
+    selected = $bindable(),
     onchange,
     label = "",
     testid = "",

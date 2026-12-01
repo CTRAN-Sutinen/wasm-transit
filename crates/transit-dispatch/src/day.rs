@@ -1,7 +1,6 @@
-#[cfg(feature = "bindings")]
 use crate::{
     cancel_day, materialize, patch_day, Diversion, EditRecord, MaterializedTrip, Network,
-    TripCancel,
+    TripCancel
 };
 use transit_date::Date;
 

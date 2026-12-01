@@ -10,7 +10,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use transit_date::Date;
 use transit_network::Network;
 
-#[cfg(feature = "bindings")]
 
 /// Provisional thresholds (D-136).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, serde::Deserialize)]
