@@ -24,6 +24,8 @@ An entry that does not read, that names another log or another `seq` than its ke
 
 The answer is the last `seq`, the `records` by kind and id (each `{version, value}`, what each kind's `log_document` assembles), and the `checkpoint` at that `seq`, canonically serialized, which a host may store.
 
+A log whose boundary moved ends in a seal: an entry that changes no record and names, for each kind the fold holds, the log that continues it (`continues`), the hash of the fold at the entry before it (`checkpoint`), and the kind table that the log that continues it follows (`kind_table`). The fold stops at the seal. Its answer names it in `sealed` (`{seq, seal}`), and every entry after it is quarantined, naming the logs that continue it. A seal that names another fold, leaves a kind with no log, continues a kind in the log it seals, or changes a record is quarantined. `compose` over a sealed fold is refused, naming the logs that continue it.
+
 ## revert
 
 Answer the entry that reverts entry `target`. Each record that entry changed goes back to its state before the entry. A record the entry created leaves the fold, and the log keeps every state of it.
@@ -37,6 +39,10 @@ The answer's `states` gives each record the revert writes back, with its state n
 ## close_gap
 
 Answer the entry that closes a gap in a log: no changes, and the cause in `header.intent.note`, which is required. The host creates it at the missing `seq`, and writes to the log go on.
+
+## seal
+
+Answer the seal that ends a log: the entry at the fold's `seq` plus one that names, for each kind of the log, the log that continues it (`continues`), and the kind table that the log that continues it follows (`kind_table`). The seal names the hash of the fold `checkpoint` it ends (absent: the empty log). It is refused when `continues` leaves out a kind the fold holds, or names the log it seals, or when the fold is sealed already. The host creates it as any entry, so it races a write: it lands at the next seq, or a write lands first and the host asks again. After it, the host refuses every write to the log and serves its reads.
 
 ## references
 

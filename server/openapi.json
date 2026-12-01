@@ -955,7 +955,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1076,7 +1076,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1203,7 +1203,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1311,7 +1311,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1480,7 +1480,7 @@
             }
           },
           "409": {
-            "description": "A correction names an event another writer changed since (`conflict` is its id, `op` the op), or a record the write changes was changed by an entry after `read_seq` (`conflict` is its kind and id, and `overlap` names it and that entry).",
+            "description": "A correction names an event another writer changed since (`conflict` is its id, `op` the op), or a record the write changes was changed by an entry after `read_seq` (`conflict` is its kind and id, and `overlap` names it and that entry). Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1514,6 +1514,26 @@
                     "seq": {
                       "type": "integer",
                       "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -1556,7 +1576,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1677,7 +1697,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1804,7 +1824,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1857,7 +1877,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "The entries after `since`, the log's head, its gaps, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
+                  "description": "The entries after `since`, the log's head, its gaps, its seal, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
                   "properties": {
                     "log": {
                       "type": "string"
@@ -1870,6 +1890,23 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+                      "properties": {
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -1932,7 +1969,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2100,7 +2137,7 @@
             }
           },
           "409": {
-            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry.",
+            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry. Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2134,6 +2171,26 @@
                     "seq": {
                       "type": "integer",
                       "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -2176,7 +2233,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2229,7 +2286,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "The entries after `since`, the log's head, its gaps, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
+                  "description": "The entries after `since`, the log's head, its gaps, its seal, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
                   "properties": {
                     "log": {
                       "type": "string"
@@ -2242,6 +2299,23 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+                      "properties": {
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -2304,7 +2378,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2468,7 +2542,7 @@
             }
           },
           "409": {
-            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry.",
+            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry. Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2502,6 +2576,26 @@
                     "seq": {
                       "type": "integer",
                       "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -2544,7 +2638,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -5341,7 +5435,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -5468,7 +5562,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -6287,6 +6381,23 @@
                 "reason"
               ]
             }
+          },
+          "sealed": {
+            "type": "object",
+            "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "continues": {
+                "type": "object",
+                "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+              }
+            },
+            "required": [
+              "seq",
+              "continues"
+            ]
           }
         },
         "required": [
@@ -6389,6 +6500,23 @@
                 "reason"
               ]
             }
+          },
+          "sealed": {
+            "type": "object",
+            "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "continues": {
+                "type": "object",
+                "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+              }
+            },
+            "required": [
+              "seq",
+              "continues"
+            ]
           }
         },
         "required": [
@@ -6510,6 +6638,23 @@
           "frozen_versions_hash": {
             "type": "string",
             "description": "The frozen versions the fold holds."
+          },
+          "sealed": {
+            "type": "object",
+            "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "continues": {
+                "type": "object",
+                "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+              }
+            },
+            "required": [
+              "seq",
+              "continues"
+            ]
           }
         },
         "required": [

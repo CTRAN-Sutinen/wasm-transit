@@ -72,6 +72,33 @@
         "op"
       ],
       "type": "object"
+    },
+    "Seal": {
+      "additionalProperties": true,
+      "description": "The last entry of a log whose boundary moved\n(`docs/units/log-boundaries.md`). It changes no record.",
+      "properties": {
+        "checkpoint": {
+          "description": "The hash of the fold at the entry before the seal, so the start entry\nnames exactly what it copied.",
+          "type": "string"
+        },
+        "continues": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each kind the fold holds at the seal, and the log that continues it.",
+          "type": "object"
+        },
+        "kind_table": {
+          "description": "The kind table that the start entries follow.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "continues",
+        "checkpoint",
+        "kind_table"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -113,6 +140,17 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "seal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Seal"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Present only in a log's last entry."
     },
     "seq": {
       "format": "uint64",

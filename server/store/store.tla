@@ -22,6 +22,13 @@
    A process may crash between any two steps and restart with an empty
    cache.
 
+   A seal ends a log (docs/units/log-boundaries.md). It is created as any
+   record: base+1 if absent, so it races a commit, and lands at the next
+   seq or after the commit that won. Before every create, the engine
+   reads the record at its base, and refuses to write after a seal.
+   With SealGuard = FALSE (no read of the base) TLC finds a commit that
+   lands after the seal, against SealIsLast.
+
    A GC pass:
      List    — snapshot the records' blobs and the aged, unreferenced
                blobs (the candidates; age past the grace is Tick);
@@ -47,7 +54,10 @@ CONSTANTS
     Procs,          \* the server processes sharing the bucket
     Hashes,         \* the finite set of blob hashes
     MaxSeq,         \* bound on the pointer's records
-    Restore         \* TRUE: GC trashes and settles; FALSE: GC deletes outright
+    Restore,        \* TRUE: GC trashes and settles; FALSE: GC deletes outright
+    SealGuard       \* TRUE: a create reads its base and refuses after a seal
+
+Sealed == "seal"    \* a seal's `to`: it names no blob
 
 NoRec == [from |-> "-", to |-> "-"]
 
@@ -74,11 +84,14 @@ vars == <<blobs, aged, trash, recs, cache, pc, want, base, gcpc, cand, broken>>
 Seqs == 1..MaxSeq
 top == Cardinality({i \in Seqs : recs[i] /= NoRec})
 HashAt(s) == IF s = 0 THEN "" ELSE recs[s].to
-named == {recs[i].to : i \in {j \in Seqs : recs[j] /= NoRec}}
+named == {recs[i].to : i \in {j \in Seqs : recs[j] /= NoRec}} \ {Sealed}
+IsSeal(s) == s > 0 /\ recs[s] /= NoRec /\ recs[s].to = Sealed
+(* The engine's read before a create: the record at the base is a seal. *)
+SealedAt(s) == SealGuard /\ IsSeal(s)
 
 TypeOK ==
     /\ blobs \subseteq Hashes /\ aged \subseteq blobs /\ trash \subseteq Hashes
-    /\ recs \in [Seqs -> [from : Hashes \cup {"", "-"}, to : Hashes \cup {"-"}]]
+    /\ recs \in [Seqs -> [from : Hashes \cup {"", "-", Sealed}, to : Hashes \cup {"-", Sealed}]]
     /\ cache \in [Procs -> 0..MaxSeq]
     /\ pc \in [Procs -> {"idle", "blob", "rec", "check"}]
     /\ want \in [Procs -> Hashes \cup {"-"}]
@@ -133,7 +146,7 @@ PutBlob(p) ==
 Record(p) ==
     /\ pc[p] = "rec"
     /\ LET s == base[p] + 1 IN
-       IF recs[s] = NoRec
+       IF recs[s] = NoRec /\ ~SealedAt(base[p])
          THEN /\ recs' = [recs EXCEPT ![s] = [from |-> HashAt(base[p]), to |-> want[p]]]
               /\ cache' = [cache EXCEPT ![p] = s]
               /\ pc' = [pc EXCEPT ![p] = "check"]
@@ -150,6 +163,19 @@ Check(p) ==
          ELSE blobs' = blobs \cup {want[p]}
     /\ pc' = [pc EXCEPT ![p] = "idle"]
     /\ UNCHANGED <<aged, trash, recs, cache, want, base, gcpc, cand, broken>>
+
+(* Seal the log: create record cache+1 if absent, after reading the
+   record at the cache. A present key, or a seal there, ends the try. *)
+Seal(p) ==
+    /\ pc[p] = "idle"
+    /\ cache[p] < MaxSeq
+    /\ LET s == cache[p] + 1 IN
+       IF recs[s] = NoRec /\ ~SealedAt(cache[p])
+         THEN /\ recs' = [recs EXCEPT ![s] = [from |-> HashAt(cache[p]), to |-> Sealed]]
+              /\ cache' = [cache EXCEPT ![p] = s]
+         ELSE /\ cache' = [cache EXCEPT ![p] = top]
+              /\ UNCHANGED recs
+    /\ UNCHANGED <<blobs, aged, trash, pc, want, base, gcpc, cand, broken>>
 
 (* A crash: the process restarts with nothing cached. A crash after its
    record and before its Check leaves that record's blob to
@@ -215,7 +241,7 @@ GCCrash ==
 
 Next ==
     \/ \E p \in Procs :
-        \/ Refresh(p) \/ PutBlob(p) \/ Record(p) \/ Check(p) \/ Crash(p)
+        \/ Refresh(p) \/ PutBlob(p) \/ Record(p) \/ Check(p) \/ Crash(p) \/ Seal(p)
         \/ \E h \in Hashes : Begin(p, h)
     \/ \E h \in Hashes : Tick(h) \/ Trash(h)
     \/ List \/ Settle \/ Done \/ GCCrash
@@ -236,6 +262,7 @@ LogChained ==
    and one that crashed there (`store verify` reports it). *)
 RefsDurable ==
     \A i \in 1..top :
+        \/ IsSeal(i)
         \/ recs[i].to \in blobs \cup trash
         \/ \E p \in Procs : pc[p] = "check" /\ want[p] = recs[i].to
         \/ recs[i].to \in broken
@@ -245,6 +272,9 @@ RefsDurable ==
 AtRest ==
     (gcpc = "idle" /\ trash = {} /\ \A p \in Procs : pc[p] /= "check")
         => named \subseteq blobs \cup broken
+
+(* Nothing follows a seal. *)
+SealIsLast == \A i \in 1..top : IsSeal(i) => i = top
 
 (* A process's cache never runs ahead of the bucket. *)
 CacheBehind == \A p \in Procs : cache[p] <= top

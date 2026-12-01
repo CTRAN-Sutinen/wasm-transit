@@ -59,7 +59,8 @@ against one store's address (an operator's own bucket).
 - **Many processes, one bucket.** Several server processes may share
   one bucket. Each caches heads. Each reads at most 2 s behind another
   process's commit. The model (`store.tla`, `just spec`) checks
-  processes that share a bucket, with the offline collector beside them.
+  processes that share a bucket, with the offline collector beside them,
+  and a seal that races their commits: nothing lands after it.
   A Go test runs two server copies that write the same logs at the same
   time. Every write lands once, in one order, and both copies serve the
   same heads (`server/resilience_test.go`).

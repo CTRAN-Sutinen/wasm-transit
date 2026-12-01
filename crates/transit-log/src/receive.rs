@@ -246,6 +246,9 @@ pub fn receive(
     canonical: &dyn Fn(&Entry) -> Result<String, String>,
 ) -> Result<Received, transit_version::Refusal> {
     let fold = write.fold()?;
+    if let Some(sealed) = &fold.sealed {
+        return Err(sealed.refusal(&fold.log).into());
+    }
     // An unread entry that does not read is quarantined in the fold, so it
     // changed nothing that the write could overlap.
     let unread: Vec<Entry> = write

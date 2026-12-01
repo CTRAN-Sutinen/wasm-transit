@@ -694,6 +694,13 @@ body or an answer only where the behavior needs it.
   - `POST /logs/<log>` refuses a write that a record changed since the
     writer read it, and an op the log does not take. A key that landed
     answers before the ops run.
+  - A sealed log takes no write (`docs/FORMATS.md`, "The logs", rule
+    7). Its writes, a revert, and a close-gap answer 503 with
+    `Retry-After`, naming the log that continues it, so a page's outbox
+    keeps the write waiting through the move (D-240). A write whose
+    `read_seqs` names a sealed log answers 409 with `sealed` (the log,
+    its seq, and `continues`), so the page reads again. `GET
+    /logs/<log>` names the seal in `sealed`.
   - A kind's own route (the kind table's `post`) is one op of the kind's
     checking capability over the request's body: `POST /notes`
     (`write`), `POST /service-alerts` (`validate`), `POST

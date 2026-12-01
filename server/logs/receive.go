@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -66,14 +67,17 @@ func (ls *Logs) keyLanded(f *fold, key string) (int64, bool, error) {
 	return *composed.Landed, true, nil
 }
 
-// WriteFailed answers 503 for an unavailable bucket or a gap, because
-// nothing was written and the client can resend. Other errors use code.
+// WriteFailed answers 503 for an unavailable bucket, a gap, or a sealed
+// log, because nothing was written and the client can resend. A write to
+// a sealed log waits until the log that continues it starts (D-240).
+// Other errors use code.
 func WriteFailed(w http.ResponseWriter, err error, code int) {
 	var ge *store.GapError
+	var se *store.SealedError
 	switch {
 	case errors.Is(err, store.ErrUnavailable):
 		httpx.Fail(w, err, http.StatusServiceUnavailable)
-	case errors.As(err, &ge):
+	case errors.As(err, &ge), errors.As(err, &se):
 		w.Header().Set("Retry-After", strconv.Itoa(httpx.RetryAfterSecs))
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 	default:
@@ -149,6 +153,32 @@ func (ls *Logs) referenceFolds(f *fold, w Write, judged bool) (kinds json.RawMes
 		}
 	}
 	return t.Raw, read, now
+}
+
+// readSealed refuses a write that read a log that is sealed now: what it
+// read continues in another log, so the page reads again.
+func (ls *Logs) readSealed(w Write) (*Refusal, error) {
+	names := make([]string, 0, len(w.ReadSeqs))
+	for name := range w.ReadSeqs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if !store.ValidPointerName(name) {
+			continue
+		}
+		h, err := ls.store.LogHeadOf(name)
+		if err != nil {
+			return nil, err
+		}
+		if h.Sealed != nil {
+			return &Refusal{http.StatusConflict, map[string]any{
+				"conflict": "the " + name + " log was sealed",
+				"sealed":   map[string]any{"log": name, "seq": h.Sealed.Seq, "continues": h.Sealed.Continues},
+			}}, nil
+		}
+	}
+	return nil, nil
 }
 
 // ErrMoved is a write that found its log's head moved on every attempt.
@@ -237,6 +267,12 @@ func (ls *Logs) Receive(ctx context.Context, r *http.Request, l *Log, w Write, c
 		}
 		if len(f.gaps) > 0 {
 			return 0, false, got, nil, &store.GapError{Log: f.name, Gaps: f.gaps}
+		}
+		if f.sealed != nil {
+			return 0, false, got, nil, &store.SealedError{Log: f.name, Seal: *f.sealed}
+		}
+		if refusal, err := ls.readSealed(w); refusal != nil || err != nil {
+			return 0, false, got, refusal, err
 		}
 		intent := map[string]any{"op": w.Op}
 		for k, v := range map[string]string{"args_hash": w.ArgsHash, "key": w.Key, "note": w.Note} {

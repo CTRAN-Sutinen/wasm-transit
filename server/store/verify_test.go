@@ -233,3 +233,31 @@ func TestVerifyChecksTheHeadManifestsDocuments(t *testing.T) {
 		}
 	})
 }
+
+// A sealed log verifies, and a log that continues it with no entry yet is
+// a move waiting on its start. An entry after the seal is a break.
+func TestVerifyWalksASeal(t *testing.T) {
+	eachBackend(t, func(t *testing.T, b Backend) {
+		ctx := context.Background()
+		healthy(t, b)
+		b.Create(ctx, entryKey("disruptions", 1), entry(1, "w"), nil)
+		b.Create(ctx, entryKey("disruptions", 2), sealEntry(2), nil)
+		r, err := Verify(ctx, b)
+		if err != nil {
+			t.Fatalf("a sealed log verifies: %v", err)
+		}
+		if len(r.Seals) != 1 || r.Seals[0].Seq != 2 || fmt.Sprint(r.Seals[0].Waiting) != "[disruptions-2]" {
+			t.Fatalf("seals: %+v", r.Seals)
+		}
+		started := []byte(`{"kind":"log_entry","log":"disruptions-2","seq":1,"writer":"move"}`)
+		b.Create(ctx, entryKey("disruptions-2", 1), started, nil)
+		if r, err = Verify(ctx, b); err != nil || len(r.Seals[0].Waiting) != 0 {
+			t.Fatalf("after the start: %+v %v", r.Seals, err)
+		}
+		b.Create(ctx, entryKey("disruptions", 3), entry(3, "late"), nil)
+		var ve *VerifyError
+		if _, err := Verify(ctx, b); !errors.As(err, &ve) || !strings.Contains(ve.Reason, "after the seal at 2") {
+			t.Fatalf("an entry after the seal: %v", err)
+		}
+	})
+}

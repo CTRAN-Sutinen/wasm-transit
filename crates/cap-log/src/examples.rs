@@ -28,6 +28,18 @@ pub fn examples() -> Vec<Example> {
     gap.writer = "auditor-2".into();
     gap.intent.note = Some("entry 3 was deleted from the bucket by hand".into());
     let network_hash = fixtures::network().network_hash;
+    let mut sealing =
+        fixtures::fixture_log_header(3, 1_770_000_120_000, "store move", None);
+    sealing.writer = "move".into();
+    // A split: the requests leave the stops log.
+    let continues: std::collections::BTreeMap<&str, &str> = fold
+        .records
+        .keys()
+        .map(|k| {
+            let to = if k.starts_with("stop_request") { "requests" } else { "stops-2" };
+            (k.as_str(), to)
+        })
+        .collect();
     vec![
         Example {
             bytes: None,
@@ -56,6 +68,13 @@ pub fn examples() -> Vec<Example> {
             op: "close_gap",
             loads: vec![],
             request: json!({ "op": "close_gap", "header": gap }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "seal",
+            loads: vec![],
+            request: json!({ "op": "seal", "checkpoint": fold, "header": sealing, "continues": continues, "kind_table": "sha256:5d1e0c7a9b3f4e2d8c6a1b0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d" }),
         },
         // A stop request names a stop that the stops log does not hold.
         Example {

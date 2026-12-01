@@ -26,6 +26,17 @@ type VerifyReport struct {
 	// A broken reference is a finding for a person, not a break of the
 	// store (D-233).
 	References *ReferenceFindings `json:"references,omitempty"`
+	// Seals are the logs whose boundary moved, in log order.
+	Seals []SealFinding `json:"seals,omitempty"`
+}
+
+// SealFinding is a sealed log. A log that continues it with no entry yet
+// is a move between its seal and its start: writes to those kinds wait.
+type SealFinding struct {
+	Log       string            `json:"log"`
+	Seq       int64             `json:"seq"`
+	Continues map[string]string `json:"continues"`
+	Waiting   []string          `json:"waiting,omitempty"`
 }
 
 type ReferenceChecker func(heads map[string][]byte, entries map[string][]StoredEntry) (*ReferenceFindings, error)
@@ -272,9 +283,10 @@ func verifyManifest(ctx context.Context, b Backend, key string, named map[string
 }
 
 type logHeader struct {
-	Kind string `json:"kind"`
-	Log  string `json:"log"`
-	Seq  int64  `json:"seq"`
+	Kind string          `json:"kind"`
+	Log  string          `json:"log"`
+	Seq  int64           `json:"seq"`
+	Seal json.RawMessage `json:"seal"`
 }
 
 func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder, refs ReferenceChecker) error {
@@ -307,32 +319,55 @@ func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder,
 	}
 	sort.Strings(names)
 	heads, entries, seqs := map[string][]byte{}, map[string][]StoredEntry{}, map[string]int64{}
-	read := func(key, name string, seq int64, kind string) error {
+	read := func(key, name string, seq int64, kind string) ([]byte, error) {
 		raw, _, err := b.Get(ctx, key)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var h logHeader
 		if err := json.Unmarshal(raw, &h); err != nil {
-			return broken(key, "not JSON: %v", err)
+			return nil, broken(key, "not JSON: %v", err)
 		}
 		if h.Kind != kind || h.Log != name || h.Seq != seq {
-			return broken(key, "says kind %q, log %q, seq %d; its key says %s, %s, %d", h.Kind, h.Log, h.Seq, kind, name, seq)
+			return nil, broken(key, "says kind %q, log %q, seq %d; its key says %s, %s, %d", h.Kind, h.Log, h.Seq, kind, name, seq)
 		}
-		return nil
+		return raw, nil
 	}
 	for _, name := range names {
 		l := logs[name]
 		r.Logs++
+		var sealed *Seal
 		for i, seq := range l.entries {
 			key := entryKey(name, seq)
 			if seq != int64(i+1) {
 				return broken(key, "a gap: log %s has no entry %d", name, i+1)
 			}
-			if err := read(key, name, seq, "log_entry"); err != nil {
+			raw, err := read(key, name, seq, "log_entry")
+			if err != nil {
 				return err
 			}
+			if sealed != nil {
+				return broken(key, "an entry after the seal at %d", sealed.Seq)
+			}
+			if sealed = sealOf(seq, raw); sealed == nil {
+				var h logHeader
+				if json.Unmarshal(raw, &h) == nil && len(h.Seal) > 0 && string(h.Seal) != "null" {
+					return broken(key, "a seal that names no log to continue its kinds")
+				}
+			}
 			r.Entries++
+		}
+		if sealed != nil {
+			f := SealFinding{Log: name, Seq: sealed.Seq, Continues: sealed.Continues}
+			for _, to := range sealed.Logs() {
+				if to == name {
+					return broken(entryKey(name, sealed.Seq), "the seal continues a kind in the log it seals")
+				}
+				if logs[to] == nil || len(logs[to].entries) == 0 {
+					f.Waiting = append(f.Waiting, to)
+				}
+			}
+			r.Seals = append(r.Seals, f)
 		}
 		var prev []byte
 		var prevSeq int64
@@ -341,7 +376,7 @@ func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder,
 			if seq > int64(len(l.entries)) {
 				return broken(key, "a checkpoint past the log's last entry %d", len(l.entries))
 			}
-			if err := read(key, name, seq, "log_checkpoint"); err != nil {
+			if _, err := read(key, name, seq, "log_checkpoint"); err != nil {
 				return err
 			}
 			r.Checkpoints++

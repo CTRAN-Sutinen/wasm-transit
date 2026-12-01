@@ -103,6 +103,9 @@ func (ls *Logs) handleLogEntriesOf(w http.ResponseWriter, r *http.Request, f *fo
 		"entries":     items,
 		"quarantined": quarantined,
 	}
+	if lh.Sealed != nil {
+		answer["sealed"] = lh.Sealed
+	}
 	if f.documents != nil {
 		for k, v := range f.documents() {
 			answer[k] = v
@@ -146,6 +149,10 @@ func (ls *Logs) handleLogRevertOf(w http.ResponseWriter, r *http.Request, f *fol
 		}
 		if len(f.gaps) > 0 {
 			WriteFailed(w, &store.GapError{Log: f.name, Gaps: f.gaps}, http.StatusServiceUnavailable)
+			return
+		}
+		if f.sealed != nil {
+			WriteFailed(w, &store.SealedError{Log: f.name, Seal: *f.sealed}, http.StatusServiceUnavailable)
 			return
 		}
 		if req.Seq > f.seq {

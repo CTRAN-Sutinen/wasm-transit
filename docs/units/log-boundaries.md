@@ -72,7 +72,7 @@ The rules that keep a move safe:
   start entry follows. So the record is read under the kind table that
   was in force at each seq.
 
-What a split must check (Blocked: D-241). One log is the only atomic
+What a split must check (D-241: refuse). One log is the only atomic
 unit (D-190, D-232). A split puts kinds that shared a log into two
 logs. Two things can cross the new boundary:
 
@@ -82,32 +82,39 @@ logs. Two things can cross the new boundary:
   The one cycle today, a stop event's `request` and a request's
   `stop`, is in the stops log.
 
-A reference that crosses the boundary needs nothing new: the receive
-path judges it as of the seqs the writer read (D-233). A merge makes
+A split runs only when neither crosses. To split such kinds, a new kind
+version first changes the op or breaks the cycle, so a split never
+weakens a guarantee without a change that says so. A reference that
+crosses the boundary needs nothing new: the receive path judges it as
+of the seqs the writer read (D-233). A merge makes
 more writes atomic, so a merge needs no check.
 
 ## Scope, in order
 
-1. **The seal reader.** The log entry format gains the seal
-   (`docs/FORMATS.md`). The store engine (`server/store/log.go`)
-   refuses a write to a sealed log and serves its reads. cap-log's
-   fold stops at the seal. `store verify` walks a seal to the log that
-   continues it. `store.tla` models the seal, and `just spec` checks
-   it. This lands in a release of its own, before any build that moves
-   a log. A build without the seal reader refuses a store that holds a
-   seal, as an older build refuses data that a newer one wrote.
-2. **The start entry, and a move finished after a crash.** The start
+The seal reader is built (`docs/FORMATS.md`, "The logs", rule 7):
+cap-log's `seal` op and fold, the store engine's refusal, `store
+verify`'s seal report, `store.tla`, and the server's 503 and 409
+(`server/logs/seal.go` writes a seal). Nothing calls `Logs.Seal` yet
+but its test.
+
+1. **The start entry, and a move finished after a crash.** The start
    entry, its idempotency keys, and the process that finishes a seal
-   with no target log. Writes to the moving kinds pause between the
-   seal and the start (Blocked: D-240).
-3. **The moves.** The merge first, because it needs no check. Then the
-   split with its check (Blocked: D-241), and a kind moved by a split
+   with no target log. `store verify` checks that each start entry
+   names the seal's fold hash, and that the log it continues ends in
+   that seal. Writes to the moving kinds pause between the seal and the
+   start (D-240): the sealed log answers 503, and the outbox sends each
+   one again to the log that continues it once the start entry lands.
+   The page's outbox learns the log that continues a kind from the 503
+   or from `GET /logs/<log>`'s `sealed`.
+2. **The moves.** The merge first, because it needs no check. Then the
+   split with its check (D-241), and a kind moved by a split
    and a merge. Every move runs `store verify` on its source logs
    first, and halts on a break. What runs a move, and when: Blocked:
-   D-242.
-4. **A revert across a seal.** cap-log's `revert` takes an entry of a
+   D-242. No build that moves a log ships before a release that reads
+   seals has been deployed, so a rollback always reads a sealed store.
+3. **A revert across a seal.** cap-log's `revert` takes an entry of a
    sealed log. `store revert`'s report of references follows the seal.
-5. **Every seq pin carries its entry's hash** (D-232). A pick's
+4. **Every seq pin carries its entry's hash** (D-232). A pick's
    `stops_seq` is a bare seq today
    (`crates/transit-plans/src/lib.rs`, `Pick`). It gains the entry's
    hash, with a new version of the plans kind and its migration step.
@@ -120,9 +127,9 @@ more writes atomic, so a merge needs no check.
   - a resend whose key landed before the seal lands nothing after it;
   - a merge followed by the split that undoes it gives the same
     records and the same keys;
-  - a split is refused when an op or a reference cycle crosses it, as
-    D-241 decides.
-- Store tests (`server/store/`): a seal that races a write; a crash
+  - a split is refused when an op or a reference cycle crosses it
+    (D-241).
+- Store tests (`server/store/`): a crash
   between the seal and the start, finished by a second process with
   the same bytes; a move over a source log with a gap, a quarantined
   entry, or a checkpoint that differs from the fold halts before the
@@ -130,10 +137,9 @@ more writes atomic, so a merge needs no check.
   log with a broken reference runs, and its report lists the
   reference; `store verify` on a moved store, through the contract
   suite (`just store-contract`).
-- A Go round trip: two server copies share a bucket. One moves a kind.
-  The other copy refuses a write to the sealed log and names the log
-  that continues it. A write whose `read_seqs` names the sealed log
-  is a `409`.
+- A Go round trip: two server copies share a bucket. One moves a kind,
+  and the other takes the kind's writes in the log that continues it.
+  (The refusals after a seal are pinned in `server/seal_test.go`.)
 - A page's write refused for a seal waits on the device and lands in
   the log that continues it, in an e2e spec.
 - A rehearsal on a copy of a C-TRAN-sized store: a kind moved and moved

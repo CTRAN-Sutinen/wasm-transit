@@ -316,6 +316,12 @@ because one entry may change the records of two capabilities:
   is the record's new state, whole (absent when the entry takes the
   record out of the fold, as the compaction and a revert do).
 - `reverts` is the `seq` of the entry this one reverts.
+- `seal`, only in a log's last entry, ends the log when its boundary
+  moves (`docs/units/log-boundaries.md`): `continues` names the log that
+  continues each kind the fold holds, `checkpoint` is the hash of the
+  fold at the entry before the seal, and `kind_table` is the kind table
+  that the log that continues it follows. A seal changes no record,
+  reverts nothing, and holds no key.
 
 The records of each log:
 
@@ -338,7 +344,8 @@ The records of each log:
 
 A checkpoint is `logs/<log>/checkpoints/<seq>.json`, a `log_checkpoint`
 document. It holds every record by kind and id, each with its version,
-and every idempotency key with its entry. Checkpoints are create only.
+and every idempotency key with its entry. A checkpoint of a sealed log
+also holds the seal and its seq (`sealed`). Checkpoints are create only.
 Two folds of the same entries give the same bytes, so a checkpoint
 that exists with other bytes is an error.
 
@@ -368,6 +375,15 @@ The rules:
    (D-193).
 6. After a create, the engine reads the entry back and compares the
    bytes. A store that ignored the create's condition is caught at once.
+7. A seal is created as any entry, so it races a write: it lands at the
+   next seq, or after the write that won. The engine reads the head
+   entry before every create, and refuses every write after a seal,
+   naming the log that continues each kind. The fold stops at the seal:
+   an entry after it is quarantined. The log's reads are still served,
+   and `GET /logs/<log>` names the seal (`sealed`). `store verify`
+   breaks on an entry after a seal, and reports each seal, with the logs
+   that continue it that have no entry yet (a move waiting on its
+   start).
 
 An idempotency key in `intent.key` lands once: a write sent again with
 a key the fold holds writes nothing, and the answer names the entry

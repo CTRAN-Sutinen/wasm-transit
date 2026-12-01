@@ -9,6 +9,9 @@ package store
 //     listing there;
 //  4. a gap stops writes, and an entry at the missing seq closes it;
 //  5. the read-back after a create catches a store that overwrote it.
+//  6. a seal races a write as any entry does, and lands at the next seq;
+//     after it every process refuses every write, names the log that
+//     continues it, and still serves the reads.
 
 import (
 	"context"
@@ -198,4 +201,101 @@ func TestTheReadBackCatchesAnOverwrittenEntry(t *testing.T) {
 	if err := s.AppendEntry("disruptions", 1, entry(1, "w")); !errors.Is(err, ErrOverwritten) {
 		t.Fatalf("the read-back: %v", err)
 	}
+}
+
+func sealEntry(seq int64) []byte {
+	return []byte(fmt.Sprintf(`{"kind":"log_entry","log":"disruptions","seq":%d,"writer":"move","seal":{"continues":{"edit_record":"disruptions-2","edit_records":"disruptions-2"},"checkpoint":"sha256:x","kind_table":"sha256:t"}}`, seq))
+}
+
+func TestASealRacesAWriteAndEndsTheLog(t *testing.T) {
+	each(t, func(t *testing.T, b Backend, s *Store) {
+		other := New(b)
+		appendRetrying(t, s, "w0")
+		var wg sync.WaitGroup
+		sealedAt := make(chan int64, 1)
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			for {
+				head, err := other.LogHeadOf("disruptions")
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				err = other.AppendEntry("disruptions", head.Seq+1, sealEntry(head.Seq+1))
+				var ce *EntryConflictError
+				if errors.As(err, &ce) {
+					continue
+				}
+				if err != nil {
+					t.Error(err)
+				}
+				sealedAt <- head.Seq + 1
+				return
+			}
+		}()
+		writes := make(chan int64, 8)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 8; i++ {
+				head, err := s.LogHeadOf("disruptions")
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				err = s.AppendEntry("disruptions", head.Seq+1, entry(head.Seq+1, "w1"))
+				var se *SealedError
+				if errors.As(err, &se) {
+					return
+				}
+				var ce *EntryConflictError
+				if errors.As(err, &ce) {
+					continue
+				}
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				writes <- head.Seq + 1
+			}
+		}()
+		wg.Wait()
+		close(writes)
+		at := <-sealedAt
+		for seq := range writes {
+			if seq > at {
+				t.Fatalf("entry %d landed after the seal at %d", seq, at)
+			}
+		}
+		for _, st := range []*Store{s, other, New(b)} {
+			err := st.AppendEntry("disruptions", at+1, entry(at+1, "late"))
+			var se *SealedError
+			if !errors.As(err, &se) || se.Seal.Logs()[0] != "disruptions-2" {
+				t.Fatalf("a write after the seal: %v", err)
+			}
+			head, err := st.LogHeadOf("disruptions")
+			if err != nil || head.Seq != at || head.Sealed == nil || head.Sealed.Seq != at {
+				t.Fatalf("head after the seal: %+v %v", head, err)
+			}
+			if got, err := st.Entries("disruptions", 0, 0); err != nil || int64(len(got)) != at {
+				t.Fatalf("the reads after the seal: %d entries, %v", len(got), err)
+			}
+		}
+	})
+}
+
+func TestASealedLogClosesNoGap(t *testing.T) {
+	each(t, func(t *testing.T, b Backend, s *Store) {
+		ctx := context.Background()
+		if err := b.Create(ctx, entryKey("disruptions", 1), entry(1, "w"), nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Create(ctx, entryKey("disruptions", 3), sealEntry(3), nil); err != nil {
+			t.Fatal(err)
+		}
+		var se *SealedError
+		if err := s.CloseGap("disruptions", 2, entry(2, "w")); !errors.As(err, &se) {
+			t.Fatalf("a gap closed in a sealed log: %v", err)
+		}
+	})
 }

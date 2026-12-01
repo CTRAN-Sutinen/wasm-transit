@@ -171,9 +171,9 @@ first, and open only the entries you need.
 | [D-230](decisions/D-230.md) | When an adoption breaks a live reference, does it refuse or warn? | decided | nothing |
 | [D-232](decisions/D-232.md) | How are references declared, and which stage may name which? | encoded | nothing |
 | [D-233](decisions/D-233.md) | When does the receive path refuse a write whose reference is broken? | encoded | nothing |
-| [D-240](decisions/D-240.md) | While a log's boundary moves, do writes to its kinds pause? | unanswered | `log-boundaries.md` items 2 and 3 |
-| [D-241](decisions/D-241.md) | What must hold before a split runs? | unanswered | `log-boundaries.md` item 3 (the split) |
-| [D-242](decisions/D-242.md) | What runs a move of a log's boundary, and when? | unanswered | `log-boundaries.md` item 3 |
+| [D-240](decisions/D-240.md) | While a log's boundary moves, do writes to its kinds pause? | decided; not built | nothing |
+| [D-241](decisions/D-241.md) | What must hold before a split runs? | decided; not built | nothing |
+| [D-242](decisions/D-242.md) | What runs a move of a log's boundary, and when? | unanswered | `log-boundaries.md` item 2 |
 | [D-243](decisions/D-243.md) | In which order does the manifest list the capabilities and their ops? | encoded | nothing |
 | [D-245](decisions/D-245.md) | Does a failed input stop the answers that read it? | encoded | nothing |
 | [D-246](decisions/D-246.md) | When does a page read a failed input again? | encoded | nothing |

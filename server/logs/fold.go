@@ -55,6 +55,9 @@ type fold struct {
 	stale       bool
 	quarantined map[int64]string
 	gaps        []int64
+	// sealed is set once the log's last entry is a seal. Its reads are
+	// served, and every write is refused.
+	sealed *store.Seal
 }
 
 type logFoldAnswer struct {
@@ -135,6 +138,7 @@ func (ls *Logs) refreshLogLocked(f *fold) error {
 		}
 	}
 	f.gaps = head.Gaps
+	f.sealed = head.Sealed
 	if !f.loaded {
 		if err := ls.bootLogLocked(f, upto); err != nil {
 			return err

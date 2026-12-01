@@ -10,13 +10,17 @@ package store
 // absent. The store then reads the entry back and compares the bytes, so
 // a store that ignored the condition is caught at once (rule 6). A
 // missing seq below the head is a gap. It stops writes until an entry
-// that names the cause closes it (rule 4).
+// that names the cause closes it (rule 4). An entry that holds a seal
+// ends the log: every write after it is refused, and its reads are
+// served (docs/units/log-boundaries.md).
 
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +46,52 @@ type LogHead struct {
 	// Stale means the bucket did not answer this read, so the head is the
 	// one that this process or its disk cache held at AsOfMs.
 	Stale bool `json:"stale,omitempty"`
+	// Sealed is set once the head entry is a seal. It never clears.
+	Sealed *Seal `json:"sealed,omitempty"`
+}
+
+// Seal is what the store reads of a seal entry. cap-log checks the rest.
+type Seal struct {
+	Seq int64 `json:"seq"`
+	// Continues names the log that continues each kind of the sealed log.
+	Continues map[string]string `json:"continues"`
+}
+
+// Logs answers each log that continues a sealed one, once, in order.
+func (s *Seal) Logs() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, l := range s.Continues {
+		if !seen[l] {
+			seen[l] = true
+			out = append(out, l)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func sealOf(seq int64, data []byte) *Seal {
+	var e struct {
+		Seal *struct {
+			Continues map[string]string `json:"continues"`
+		} `json:"seal"`
+	}
+	if json.Unmarshal(data, &e) != nil || e.Seal == nil || len(e.Seal.Continues) == 0 {
+		return nil
+	}
+	return &Seal{Seq: seq, Continues: e.Seal.Continues}
+}
+
+// SealedError is a write to a sealed log. It waits: the log that continues
+// it takes the write once its start entry lands (D-240).
+type SealedError struct {
+	Log  string
+	Seal Seal
+}
+
+func (e *SealedError) Error() string {
+	return fmt.Sprintf("store: log %q was sealed at entry %d: %s continues it", e.Log, e.Seal.Seq, strings.Join(e.Seal.Logs(), " and "))
 }
 
 // EntryConflictError means another writer created the seq first. The
@@ -76,6 +126,9 @@ type logState struct {
 	// fromCache means the head is the disk cache's. The next list that
 	// the bucket answers starts again from the checkpoints.
 	fromCache bool
+	// written holds the entry this process just created, so the list after
+	// it reads no seal from the bucket.
+	written *StoredEntry
 }
 
 func logPrefix(name string) string         { return "logs/" + name + "/" }
@@ -156,6 +209,16 @@ func (s *Store) listLog(l *logState, name string) error {
 		}
 		prev = seq
 	}
+	if head.Sealed == nil && prev > head.Seq || head.Sealed == nil && !l.loaded && prev > 0 {
+		var data []byte
+		if w := l.written; w != nil && w.Seq == prev {
+			data = []byte(w.Text)
+		} else if data, _, err = s.b.Get(ctx, entryKey(name, prev)); err != nil {
+			return err
+		}
+		head.Sealed = sealOf(prev, data)
+	}
+	l.written = nil
 	head.Seq = prev
 	// A gap closes when its entry appears: check each one still open.
 	if len(head.Gaps) > 0 {
@@ -272,6 +335,9 @@ func (s *Store) createEntry(name string, seq int64, data []byte, gap bool) error
 	if err := s.listFresh(l, name); err != nil {
 		return err
 	}
+	if l.head.Sealed != nil {
+		return &SealedError{Log: name, Seal: *l.head.Sealed}
+	}
 	if gap {
 		isGap := false
 		for _, g := range l.head.Gaps {
@@ -304,6 +370,7 @@ func (s *Store) createEntry(name string, seq int64, data []byte, gap bool) error
 		return fmt.Errorf("log %s entry %d: %w", name, seq, ErrOverwritten)
 	}
 	s.disk.putLogObject(name, "entries", seq, data)
+	l.written = &StoredEntry{Seq: seq, Text: string(data)}
 	return s.listLog(l, name)
 }
 

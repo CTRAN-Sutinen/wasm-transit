@@ -70,6 +70,15 @@ pub enum Request {
         #[cfg_attr(feature = "bindings", ts(type = "any"))]
         header: serde_json::Value,
     },
+    Seal {
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional, type = "any"))]
+        checkpoint: Option<serde_json::Value>,
+        #[cfg_attr(feature = "bindings", ts(type = "any"))]
+        header: serde_json::Value,
+        continues: std::collections::BTreeMap<String, String>,
+        kind_table: String,
+    },
     References {
         #[cfg_attr(
             feature = "bindings",
@@ -157,6 +166,15 @@ pub enum Response {
             ts(type = "Array<{ seq: number, reason: string }>")
         )]
         quarantined: Vec<Quarantined>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(
+            feature = "bindings",
+            ts(
+                optional,
+                type = "{ seq: number, seal: { continues: Record<string, string>, checkpoint: string, kind_table: string } }"
+            )
+        )]
+        sealed: Option<transit_log::Sealed>,
     },
     Revert {
         entry: String,
@@ -170,6 +188,9 @@ pub enum Response {
         states: Vec<transit_log::RevertState>,
     },
     CloseGap {
+        entry: String,
+    },
+    Seal {
         entry: String,
     },
     References {
@@ -308,6 +329,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             Ok(Response::Fold {
                 seq: folded.fold.seq,
                 checkpoint: cap_abi::canonical_bytes(&folded.fold)?,
+                sealed: folded.fold.sealed.clone(),
                 records: folded.fold.records,
                 quarantined: folded.quarantined,
             })
@@ -377,6 +399,26 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 ))?,
                 changes: n,
                 states,
+            })
+        }
+        Request::Seal {
+            checkpoint,
+            header,
+            continues,
+            kind_table,
+        } => {
+            let header: Header = parse("header", header)?;
+            let fold = checkpoint_of(&header.log, checkpoint)?;
+            if header.seq != fold.seq + 1 {
+                return Err(format!(
+                    "the seal's seq is {}, and the fold is at {}",
+                    header.seq, fold.seq
+                )
+                .into());
+            }
+            let entry = transit_log::seal(&fold, header, continues, &kind_table, &record_hash)?;
+            Ok(Response::Seal {
+                entry: cap_abi::canonical_bytes(&entry)?,
             })
         }
         Request::CloseGap { header } => {

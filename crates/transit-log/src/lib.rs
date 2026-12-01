@@ -93,8 +93,47 @@ pub struct Entry {
     pub changes: Vec<Change>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverts: Option<u64>,
+    /// Present only in a log's last entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seal: Option<Seal>,
     #[serde(flatten)]
     pub extra: transit_version::Extra,
+}
+
+/// The last entry of a log whose boundary moved
+/// (`docs/units/log-boundaries.md`). It changes no record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(JsonSchema))]
+pub struct Seal {
+    /// Each kind the fold holds at the seal, and the log that continues it.
+    pub continues: BTreeMap<String, String>,
+    /// The hash of the fold at the entry before the seal, so the start entry
+    /// names exactly what it copied.
+    pub checkpoint: String,
+    /// The kind table that the start entries follow.
+    pub kind_table: String,
+    #[serde(flatten)]
+    pub extra: transit_version::Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(JsonSchema))]
+pub struct Sealed {
+    pub seq: u64,
+    pub seal: Seal,
+}
+
+impl Sealed {
+    pub fn refusal(&self, log: &str) -> String {
+        let mut to: Vec<&str> = self.seal.continues.values().map(String::as_str).collect();
+        to.sort();
+        to.dedup();
+        format!(
+            "the {log} log was sealed at entry {}, and {} continues it",
+            self.seq,
+            to.join(" and ")
+        )
+    }
 }
 
 impl transit_version::Versioned for Entry {
@@ -118,6 +157,7 @@ impl Entry {
             intent: header.intent,
             changes,
             reverts,
+            seal: None,
             extra: Default::default(),
         }
     }
@@ -142,6 +182,9 @@ pub struct Checkpoint {
     pub seq: u64,
     pub records: Records,
     pub keys: BTreeMap<String, u64>,
+    /// The fold stops at the seal: an entry after it is quarantined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed: Option<Sealed>,
     #[serde(flatten)]
     pub extra: transit_version::Extra,
 }
@@ -163,6 +206,7 @@ impl Checkpoint {
             seq: 0,
             records: Records::new(),
             keys: BTreeMap::new(),
+            sealed: None,
             extra: Default::default(),
         }
     }
@@ -261,8 +305,67 @@ pub fn overlap(changes: &[Change], unread: &[Entry]) -> Option<Overlap> {
     })
 }
 
+/// The seal over `fold`, at the seq after it. `continues` names the log
+/// that continues each kind of the log.
+pub fn seal(
+    fold: &Checkpoint,
+    header: Header,
+    continues: BTreeMap<String, String>,
+    kind_table: &str,
+    hash: Hash,
+) -> Result<Entry, String> {
+    let mut entry = Entry::new(header, Vec::new(), None);
+    entry.seal = Some(Seal {
+        continues,
+        checkpoint: fold_hash(fold, hash)?,
+        kind_table: kind_table.into(),
+        extra: Default::default(),
+    });
+    let mut check = fold.clone();
+    apply(&mut check, &entry, hash)?;
+    Ok(entry)
+}
+
+fn fold_hash(fold: &Checkpoint, hash: Hash) -> Result<String, String> {
+    serde_json::to_value(fold)
+        .map(|v| hash(&v))
+        .map_err(|e| format!("the fold does not serialize: {e}"))
+}
+
+fn check_seal(fold: &Checkpoint, entry: &Entry, seal: &Seal, hash: Hash) -> Result<(), String> {
+    if !entry.changes.is_empty() || entry.reverts.is_some() || entry.intent.key.is_some() {
+        return Err("a seal changes no record, reverts nothing, and holds no key".into());
+    }
+    if let Some((kind, _)) = seal.continues.iter().find(|(_, log)| **log == fold.log) {
+        return Err(format!("the seal continues {kind} in the log it seals"));
+    }
+    if let Some(kind) = fold.records.keys().find(|k| !seal.continues.contains_key(*k)) {
+        return Err(format!("the seal names no log that continues {kind}"));
+    }
+    let at = fold_hash(fold, hash)?;
+    if seal.checkpoint != at {
+        return Err(format!(
+            "the seal names the fold {}, and the fold before it is {at}",
+            seal.checkpoint
+        ));
+    }
+    Ok(())
+}
+
 /// On an error the fold is unchanged.
 pub fn apply(fold: &mut Checkpoint, entry: &Entry, hash: Hash) -> Result<(), String> {
+    if let Some(sealed) = &fold.sealed {
+        return Err(sealed.refusal(&fold.log));
+    }
+    if let Some(seal) = &entry.seal {
+        check_seal(fold, entry, seal, hash)?;
+        fold.sealed = Some(Sealed {
+            seq: entry.seq,
+            seal: seal.clone(),
+        });
+        fold.seq = entry.seq;
+        return Ok(());
+    }
     for c in &entry.changes {
         let held = fold.get(&c.kind, &c.id).map(|h| hash(&h.value));
         if held != c.before {
@@ -611,6 +714,12 @@ mod tests {
     //!    records and its assembly.
     //! 9. A write overlaps the entries that its writer did not read exactly
     //!    when one of them changed a record that the write changes.
+    //! 10. A fold stops at the seal: every entry after it is quarantined,
+    //!     and the records and keys stay as they were at the seal, from
+    //!     the start or from a checkpoint.
+    //! 11. A seal applies only over the fold it names, with a log that
+    //!     continues each kind the fold holds, never the log it seals, and
+    //!     with no change, revert, or key.
     use super::*;
     use proptest::prelude::*;
     use serde_json::json;
@@ -751,6 +860,134 @@ mod tests {
             let doc = join(template, "records", &as_array, true);
             prop_assert_eq!(split(&doc, "records").unwrap(), as_array);
         }
+    }
+
+    fn continues(fold: &Checkpoint, to: &str) -> BTreeMap<String, String> {
+        fold.records
+            .keys()
+            .chain(std::iter::once(&"stop".to_string()))
+            .map(|k| (k.clone(), to.to_string()))
+            .collect()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(128))]
+
+        /// Property 10.
+        #[test]
+        fn a_fold_stops_at_the_seal(
+            writes in proptest::collection::vec(doc(), 0..6),
+            after in proptest::collection::vec(doc(), 1..4),
+            cut in 0usize..8,
+        ) {
+            let mut live = Checkpoint::empty("stops");
+            let mut log = Vec::new();
+            for (i, w) in writes.iter().enumerate() {
+                let next = KindRecords { kind: "stop".into(), version: 1, records: w.clone() };
+                if let Some(e) = write(&mut live, &[next], Some(&format!("k{i}"))) {
+                    log.push(stored(&e));
+                }
+            }
+            let at_seal = live.clone();
+            let sealing = seal(&live, header(live.seq + 1, None), continues(&live, "stops-2"), "sha256:table", &hash).unwrap();
+            apply(&mut live, &sealing, &hash).unwrap();
+            log.push(stored(&sealing));
+            let mut ghost = at_seal.clone();
+            for w in &after {
+                let next = KindRecords { kind: "stop".into(), version: 1, records: w.clone() };
+                if let Composed::Entry(e) = compose(&ghost, header(ghost.seq + 1, None), &[next], &hash) {
+                    apply(&mut ghost, &e, &hash).unwrap();
+                    log.push(Stored { seq: log.len() as u64 + 1, text: serde_json::to_string(&Entry { seq: log.len() as u64 + 1, ..e }).unwrap() });
+                }
+            }
+            let folded = fold(Checkpoint::empty("stops"), &log, &hash).unwrap();
+            let after_seal: Vec<u64> = log.iter().map(|s| s.seq).filter(|s| *s > sealing.seq).collect();
+            prop_assert_eq!(folded.quarantined.iter().map(|q| q.seq).collect::<Vec<_>>(), after_seal);
+            prop_assert!(folded.quarantined.iter().all(|q| q.reason.contains("stops-2")));
+            prop_assert_eq!(&folded.fold.records, &at_seal.records);
+            prop_assert_eq!(&folded.fold.keys, &at_seal.keys);
+            prop_assert_eq!(folded.fold.sealed.as_ref().map(|s| s.seq), Some(sealing.seq));
+            let cut = cut.min(log.len());
+            let from = fold(Checkpoint::empty("stops"), &log[..cut], &hash).unwrap().fold;
+            let resumed = fold(from, &log[cut..], &hash).unwrap().fold;
+            prop_assert_eq!(resumed, folded.fold);
+        }
+    }
+
+    /// Property 11.
+    #[test]
+    fn a_seal_applies_only_over_the_fold_it_names() {
+        let mut fold = Checkpoint::empty("stops");
+        write(
+            &mut fold,
+            &[
+                stops(&[("A", json!(1))]),
+                requests(&[("R", json!(1))]),
+            ],
+            None,
+        );
+        let split: BTreeMap<String, String> = [
+            ("stop".to_string(), "stops-2".to_string()),
+            ("stop_request".to_string(), "requests".to_string()),
+        ]
+        .into();
+        let good = seal(&fold, header(2, None), split.clone(), "sha256:t", &hash).unwrap();
+        let refused = |e: &Entry| {
+            let mut f = fold.clone();
+            let err = apply(&mut f, e, &hash).unwrap_err();
+            assert_eq!(f, fold, "all or none");
+            err
+        };
+
+        let mut stale = good.clone();
+        stale.seal.as_mut().unwrap().checkpoint = "sha256:other".into();
+        assert!(refused(&stale).contains("names the fold"));
+
+        let mut orphan = good.clone();
+        orphan.seal.as_mut().unwrap().continues.remove("stop_request");
+        assert!(refused(&orphan).contains("stop_request"));
+
+        let mut itself = good.clone();
+        itself
+            .seal
+            .as_mut()
+            .unwrap()
+            .continues
+            .insert("stop".into(), "stops".into());
+        assert!(refused(&itself).contains("in the log it seals"));
+
+        let mut keyed = good.clone();
+        keyed.intent.key = Some("k".into());
+        assert!(refused(&keyed).contains("no key"));
+
+        let mut f = fold.clone();
+        apply(&mut f, &good, &hash).unwrap();
+        let again = seal(&f, header(3, None), split, "sha256:t", &hash).unwrap_err();
+        assert!(again.contains("sealed at entry 2"), "{again}");
+        assert!(again.contains("requests and stops-2"), "{again}");
+        assert_eq!(read_entry("stops", &stored(&good)).unwrap(), good);
+    }
+
+    #[test]
+    fn a_sealed_fold_takes_no_write() {
+        let mut fold = Checkpoint::empty("stops");
+        write(&mut fold, &[stops(&[("A", json!(1))])], None);
+        let s = seal(&fold, header(2, None), continues(&fold, "stops-2"), "sha256:t", &hash).unwrap();
+        apply(&mut fold, &s, &hash).unwrap();
+        let w = Write {
+            checkpoint: Some(serde_json::to_value(&fold).unwrap()),
+            header: header(3, None),
+            unread: Vec::new(),
+            references: None,
+            read: None,
+            now: None,
+            today: None,
+        };
+        let refused = receive(&w, &[stops(&[("A", json!(2))])], &hash, &|e| {
+            serde_json::to_string(e).map_err(|e| e.to_string())
+        })
+        .unwrap_err();
+        assert!(refused.message.contains("continues it"), "{}", refused.message);
     }
 
     #[test]
