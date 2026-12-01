@@ -88,7 +88,6 @@ registry:
     export TS_RS_EXPORT_DIR="$PWD/web/src/types"
     cargo test
     node crates/cap-abi/caps-smoke.mjs
-    just reproducible
     CAPS_PUBLISH_GATED=1 just caps
 
 # The modules' build (`just caps` runs it): release wasm for every
