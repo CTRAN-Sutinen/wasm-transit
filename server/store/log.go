@@ -12,7 +12,7 @@ package store
 // missing seq below the head is a gap. It stops writes until an entry
 // that names the cause closes it (rule 4). An entry that holds a seal
 // ends the log: every write after it is refused, and its reads are
-// served (docs/units/log-boundaries.md).
+// served (docs/FORMATS.md, "Moving a log's boundary").
 
 import (
 	"bytes"
@@ -53,8 +53,11 @@ type LogHead struct {
 // Seal is what the store reads of a seal entry. cap-log checks the rest.
 type Seal struct {
 	Seq int64 `json:"seq"`
-	// Continues names the log that continues each kind of the sealed log.
+	// Continues names the log that continues each kind of the move.
 	Continues map[string]string `json:"continues"`
+	// Sources are every log the move seals.
+	Sources   []string `json:"sources,omitempty"`
+	KindTable string   `json:"kind_table,omitempty"`
 }
 
 // Logs answers each log that continues a sealed one, once, in order.
@@ -75,16 +78,18 @@ func sealOf(seq int64, data []byte) *Seal {
 	var e struct {
 		Seal *struct {
 			Continues map[string]string `json:"continues"`
+			Sources   []string          `json:"sources"`
+			KindTable string            `json:"kind_table"`
 		} `json:"seal"`
 	}
 	if json.Unmarshal(data, &e) != nil || e.Seal == nil || len(e.Seal.Continues) == 0 {
 		return nil
 	}
-	return &Seal{Seq: seq, Continues: e.Seal.Continues}
+	return &Seal{Seq: seq, Continues: e.Seal.Continues, Sources: e.Seal.Sources, KindTable: e.Seal.KindTable}
 }
 
 // SealedError is a write to a sealed log. It waits: the log that continues
-// it takes the write once its start entry lands (D-240).
+// it takes the write once its start entry lands.
 type SealedError struct {
 	Log  string
 	Seal Seal

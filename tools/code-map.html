@@ -1,0 +1,710 @@
+<!doctype html>
+<!-- The page that tools/code-map.mjs fills. It reads the symbol rows by position, as that script writes them. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wasm-transit map</title>
+<style>
+:root {
+  --bg: #f7f6f3; --surface: #ffffff; --surface-2: #f0eee9; --line: #dedad2; --line-strong: #c4bfb4;
+  --text: #1f1d1a; --text-2: #5c574f; --text-3: #8a847a;
+  --out: #2f6fd6; --in: #c2410c; --test: #15803d; --focus: #1f1d1a; --sel: #fff4d6;
+  --g-ui: #7c3aed; --g-web: #0e7490; --g-server: #0f766e; --g-cap: #2563eb; --g-kernel: #b91c1c; --g-lib: #a16207; --g-build: #6b7280;
+  --h0: #f0eee9; --h1: #fde9c8; --h2: #fbcf8e; --h3: #f59e5b; --h4: #e0602e; --h-text: #1f1d1a;
+  --code-bg: #faf9f6; --code-hl: #fff1c2;
+  --shadow: 0 1px 2px rgba(31, 29, 26, .06), 0 2px 8px rgba(31, 29, 26, .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15161a; --surface: #1d1f24; --surface-2: #24272d; --line: #30333a; --line-strong: #464a53;
+    --text: #ecebe8; --text-2: #b3b0aa; --text-3: #85827c;
+    --out: #6aa1ff; --in: #ff9461; --test: #5fd08a; --focus: #ecebe8; --sel: #3a3320;
+    --g-ui: #b794f6; --g-web: #4fc3d9; --g-server: #4cc7b4; --g-cap: #7aa7ff; --g-kernel: #ff7a7a; --g-lib: #e3b04b; --g-build: #9aa0aa;
+    --h0: #24272d; --h1: #3b3326; --h2: #5c4422; --h3: #85501f; --h4: #b4561e; --h-text: #ecebe8;
+    --code-bg: #191a1e; --code-hl: #3a3320;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 2px 8px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15161a; --surface: #1d1f24; --surface-2: #24272d; --line: #30333a; --line-strong: #464a53;
+  --text: #ecebe8; --text-2: #b3b0aa; --text-3: #85827c;
+  --out: #6aa1ff; --in: #ff9461; --test: #5fd08a; --focus: #ecebe8; --sel: #3a3320;
+  --g-ui: #b794f6; --g-web: #4fc3d9; --g-server: #4cc7b4; --g-cap: #7aa7ff; --g-kernel: #ff7a7a; --g-lib: #e3b04b; --g-build: #9aa0aa;
+  --h0: #24272d; --h1: #3b3326; --h2: #5c4422; --h3: #85501f; --h4: #b4561e; --h-text: #ecebe8;
+  --code-bg: #191a1e; --code-hl: #3a3320;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 2px 8px rgba(0,0,0,.25);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+button { font: inherit; color: inherit; }
+a { color: var(--out); }
+
+header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  padding: 10px 20px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); min-height: 58px; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+header .sub { color: var(--text-3); font-size: 12.5px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-left: auto; }
+.searchbox { position: relative; }
+.search { width: 300px; max-width: 70vw; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; }
+.search:focus { outline: 2px solid var(--out); outline-offset: 1px; }
+.results { position: absolute; right: 0; top: calc(100% + 4px); width: 460px; max-width: 92vw; max-height: 60vh; overflow: auto; background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.18); padding: 4px; display: none; z-index: 20; }
+.results.open { display: block; }
+.result { display: grid; grid-template-columns: 44px 1fr; gap: 2px 8px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.result[aria-selected="true"], .result:hover { background: var(--surface-2); }
+.result .where { grid-column: 2; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 5px 10px; cursor: pointer; color: var(--text-2); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.check { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.arch-only { display: contents; }
+body.in-pkg .arch-only { display: none; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
+.map { position: relative; padding: 8px 20px 40px; min-height: calc(100vh - 58px); }
+#wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.band { position: relative; margin-top: 18px; padding: 12px 14px 14px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 55%, transparent); border: 1px solid var(--line); }
+.band-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 10px; }
+.band-head h2 { margin: 0; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 8px; }
+.band-head h2::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--gc); }
+.band-head p { margin: 0; color: var(--text-3); font-size: 12.5px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row + .row { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.row-label { width: 100%; color: var(--text-3); font-size: 11px; margin: -2px 0 0; }
+
+.card { position: relative; width: 138px; min-height: 48px; text-align: left; padding: 7px 9px 9px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--gc); border-radius: 8px; box-shadow: var(--shadow);
+  transition: opacity .15s, transform .15s, border-color .15s; }
+.card:hover { transform: translateY(-1px); border-color: var(--line-strong); border-left-color: var(--gc); }
+.card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card .name { display: block; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .pre { color: var(--text-3); font-weight: 450; }
+.card .meta { display: block; color: var(--text-3); font-size: 11.5px; margin-top: 1px; }
+.card .meta .churn { display: none; }
+body.heat .card .meta .churn { display: inline; }
+body.heat .card .meta .size { display: none; }
+.card .bar { position: absolute; left: 9px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--gc); opacity: .55; width: var(--w); }
+.wide .card { width: 180px; }
+body.heat .card { background: var(--heat); }
+body.heat .card .meta { color: var(--h-text); opacity: .75; }
+.map.focusing .card { opacity: .28; }
+.map.focusing .card.on, .map.focusing .card.dep, .map.focusing .card.user { opacity: 1; }
+.card.on { border-color: var(--focus); box-shadow: 0 0 0 1.5px var(--focus), var(--shadow); }
+.card.dep { border-color: var(--out); }
+.card.user { border-color: var(--in); }
+.wire { fill: none; stroke-width: 1.6; opacity: .85; }
+.wire.out { stroke: var(--out); }
+.wire.in { stroke: var(--in); }
+.wire.all { stroke: var(--text-3); stroke-width: 1; opacity: .18; }
+
+/* Package view */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 6px; color: var(--text-3); font-size: 13px; }
+.crumbs button { border: 0; background: none; color: var(--out); cursor: pointer; padding: 0; }
+.pkg-head h2 { margin: 2px 0 0; font-size: 24px; letter-spacing: -.02em; }
+.pkg-head .desc { max-width: 900px; }
+.pkg-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 14px 0 4px; color: var(--text-3); font-size: 12.5px; }
+.files { columns: 2 440px; column-gap: 14px; margin-top: 12px; }
+.file { break-inside: avoid; margin: 0 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.file-head { display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.file-head .fname { font-weight: 600; word-break: break-all; }
+.file-head .fdir { color: var(--text-3); font-weight: 400; }
+.file-head .fmeta { margin-left: auto; color: var(--text-3); font-size: 11.5px; white-space: nowrap; }
+.warn { color: var(--in); }
+.syms { padding: 4px 0 6px; }
+.sym { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none;
+  padding: 2px 12px 2px calc(12px + var(--indent, 0px)); cursor: pointer; border-left: 3px solid transparent; }
+.sym:hover { background: var(--surface-2); }
+.sym .sname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sym .stail { color: var(--text-3); }
+body.no-sigs .sym .stail { display: none; }
+body:not(.no-sigs) .files { columns: 2 620px; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; color: var(--text-2); }
+.sym .snum { color: var(--text-3); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+.sym.on { background: var(--sel); border-left-color: var(--focus); }
+.sym.caller { border-left-color: var(--in); background: color-mix(in srgb, var(--in) 9%, transparent); }
+.sym.callee { border-left-color: var(--out); background: color-mix(in srgb, var(--out) 9%, transparent); }
+.sym.caller.callee { border-left-color: var(--out); }
+.files.tracing .sym:not(.on):not(.caller):not(.callee) { opacity: .45; }
+.kind { display: inline-block; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; text-align: center; }
+.kind.k-fn { color: var(--out); border-color: color-mix(in srgb, var(--out) 35%, transparent); }
+.kind.k-struct, .kind.k-class, .kind.k-enum, .kind.k-trait, .kind.k-interface, .kind.k-type { color: var(--g-lib); border-color: color-mix(in srgb, var(--g-lib) 40%, transparent); }
+.kind.k-test { color: var(--test); border-color: color-mix(in srgb, var(--test) 40%, transparent); }
+.cx { border-radius: 4px; padding: 0 4px; background: var(--hc); color: var(--h-text); }
+.tests-toggle { border: 0; background: none; color: var(--text-3); cursor: pointer; padding: 4px 12px; font-size: 12px; }
+.tests-toggle:hover { color: var(--text); }
+
+aside { position: sticky; top: 58px; max-height: calc(100vh - 58px); overflow: auto; padding: 22px 22px 40px; border-left: 1px solid var(--line); background: var(--surface); }
+aside h3 { margin: 0 0 2px; font-size: 20px; letter-spacing: -.015em; word-break: break-word; }
+aside h4 { margin: 20px 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); font-weight: 650; display: flex; align-items: center; gap: 6px; }
+.kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); font-weight: 650; }
+.kicker::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--gc); }
+.path { color: var(--text-3); margin-top: 2px; word-break: break-all; }
+.desc { color: var(--text-2); margin: 12px 0 0; }
+.desc code, .sig code { background: var(--surface-2); padding: 0 3px; border-radius: 3px; }
+.sig { margin: 10px 0 0; padding: 8px 10px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; word-break: break-word; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+.stat { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--text-3); font-size: 11.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); border-left: 3px solid var(--gc); background: var(--surface); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12.5px; }
+.chip:hover { border-color: var(--line-strong); border-left-color: var(--gc); }
+.primary { margin-top: 16px; border: 0; background: var(--text); color: var(--bg); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+.asks { display: grid; gap: 8px; }
+.ask { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
+.ask .ops { color: var(--text-2); font-size: 12px; }
+.legend-dot { display: inline-block; width: 18px; height: 2px; vertical-align: middle; }
+table.hot { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.hot th { text-align: right; color: var(--text-3); font-weight: 500; font-size: 11px; padding: 0 0 4px 8px; }
+table.hot th:first-child { text-align: left; padding-left: 0; }
+table.hot td { padding: 5px 0 5px 8px; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+table.hot td:first-child { text-align: left; padding-left: 0; word-break: break-all; }
+table.hot td:first-child .dir { color: var(--text-3); }
+.refs { display: grid; gap: 10px; }
+.ref-pkg { display: grid; gap: 2px; }
+.ref-pkg > .chip { justify-self: start; margin-bottom: 2px; }
+.ref { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; border-radius: 5px; cursor: pointer; }
+.ref:hover { background: var(--surface-2); }
+.ref .rwhere { color: var(--text-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.ref.inferred .rname { font-style: italic; }
+.ref .rname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note { color: var(--text-3); font-size: 12px; margin: 6px 0 0; }
+.cmd { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.cmd code { flex: 1; background: var(--surface-2); padding: 6px 8px; border-radius: 6px; overflow-x: auto; white-space: nowrap; }
+.cmd button, .small-btn { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+.src { font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace; margin: 8px 0 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: 520px; font-size: 12px; line-height: 1.5; }
+.src table { border-collapse: collapse; min-width: 100%; }
+.src td { padding: 0 10px 0 0; white-space: pre; vertical-align: top; }
+.src td.ln { text-align: right; color: var(--text-3); padding: 0 10px; user-select: none; position: sticky; left: 0; background: var(--code-bg); }
+.muted { color: var(--text-3); }
+.heat-legend { display: none; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); }
+body.heat:not(.in-pkg) .heat-legend { display: inline-flex; }
+.heat-legend i { width: 16px; height: 10px; border-radius: 2px; display: inline-block; border: 1px solid var(--line); }
+.empty-note { color: var(--text-3); font-size: 13px; }
+.close { float: right; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--text-2); }
+.loading { padding: 40px; color: var(--text-3); }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  aside { position: static; max-height: none; border-left: 0; border-top: 1px solid var(--line); }
+  header { position: static; padding: 12px 16px; }
+  .map { padding: 4px 16px 24px; min-height: 0; }
+  .card { width: calc(50% - 4px); }
+  .wide .card { width: 100%; }
+  .controls { margin-left: 0; }
+  .search { width: 100%; }
+  .searchbox { width: 100%; }
+  .files { columns: 1; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>wasm-transit map</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="controls">
+    <div class="searchbox">
+      <input class="search" id="search" type="search" placeholder="Find a package or symbol…" aria-label="Find a package or symbol" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results">
+      <div class="results" id="results" role="listbox"></div>
+    </div>
+    <span class="arch-only">
+      <span class="seg" role="group" aria-label="Color">
+        <button id="by-layer" aria-pressed="true">Layer</button>
+        <button id="by-heat" aria-pressed="false">Churn</button>
+      </span>
+      <span class="heat-legend" aria-hidden="true">calm <i style="background:var(--h0)"></i><i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i><i style="background:var(--h4)"></i> busy</span>
+      <label class="check"><input type="checkbox" id="all-wires"> All edges</label>
+    </span>
+  </div>
+</header>
+<div class="layout">
+  <main class="map" id="map"><div class="loading">Loading…</div></main>
+  <aside id="panel" aria-live="polite"></aside>
+</div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script id="detail" type="text/plain">/*DETAIL*/</script>
+<script id="sources" type="text/plain">/*SOURCES*/</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const byId = Object.fromEntries(DATA.nodes.map((n) => [n.id, n]));
+const users = {};
+for (const n of DATA.nodes) for (const d of n.deps) (users[d] ??= []).push(n.id);
+
+const BANDS = [
+  { g: "ui", title: "Generated UIs", note: "Each is its own product. A UI asks capabilities for ops by name (ui.json)." },
+  { g: "web", title: "Browser host", note: "Owns I/O and the clock, and calls every module through one op caller.", wide: true },
+  { g: "server", title: "Sync server (Go)", note: "Runs the same modules under wazero. Upper rows build on lower ones." },
+  { g: "cap", title: "Capabilities", note: "One need each. Capabilities never call capabilities, so they share one row." },
+  { g: "kernel", title: "Kernel", note: "The ABI, the kinds, the registries, and the arch gates.", wide: true },
+  { g: "lib", title: "Domain libraries", note: "Upper rows build on lower ones. transit-network is the core model." },
+  { g: "build", title: "Build and tools", note: "Generators, fixtures, and the agent's tools. No module links them." },
+];
+const GROUP_NAME = { ui: "UI", web: "Browser host", server: "Go package", cap: "Capability", kernel: "Kernel", lib: "Library", build: "Build and tools" };
+const PREFIX = { cap: "cap-", lib: "transit-", server: "server/" };
+const KIND_SHORT = { fn: "fn", const: "const", var: "var", struct: "struct", type: "type", enum: "enum", impl: "impl", static: "static", trait: "trait", class: "class", interface: "iface", test: "test", top: "top" };
+
+const fmt = (n) => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const gc = (g) => `var(--g-${g})`;
+// The part of a signature after the name: parameters and return type, or a value.
+function sigTail(name, sig) {
+  if (!sig) return "";
+  const at = sig.indexOf(name);
+  let t = at < 0 ? "" : sig.slice(at + name.length);
+  t = t.replace(/\(\s+/g, "(").replace(/,?\s*\)/g, ")").replace(/\s+\{?\s*$/, "").trim();
+  t = t.replace(/^=\s*/, " = ").replace(/^:\s*/, ": ");
+  if (/^[A-Za-z_]/.test(t)) t = " " + t;
+  return t.length > 160 ? t.slice(0, 160) + "…" : t;
+}
+const cxHeat = (c) => c >= 40 ? 4 : c >= 20 ? 3 : c >= 10 ? 2 : c >= 5 ? 1 : 0;
+
+document.getElementById("sub").textContent =
+  `${DATA.nodes.length} packages · built ${DATA.built} from ${DATA.head}${DATA.dirty ? " with uncommitted changes" : ""} · data: carto and ui.json`;
+
+// ---------- Symbol-level data (gzip, base64) ----------
+async function gunzipJSON(id) {
+  const b64 = document.getElementById(id).textContent.trim();
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
+let D = null, SRC = null, srcPromise = null;
+const loadSources = () => (srcPromise ??= gunzipJSON("sources").then((s) => (SRC = s)));
+const S = { name: 0, kind: 1, file: 2, line: 3, loc: 4, cx: 5, parent: 6, sig: 7 };
+let callersOf, calleesOf, filesOfNode, symsOfFile, childrenOf, nodeIds, nodeIdxById;
+
+function index() {
+  nodeIds = DATA.nodes.map((n) => n.id);
+  nodeIdxById = Object.fromEntries(nodeIds.map((id, i) => [id, i]));
+  callersOf = D.syms.map(() => []); calleesOf = D.syms.map(() => []);
+  for (let i = 0; i < D.calls.length; i += 3) {
+    const [f, t, flag] = [D.calls[i], D.calls[i + 1], D.calls[i + 2]];
+    if (f === t) continue;
+    callersOf[t].push([f, flag]); calleesOf[f].push([t, flag]);
+  }
+  filesOfNode = DATA.nodes.map(() => []);
+  D.files.forEach((f, i) => filesOfNode[f[1]]?.push(i));
+  symsOfFile = D.files.map(() => []); childrenOf = D.syms.map(() => []);
+  D.syms.forEach((s, i) => { if (s[S.parent] >= 0) childrenOf[s[S.parent]].push(i); else symsOfFile[s[S.file]].push(i); });
+  const byLine = (a, b) => D.syms[a][S.line] - D.syms[b][S.line];
+  symsOfFile.forEach((l) => l.sort(byLine)); childrenOf.forEach((l) => l.sort(byLine));
+}
+const nodeOfSym = (s) => DATA.nodes[D.files[D.syms[s][S.file]][1]];
+const fileOf = (s) => D.files[D.syms[s][S.file]][0];
+const symLabel = (s) => { const p = D.syms[s][S.parent]; return (p >= 0 ? D.syms[p][S.name] + "::" : "") + D.syms[s][S.name]; };
+
+// ---------- Architecture view ----------
+let cards = {}, selected = null, hovered = null;
+const maxLines = Math.max(...DATA.nodes.map((n) => n.lines));
+const changes = DATA.nodes.map((n) => n.changes).sort((a, b) => a - b);
+const heatOf = (c) => { const r = changes.findIndex((x) => x >= c) / changes.length; return r < .2 ? 0 : r < .45 ? 1 : r < .7 ? 2 : r < .9 ? 3 : 4; };
+const map = document.getElementById("map");
+const panel = document.getElementById("panel");
+
+function layers(nodes) {
+  const ids = new Set(nodes.map((n) => n.id)), memo = {};
+  const depth = (id, seen = new Set()) => {
+    if (memo[id] != null) return memo[id];
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const inner = byId[id].deps.filter((d) => ids.has(d));
+    return (memo[id] = inner.length ? 1 + Math.max(...inner.map((d) => depth(d, seen))) : 0);
+  };
+  const rows = [];
+  for (const n of nodes) (rows[depth(n.id)] ??= []).push(n);
+  return rows.reverse().filter(Boolean);
+}
+
+function renderArch() {
+  document.body.classList.remove("in-pkg");
+  map.innerHTML = `<svg id="wires" aria-hidden="true"></svg>`;
+  for (const b of BANDS) {
+    const nodes = DATA.nodes.filter((n) => n.group === b.g).sort((x, y) => y.lines - x.lines);
+    if (!nodes.length) continue;
+    const sec = document.createElement("section");
+    sec.className = "band" + (b.wide ? " wide" : "");
+    sec.style.setProperty("--gc", gc(b.g));
+    sec.innerHTML = `<div class="band-head"><h2>${b.title}</h2><p>${b.note}</p></div>`;
+    const rows = ["lib", "server"].includes(b.g) ? layers(nodes) : [nodes];
+    rows.forEach((row, i) => {
+      const div = document.createElement("div");
+      div.className = "row";
+      if (rows.length > 1 && i === rows.length - 1) div.innerHTML = `<p class="row-label">${b.g === "lib" ? "Foundations: no library below them" : "Uses no other server package"}</p>`;
+      for (const n of row) {
+        const btn = document.createElement("button");
+        btn.className = "card";
+        btn.dataset.id = n.id;
+        btn.style.setProperty("--gc", gc(n.group));
+        btn.style.setProperty("--w", `${Math.max(6, Math.sqrt(n.lines / maxLines) * 120)}px`);
+        btn.style.setProperty("--heat", `var(--h${heatOf(n.changes)})`);
+        const pre = PREFIX[n.group] && n.label.startsWith(PREFIX[n.group]) ? PREFIX[n.group] : "";
+        btn.innerHTML = `<span class="name">${pre ? `<span class="pre">${pre}</span>` : ""}${esc(n.label.slice(pre.length))}</span><span class="meta"><span class="size">${fmt(n.lines)} lines</span><span class="churn">${n.changes} changes</span></span><span class="bar"></span>`;
+        btn.title = `${n.desc || n.label}\n\nDouble-click to open.`;
+        div.appendChild(btn);
+      }
+      sec.appendChild(div);
+    });
+    map.appendChild(sec);
+  }
+  cards = {};
+  for (const el of map.querySelectorAll(".card")) cards[el.dataset.id] = el;
+  draw();
+}
+
+function center(el, side, toward) {
+  const m = map.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const f = toward == null ? .5 : Math.min(.88, Math.max(.12, .5 + (toward - (r.left + r.width / 2)) / (m.width * 1.1)));
+  return { x: r.left - m.left + r.width * f, y: side === "top" ? r.top - m.top : r.bottom - m.top, r, m };
+}
+function path(a, b) {
+  const A = cards[a], B = cards[b];
+  if (!A || !B) return "";
+  const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+  const down = rb.top > ra.bottom - 2, up = ra.top > rb.bottom - 2;
+  const ca = ra.left + ra.width / 2, cb = rb.left + rb.width / 2;
+  const p = down ? [center(A, "bottom", cb), center(B, "top", ca)] : up ? [center(A, "top", cb), center(B, "bottom", ca)] : null;
+  if (p) {
+    const [s, t] = p, dy = Math.max(30, Math.abs(t.y - s.y) / 2) * (down ? 1 : -1);
+    return `M${s.x},${s.y} C${s.x},${s.y + dy} ${t.x},${t.y - dy} ${t.x},${t.y}`;
+  }
+  const s = center(A, "top", cb), t = center(B, "top", ca), lift = 28;
+  return `M${s.x},${s.y} C${s.x},${s.y - lift} ${t.x},${t.y - lift} ${t.x},${t.y}`;
+}
+function draw() {
+  const svg = document.getElementById("wires");
+  if (!svg) return;
+  svg.setAttribute("width", map.scrollWidth); svg.setAttribute("height", map.scrollHeight);
+  const focus = hovered || selected;
+  let html = "";
+  if (document.getElementById("all-wires").checked && !focus)
+    for (const n of DATA.nodes) for (const d of n.deps) html += `<path class="wire all" d="${path(n.id, d)}"/>`;
+  for (const el of Object.values(cards)) el.classList.remove("on", "dep", "user");
+  map.classList.toggle("focusing", !!focus);
+  if (focus && byId[focus]) {
+    cards[focus]?.classList.add("on");
+    for (const d of byId[focus].deps) { cards[d]?.classList.add("dep"); html += `<path class="wire out" d="${path(focus, d)}"/>`; }
+    for (const u of users[focus] || []) { cards[u]?.classList.add("user"); html += `<path class="wire in" d="${path(u, focus)}"/>`; }
+  }
+  svg.innerHTML = html;
+}
+
+const chip = (id) => byId[id] ? `<button class="chip" data-go="${esc(id)}" style="--gc:${gc(byId[id].group)}">${esc(byId[id].label)}</button>` : "";
+function hotTable(rows, withNode) {
+  if (!rows.length) return `<p class="empty-note">No file has both complexity and commits.</p>`;
+  return `<table class="hot"><tr><th>File</th><th>Lines</th><th>Cx</th><th>Commits</th></tr>${rows.map((h) => {
+    const i = h.path.lastIndexOf("/");
+    return `<tr><td class="mono" title="${esc(h.path)}">${withNode ? `<button class="chip" data-go="${esc(h.node)}" style="--gc:${gc(byId[h.node].group)};margin-right:6px">${esc(byId[h.node].label)}</button>` : `<span class="dir">${esc(h.path.slice(0, i + 1).replace(/^(crates|web\/src\/uis|server)\/[^/]+\//, ""))}</span>`}${esc(h.path.slice(i + 1))}</td><td>${h.lines}</td><td>${h.complexity}</td><td>${h.commits}</td></tr>`;
+  }).join("")}</table>`;
+}
+function overview() {
+  const hot = DATA.nodes.flatMap((n) => n.hot.map((h) => ({ ...h, node: n.id }))).sort((a, b) => b.complexity * b.commits - a.complexity * a.commits).slice(0, 10);
+  const counts = BANDS.map((b) => [b, DATA.nodes.filter((n) => n.group === b.g)]).filter(([, ns]) => ns.length);
+  panel.innerHTML = `
+    <h3>The repo at a glance</h3>
+    <p class="desc">Select a box to see what it builds on and what uses it. Double-click it, or press Open, to see its files, functions, and calls. Search finds any symbol.</p>
+    <p class="desc"><span class="legend-dot" style="background:var(--out)"></span> builds on &nbsp; <span class="legend-dot" style="background:var(--in)"></span> used by</p>
+    <h4>Layers</h4>
+    <table class="hot"><tr><th>Layer</th><th>Packages</th><th>Lines</th></tr>
+    ${counts.map(([b, ns]) => `<tr><td><span class="kicker" style="--gc:${gc(b.g)}">${b.title}</span></td><td>${ns.length}</td><td>${fmt(ns.reduce((a, n) => a + n.lines, 0))}</td></tr>`).join("")}</table>
+    <h4>Hottest files (complexity × commits)</h4>
+    ${hotTable(hot, true)}
+    <h4>Not shown</h4>
+    <p class="empty-note">The server reaches every capability through wazero, which has no edge in code. Lines and changes count source files only.</p>`;
+}
+function showPackage(id) {
+  const n = byId[id];
+  const us = (users[id] || []).slice().sort();
+  const asks = Object.entries(n.asks || {});
+  const askedBy = DATA.nodes.filter((u) => u.asks && u.asks[id]);
+  const carto = n.group === "ui" ? "" : `carto query impact package:${n.id === "web" ? "rustwasm-web" : n.id} --direction in`;
+  panel.innerHTML = `
+    <button class="close" data-close aria-label="Close">Esc</button>
+    <span class="kicker" style="--gc:${gc(n.group)}">${GROUP_NAME[n.group]}</span>
+    <h3>${esc(n.label)}</h3>
+    <div class="path mono">${esc(n.path)}</div>
+    ${n.desc ? `<p class="desc">${md(n.desc)}</p>` : ""}
+    <div class="stats">
+      <div class="stat"><b>${fmt(n.lines)}</b><span>lines</span></div>
+      <div class="stat"><b>${n.files}</b><span>files</span></div>
+      <div class="stat"><b>${n.tests}</b><span>tests</span></div>
+      <div class="stat"><b>${n.changes}</b><span>changes</span></div>
+    </div>
+    <button class="primary" data-open="${esc(id)}">Open: files, symbols, calls →</button>
+    ${asks.length ? `<h4>Asks (${asks.reduce((a, [, o]) => a + o.length, 0)} ops)</h4><div class="asks">${asks.sort().map(([c, ops]) => `<div class="ask">${chip(c)}<span class="ops mono">${ops.map(esc).join(", ")}</span></div>`).join("")}</div>` : ""}
+    ${askedBy.length ? `<h4>Asked by</h4><div class="asks">${askedBy.map((u) => `<div class="ask">${chip(u.id)}<span class="ops mono">${u.asks[id].map(esc).join(", ")}</span></div>`).join("")}</div>` : ""}
+    <h4><span class="legend-dot" style="background:var(--out)"></span>Builds on (${n.deps.length})</h4>
+    ${n.deps.length ? `<div class="chips">${n.deps.map(chip).join("")}</div>` : `<p class="empty-note">Nothing in this repo.</p>`}
+    <h4><span class="legend-dot" style="background:var(--in)"></span>Used by (${us.length})</h4>
+    ${us.length ? `<div class="chips">${us.map(chip).join("")}</div>` : `<p class="empty-note">Nothing in this repo${n.group === "cap" ? " links it directly. Hosts load it as a module" : ""}.</p>`}
+    <h4>Hottest files</h4>
+    ${hotTable(n.hot, false)}
+    ${carto ? `<h4>Ask carto</h4><div class="cmd"><code>${esc(carto)}</code><button data-copy="${esc(carto)}">Copy</button></div>` : ""}`;
+  panel.scrollTop = 0;
+}
+
+// ---------- Package view ----------
+let current = { pkg: null, sym: null };
+const showTests = new Set();
+
+function renderPackage(id) {
+  document.body.classList.add("in-pkg");
+  const n = byId[id], ni = nodeIdxById[id];
+  const fileList = filesOfNode[ni].slice().sort((a, b) => D.files[a][0].localeCompare(D.files[b][0]));
+  const symCount = fileList.reduce((a, f) => a + symsOfFile[f].length, 0);
+  const prefix = n.path.endsWith("/") ? n.path : n.path + "/";
+  let html = `<nav class="crumbs"><button data-arch>Architecture</button> / <span>${GROUP_NAME[n.group]}</span></nav>
+    <div class="pkg-head"><span class="kicker" style="--gc:${gc(n.group)}">${GROUP_NAME[n.group]}</span><h2>${esc(n.label)}</h2>
+    ${n.desc ? `<p class="desc">${md(n.desc)}</p>` : ""}</div>
+    <div class="pkg-tools"><span>${fileList.length} files · ${fmt(n.lines)} lines · ${symCount} top-level symbols</span>
+    <span><span class="legend-dot" style="background:var(--in)"></span> calls the selected symbol</span>
+    <span><span class="legend-dot" style="background:var(--out)"></span> called by it</span>
+    <span>Cx: cyclomatic complexity</span><label class="toggle"><input type="checkbox" id="sigs" ${document.body.classList.contains("no-sigs") ? "" : "checked"}> Signatures</label></div>
+    <div class="files" id="files">`;
+  for (const f of fileList) {
+    const [p, , lines, commits, , unres] = D.files[f];
+    const rel = p.startsWith(prefix) ? p.slice(prefix.length) : p;
+    const i = rel.lastIndexOf("/");
+    const top = symsOfFile[f];
+    const tests = top.filter((s) => D.syms[s][S.kind] === "test");
+    const rest = top.filter((s) => D.syms[s][S.kind] !== "test");
+    html += `<section class="file"><div class="file-head"><span class="fname mono"><span class="fdir">${esc(rel.slice(0, i + 1))}</span>${esc(rel.slice(i + 1))}</span>
+      <span class="fmeta">${lines} lines · ${commits} commits${unres ? ` · <span class="warn" title="Calls in this file that name code in the repo but did not resolve">${unres} unresolved</span>` : ""}</span></div><div class="syms">`;
+    const row = (s, depth) => {
+      const [name, kind, , , loc, cx] = D.syms[s];
+      const ins = callersOf[s].length, outs = calleesOf[s].length;
+      let r = `<button class="sym" data-sym="${s}" style="--indent:${depth * 16}px"><span class="kind k-${kind}">${KIND_SHORT[kind] || esc(kind)}</span><span class="sname mono" title="${esc(D.syms[s][S.sig] || name)}">${esc(name)}<span class="stail">${esc(sigTail(name, D.syms[s][S.sig]))}</span></span>
+        <span class="snum">${cx >= 5 ? `<span class="cx" style="--hc:var(--h${cxHeat(cx)})" title="Complexity">${cx}</span>` : ""}${ins ? `<span title="Callers">←${ins}</span>` : ""}${outs ? `<span title="Calls">→${outs}</span>` : ""}<span title="Lines">${loc}</span></span></button>`;
+      for (const c of childrenOf[s]) if (D.syms[c][S.kind] !== "test") r += row(c, depth + 1);
+      return r;
+    };
+    html += rest.map((s) => row(s, 0)).join("");
+    const nestedTests = rest.flatMap((s) => childrenOf[s].filter((c) => D.syms[c][S.kind] === "test"));
+    const allTests = [...tests, ...nestedTests];
+    if (allTests.length) {
+      const open = showTests.has(f);
+      html += `<button class="tests-toggle" data-tests="${f}">${open ? "▾" : "▸"} ${allTests.length} test${allTests.length > 1 ? "s" : ""}</button>`;
+      if (open) html += allTests.map((s) => row(s, 1)).join("");
+    }
+    if (!rest.length && !allTests.length) html += `<p class="note" style="padding:0 12px">No symbols.</p>`;
+    html += `</div></section>`;
+  }
+  html += `</div>`;
+  map.innerHTML = html;
+  map.classList.remove("focusing");
+  trace();
+}
+
+function trace() {
+  const files = document.getElementById("files");
+  if (!files) return;
+  for (const el of files.querySelectorAll(".sym.on,.sym.caller,.sym.callee")) el.classList.remove("on", "caller", "callee");
+  const s = current.sym;
+  files.classList.toggle("tracing", s != null);
+  if (s == null) return;
+  const mark = (i, cls) => files.querySelector(`.sym[data-sym="${i}"]`)?.classList.add(cls);
+  mark(s, "on");
+  for (const [c] of callersOf[s]) mark(c, "caller");
+  for (const [c] of calleesOf[s]) mark(c, "callee");
+}
+
+function refList(list, emptyText) {
+  if (!list.length) return `<p class="empty-note">${emptyText}</p>`;
+  const groups = {};
+  for (const [s, flag] of list) (groups[nodeOfSym(s).id] ??= []).push([s, flag]);
+  const order = Object.keys(groups).sort((a, b) => (a === current.pkg ? -1 : b === current.pkg ? 1 : a.localeCompare(b)));
+  return `<div class="refs">${order.map((g) => `<div class="ref-pkg">${chip(g)}${groups[g].sort((a, b) => symLabel(a[0]).localeCompare(symLabel(b[0]))).map(([s, flag]) => {
+    const f = fileOf(s), why = flag ? `inferred: ${D.reasons[flag - 1]}` : "certain";
+    return `<button class="ref ${flag ? "inferred" : ""}" data-goto="${s}" title="${esc(why)}"><span class="rname mono">${esc(symLabel(s))}</span><span class="rwhere mono">${esc(f.slice(f.lastIndexOf("/") + 1))}:${D.syms[s][S.line]}</span></button>`;
+  }).join("")}</div>`).join("")}</div>`;
+}
+
+function vscodeLink(file, line) {
+  const abs = `${DATA.root}/${file}`;
+  return DATA.wsl ? `vscode://vscode-remote/wsl+${encodeURIComponent(DATA.wsl)}${abs}:${line}` : `vscode://file${abs}:${line}`;
+}
+
+function showSymbol(s) {
+  const [name, kind, fi, line, loc, cx, parent, sig] = D.syms[s];
+  const file = D.files[fi][0], node = nodeOfSym(s);
+  const callers = callersOf[s].filter(([c]) => D.syms[c][S.kind] !== "test");
+  const tests = callersOf[s].filter(([c]) => D.syms[c][S.kind] === "test");
+  const callees = calleesOf[s];
+  const inferred = (l) => l.filter(([, f]) => f).length;
+  const unres = D.files[fi][5];
+  const cartoId = kind === "test" ? null : `symbol:${file}::${symLabel(s)}`;
+  panel.innerHTML = `
+    <button class="close" data-close aria-label="Close">Esc</button>
+    <span class="kicker" style="--gc:${gc(node.group)}">${esc(node.label)} · ${esc(kind)}</span>
+    <h3 class="mono" style="font-size:18px">${esc(symLabel(s))}</h3>
+    <div class="path mono">${esc(file)}:${line}</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><a class="small-btn" href="${esc(vscodeLink(file, line))}">Open in VS Code</a>
+      <button class="small-btn" data-copy="${esc(file)}:${line}">Copy path</button></div>
+    ${sig ? `<div class="sig mono">${esc(sig)}</div>` : ""}
+    <div class="stats">
+      <div class="stat"><b>${loc}</b><span>lines</span></div>
+      <div class="stat"><b>${cx}</b><span>complexity</span></div>
+      <div class="stat"><b>${callers.length}</b><span>callers</span></div>
+      <div class="stat"><b>${tests.length}</b><span>tests</span></div>
+    </div>
+    <h4><span class="legend-dot" style="background:var(--in)"></span>Called by (${callers.length})</h4>
+    ${refList(callers, "No callers found.")}
+    ${inferred(callers) ? `<p class="note">Italic: inferred by name, not certain. Hover for the reason.</p>` : ""}
+    ${tests.length ? `<h4><span class="legend-dot" style="background:var(--test)"></span>Tests that call it (${tests.length})</h4>${refList(tests, "")}` : ""}
+    <h4><span class="legend-dot" style="background:var(--out)"></span>Calls (${callees.length})</h4>
+    ${refList(callees, "No calls into this repo.")}
+    <p class="note">These lists are a lower bound. carto misses some calls (macro arguments, re-exported imports, calls in TS declarations and Svelte markup)${unres ? `, and ${unres} call${unres > 1 ? "s" : ""} in this file did not resolve` : ""}. Grep before relying on them being complete.</p>
+    <h4>Source</h4>
+    <div id="src" class="src"><div class="loading" style="padding:12px">Loading…</div></div>
+    ${cartoId ? `<h4>Ask carto</h4><div class="cmd"><code>${esc(`carto query deps ${cartoId} --in --type calls`)}</code><button data-copy="${esc(`carto query deps ${cartoId} --in --type calls`)}">Copy</button></div>` : ""}`;
+  panel.scrollTop = 0;
+  loadSources().then(() => {
+    if (current.sym !== s) return;
+    const lines = (SRC[fi] || "").split("\n");
+    const from = Math.max(1, line), to = Math.min(lines.length, line + Math.max(loc, 1) - 1);
+    const el = document.getElementById("src");
+    if (!lines.length || !SRC[fi]) { el.innerHTML = `<p class="empty-note" style="padding:12px">No source.</p>`; return; }
+    let rows = "";
+    for (let i = from; i <= to && i - from < 400; i++) rows += `<tr><td class="ln">${i}</td><td>${esc(lines[i - 1])}</td></tr>`;
+    el.innerHTML = `<table>${rows}</table>${to - from >= 400 ? `<p class="note" style="padding:6px 10px">First 400 lines shown.</p>` : ""}`;
+  });
+}
+
+// ---------- Routing ----------
+function go(pkg, sym = null, push = true) {
+  current = { pkg, sym };
+  if (pkg) {
+    if (map.dataset.pkg !== pkg) { renderPackage(pkg); map.dataset.pkg = pkg; scrollTo(0, 0); } else trace();
+    if (sym != null) {
+      showSymbol(sym);
+      const el = map.querySelector(`.sym[data-sym="${sym}"]`);
+      if (el) { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight) el.scrollIntoView({ block: "center" }); }
+    } else showPackage(pkg);
+  } else {
+    if (map.dataset.pkg !== "") { renderArch(); map.dataset.pkg = ""; }
+    selected ? showPackage(selected) : overview();
+    draw();
+  }
+  const hash = pkg ? `#${encodeURIComponent(pkg)}${sym != null ? `@${encodeURIComponent(fileOf(sym))}:${D.syms[sym][S.line]}:${encodeURIComponent(D.syms[sym][S.name])}` : ""}`
+    : selected ? `#~${encodeURIComponent(selected)}` : "";
+  if (push && location.hash !== hash) history.pushState(null, "", hash || location.pathname);
+}
+function fromHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h) { selected = null; return go(null, null, false); }
+  if (h.startsWith("~")) { selected = byId[h.slice(1)] ? h.slice(1) : null; return go(null, null, false); }
+  const [pkg, rest] = h.split("@");
+  if (!byId[pkg]) return go(null, null, false);
+  let sym = null;
+  if (rest) {
+    const m = rest.match(/^(.*):(\d+):(.*)$/);
+    if (m) sym = D.syms.findIndex((s) => D.files[s[S.file]][0] === m[1] && s[S.line] === +m[2] && s[S.name] === m[3]);
+    if (sym < 0) sym = null;
+  }
+  go(pkg, sym, false);
+}
+addEventListener("popstate", fromHash);
+
+// ---------- Events ----------
+map.addEventListener("click", (e) => {
+  if (e.target.closest("[data-arch]")) { selected = current.pkg; return go(null); }
+  const t = e.target.closest("[data-tests]");
+  if (t) { const f = +t.dataset.tests; showTests.has(f) ? showTests.delete(f) : showTests.add(f); const y = scrollY; renderPackage(current.pkg); scrollTo(0, y); return; }
+  const sy = e.target.closest("[data-sym]");
+  if (sy) { const s = +sy.dataset.sym; return go(current.pkg, current.sym === s ? null : s); }
+  const c = e.target.closest(".card");
+  if (c) { selected = c.dataset.id !== selected ? c.dataset.id : null; return go(null); }
+});
+map.addEventListener("change", (e) => {
+  if (e.target.id !== "sigs") return;
+  document.body.classList.toggle("no-sigs", !e.target.checked);
+  try { localStorage.setItem("map-sigs", e.target.checked ? "on" : "off"); } catch {}
+});
+try { if (localStorage.getItem("map-sigs") === "off") document.body.classList.add("no-sigs"); } catch {}
+map.addEventListener("dblclick", (e) => { const c = e.target.closest(".card"); if (c) go(c.dataset.id); });
+map.addEventListener("mouseover", (e) => { if (current.pkg) return; const c = e.target.closest(".card"); if (c && hovered !== c.dataset.id) { hovered = c.dataset.id; draw(); } });
+map.addEventListener("mouseout", (e) => { if (current.pkg) return; if (e.target.closest(".card") && !e.relatedTarget?.closest?.(".card")) { hovered = null; draw(); } });
+panel.addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]"); if (open) return go(open.dataset.open);
+  const gt = e.target.closest("[data-goto]"); if (gt) { const s = +gt.dataset.goto; return go(nodeOfSym(s).id, s); }
+  const g = e.target.closest("[data-go]");
+  if (g) { if (current.pkg) return go(g.dataset.go); selected = g.dataset.go; return go(null); }
+  if (e.target.closest("[data-close]")) { if (current.pkg) return go(current.pkg); selected = null; return go(null); }
+  const cp = e.target.closest("[data-copy]");
+  if (cp) { try { navigator.clipboard.writeText(cp.dataset.copy); const t = cp.textContent; cp.textContent = "Copied"; setTimeout(() => (cp.textContent = t), 1200); } catch {} }
+});
+
+// ---------- Search ----------
+const search = document.getElementById("search"), results = document.getElementById("results");
+let hits = [], active = 0;
+function runSearch() {
+  const t = search.value.trim().toLowerCase();
+  if (!t || !D) { results.classList.remove("open"); search.setAttribute("aria-expanded", "false"); return; }
+  const pk = DATA.nodes.filter((n) => n.id.toLowerCase().includes(t) || n.label.toLowerCase().includes(t)).slice(0, 6).map((n) => ({ pkg: n.id }));
+  const scored = [];
+  for (let i = 0; i < D.syms.length; i++) {
+    const s = D.syms[i], nm = s[S.name].toLowerCase();
+    if (s[S.kind] === "top") continue;
+    const at = nm.indexOf(t);
+    if (at < 0) continue;
+    scored.push([(nm === t ? 0 : at === 0 ? 1 : 2) * 1e6 + nm.length * 10 + (s[S.kind] === "test" ? 5 : 0), i]);
+  }
+  scored.sort((a, b) => a[0] - b[0]);
+  hits = [...pk, ...scored.slice(0, 40).map(([, i]) => ({ sym: i }))];
+  active = 0;
+  results.innerHTML = hits.length ? hits.map((h, k) => h.pkg
+    ? `<button class="result" role="option" data-k="${k}" aria-selected="${k === active}"><span class="kind" style="border-left:3px solid ${gc(byId[h.pkg].group)}">pkg</span><span>${esc(byId[h.pkg].label)}</span><span class="where">${esc(GROUP_NAME[byId[h.pkg].group])} · ${esc(byId[h.pkg].path)}</span></button>`
+    : `<button class="result" role="option" data-k="${k}" aria-selected="${k === active}"><span class="kind k-${D.syms[h.sym][S.kind]}">${KIND_SHORT[D.syms[h.sym][S.kind]] || ""}</span><span class="mono">${esc(symLabel(h.sym))}</span><span class="where mono">${esc(nodeOfSym(h.sym).label)} · ${esc(fileOf(h.sym))}:${D.syms[h.sym][S.line]}</span></button>`).join("")
+    : `<p class="empty-note" style="padding:8px">No match.</p>`;
+  results.classList.add("open"); search.setAttribute("aria-expanded", "true");
+}
+function pick(k) {
+  const h = hits[k]; if (!h) return;
+  results.classList.remove("open"); search.blur();
+  if (h.pkg) go(h.pkg); else go(nodeOfSym(h.sym).id, h.sym);
+}
+search.addEventListener("input", runSearch);
+search.addEventListener("focus", () => search.value && runSearch());
+search.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length;
+    for (const el of results.querySelectorAll(".result")) el.setAttribute("aria-selected", +el.dataset.k === active);
+    results.querySelector(`[data-k="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") pick(active);
+});
+results.addEventListener("mousedown", (e) => { const r = e.target.closest(".result"); if (r) { e.preventDefault(); pick(+r.dataset.k); } });
+search.addEventListener("blur", () => setTimeout(() => results.classList.remove("open"), 100));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement !== search) { e.preventDefault(); search.focus(); return; }
+  if (e.key !== "Escape") return;
+  if (document.activeElement === search) { search.value = ""; runSearch(); search.blur(); return; }
+  if (current.sym != null) go(current.pkg, null);
+  else if (current.pkg) { selected = current.pkg; go(null); }
+  else { selected = null; go(null); }
+});
+
+const setMode = (heat) => {
+  document.body.classList.toggle("heat", heat);
+  document.getElementById("by-heat").setAttribute("aria-pressed", heat);
+  document.getElementById("by-layer").setAttribute("aria-pressed", !heat);
+  try { localStorage.setItem("archview-mode", heat ? "heat" : "layer"); } catch {}
+};
+document.getElementById("by-heat").onclick = () => setMode(true);
+document.getElementById("by-layer").onclick = () => setMode(false);
+try { if (localStorage.getItem("archview-mode") === "heat") setMode(true); } catch {}
+document.getElementById("all-wires").onchange = draw;
+addEventListener("resize", () => requestAnimationFrame(draw));
+
+gunzipJSON("detail").then((d) => {
+  D = d; index();
+  map.dataset.pkg = "x";
+  fromHash();
+  setTimeout(loadSources, 1500);
+}).catch((e) => { map.innerHTML = `<p class="loading">Could not read the data: ${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

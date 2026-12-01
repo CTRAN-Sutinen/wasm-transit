@@ -406,11 +406,27 @@ func (s *server) buildManifest() (manifest.Manifest, error) {
 		// the records it changes.
 		pins, seqs := s.kept().Pins()
 		m.Logged = pins
-		for name, seq := range seqs {
-			if m.LogSeqs == nil {
-				m.LogSeqs = map[string]int64{}
+		// log_seqs names only the logs the kind table starts its kinds in.
+		started := map[string]bool{}
+		if t, err := s.kindTable(); err == nil {
+			for _, e := range t.Kinds {
+				started[e.Log] = e.Log != ""
 			}
-			m.LogSeqs[name] = seq
+		}
+		for name, seq := range seqs {
+			if m.Logs == nil {
+				m.Logs = map[string]int64{}
+			}
+			m.Logs[name] = seq
+			if started[name] {
+				if m.LogSeqs == nil {
+					m.LogSeqs = map[string]int64{}
+				}
+				m.LogSeqs[name] = seq
+			}
+		}
+		if kl := s.kept().KindLogs(); len(kl) > 0 {
+			m.KindLogs = kl
 		}
 		if head, found, err := s.store.Head(builds.Pointer); err == nil && found {
 			m.BuildHash = head.Hash

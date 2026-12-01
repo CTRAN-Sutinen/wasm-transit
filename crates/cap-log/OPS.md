@@ -44,13 +44,13 @@ Answer the entry that closes a gap in a log: no changes, and the cause in `heade
 
 ## seal
 
-Answer the seal that ends a log: the entry at the fold's `seq` plus one that names, for each kind of the log, the log that continues it (`continues`), and the kind table that the log that continues it follows (`kind_table`). The seal names the hash of the fold `checkpoint` it ends (absent: the empty log). It is refused when `continues` leaves out a kind the fold holds, or names the log it seals, or when the fold is sealed already. The host creates it as any entry, so it races a write: it lands at the next seq, or a write lands first and the host asks again. After it, the host refuses every write to the log and serves its reads.
+Answer the seal that ends a log: the entry at the fold's `seq` plus one that names, for each kind of the log, the log that continues it (`continues`), every log the move seals (`sources`; absent: this log alone), and the kind table that the log that continues it follows (`kind_table`). Every seal of one move names the same `sources`, so a host that finishes a move seals each of them before it writes a start, and a crash between two seals of a merge strands no record. The seal names the hash of the fold `checkpoint` it ends (absent: the empty log). It is refused when `continues` leaves out a kind the fold holds, or names a log the move seals, or when the fold is sealed already. The host creates it as any entry, so it races a write: it lands at the next seq, or a write lands first and the host asks again. After it, the host refuses every write to the log and serves its reads.
 
 ## start
 
 Answer the first entry of `log`, the log that continues sealed logs. Each of `sources` is a sealed log's fold at its seal (`checkpoint`, as `fold` answers it) and its seal entry (`seal`, `{seq, text}`, as the host read it). The entry creates every record of each kind whose seal names `log`, as the sealed fold holds it, and names each source in `start.from` (its log, the seal's seq, and the hash of the fold it sealed). It holds every idempotency key the sources held, with the entry that landed it, so a write sent again lands nothing. A split copies every key to each log that continues it, because a device sends a write again only to the log that continues the kind it wrote.
 
-The entry is a function of the sources alone: its writer, clock, and module are the seals'. So two hosts that finish one move answer the same bytes, and the host creates it at seq 1. It is refused when a source is not sealed, its seal names no kind toward `log`, two sources hold records of one kind, or the seals follow two kind tables.
+The entry is a function of the sources alone: its writer, clock, and module are the seals'. So two hosts that finish one move answer the same bytes, and the host creates it at seq 1. It is refused when a source is not sealed, its seal names no kind toward `log`, two sources hold records of one kind, or the seals belong to two moves or follow two kind tables. The host gives every source of the move whose seal names `log`.
 
 ## references
 

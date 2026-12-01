@@ -143,7 +143,7 @@ func TestVerifyReportsABrokenReferenceWithTheEntryThatBrokeIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := store.VerifyChecking(ctx, b, m.fold, m.references(table))
+	r, err := store.VerifyChecking(ctx, b, m.fold, m.references(table, store.New(b)))
 	if err != nil || r.References == nil {
 		t.Fatalf("a store with a broken reference still verifies: %+v %v", r, err)
 	}

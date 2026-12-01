@@ -30,6 +30,12 @@ export type Warned = {
 };
 
 let box: Outbox | null = null;
+let kindLogs: Record<string, string> = {};
+
+// The host gives the manifest's kind_logs each time it reads the manifest.
+export function setKindLogs(logs: Record<string, string> | undefined): void {
+  kindLogs = logs ?? {};
+}
 
 // A write's arguments may come from the page's state, which IndexedDB
 // cannot clone. A photo stays a Blob.
@@ -89,6 +95,7 @@ export async function openOutbox(
     },
     now: () => Date.now(),
     newKey: () => `${ui}/${crypto.randomUUID()}`,
+    logOf: (kind) => kindLogs[kind],
   });
   box.onchange = show;
   box.onsent = (w, body) => {
@@ -128,7 +135,11 @@ export async function sendWaiting(): Promise<void> {
 
 export async function retryWrite(
   key: string,
-  change: { readSeq?: number; readSeqs?: Record<string, number> } = {},
+  change: {
+    log?: string;
+    readSeq?: number;
+    readSeqs?: Record<string, number>;
+  } = {},
 ): Promise<Outcome> {
   if (!box) return { key, state: "waiting" };
   return box.retry(key, change);

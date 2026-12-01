@@ -538,7 +538,7 @@
       "versions": [
         {
           "version": 1,
-          "schema": "sha256:9f2c3c674fc08f112129d329919573ba8e5ba3cccf816eca40b73a682ad11f6b"
+          "schema": "sha256:aa9139307e04deabeb2f4ca70f946353d58b80a308ba0c03cf728af4566dd054"
         }
       ],
       "write": "route",
@@ -553,7 +553,7 @@
       "versions": [
         {
           "version": 1,
-          "schema": "sha256:f9d453d70754963bc7429548ae806c4f7da1bc7ba50fa2429006ebbf9f97b331"
+          "schema": "sha256:ec524843919cb6daf11ba38df6b8ed03e7730ed7470a4d9b94ea42a05145003a"
         }
       ],
       "write": "server",

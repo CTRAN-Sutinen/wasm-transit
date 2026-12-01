@@ -28,6 +28,14 @@ type VerifyReport struct {
 	References *ReferenceFindings `json:"references,omitempty"`
 	// Seals are the logs whose boundary moved, in log order.
 	Seals []SealFinding `json:"seals,omitempty"`
+	Pins  *PinReport    `json:"pins,omitempty"`
+}
+
+// PinReport counts the pins of a log entry that store verify checked by
+// their hash, and those written before the hash was kept.
+type PinReport struct {
+	Checked  int `json:"checked"`
+	Unhashed int `json:"unhashed,omitempty"`
 }
 
 // SealFinding is a sealed log. A log that continues it with no entry yet

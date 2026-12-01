@@ -1,0 +1,697 @@
+CAPS_PROFILE=wasm-fast just caps
+assembly module-alerts: alerts
+assembly module-analysis: analysis
+assembly module-author: author
+assembly module-authz: authz
+assembly module-board: board
+assembly module-calendar: calendar
+assembly module-directory: directory
+assembly module-disruptions: disruptions
+assembly module-divert: divert
+assembly module-gtfs: gtfs
+assembly module-log: log
+assembly module-migrate: migrate
+assembly module-network: network
+assembly module-notes: notes
+assembly module-plans: plans
+assembly module-requests: requests
+assembly module-router: router
+assembly module-rt: rt
+assembly module-runcut: runcut
+assembly module-runs: runs
+assembly module-stops: stops
+assembly module-streets: streets
+assembly module-sync: sync
+assembly module-server: alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync
+assembly module-ui-disruptions: alerts, board, directory, disruptions, network, notes, rt, runcut
+assembly module-ui-ride-now: board, directory, network, plans, router, rt, streets
+assembly module-ui-service-change: analysis, author, directory, gtfs, migrate, network, plans, runcut, stops
+assembly module-ui-service-design: analysis, author, directory, gtfs, migrate, network, plans, runcut, stops
+assembly module-ui-stop-display: board, directory, network, plans, rt
+assembly module-ui-stops: directory, network, requests, stops
+generator gen-manifest: every capability
+cap alerts: sha256:b6c49608bb0bb8caca13baa867cb7acd636b048af75386e47362a65b823d398f (6443.5 KiB)
+cap analysis: sha256:17641e1adc177fca8379f07bb95dd88e0980e2c367194fa53864441d9bc612ab (5209.4 KiB)
+cap author: sha256:3b4dd150fdad4f8c54f090b6ebc579d0e25c0187f83aeb0376fa70cdcbb853a5 (6785.9 KiB)
+cap authz: sha256:9194e01341c9acd74daa8b9826504011a127bfd24f5f013b5b83f80476f6bdca (568.1 KiB)
+cap board: sha256:dd0973bb8ee1e9bb3e533706010c9faddfe97785adec8dc6e03ca5224156cb20 (6272.6 KiB)
+cap calendar: sha256:7e055fb0efb475545d681b1bf823ba0f21b563621eceac58d6b299ec900428ac (5041.0 KiB)
+cap directory: sha256:a443d8417b41f787088f203507e50bb8a2f69b47b6e6ae0b89bdd3d4236dd9d5 (4881.0 KiB)
+cap disruptions: sha256:cd5580a14bd48748571897fa6a7eeba3b2b9064aefc8e485fe72c7ca84493026 (7330.0 KiB)
+cap divert: sha256:147e52dd5eb0dd6cc5a7cd756fa35b8023d7b905f0ca73fdd99d16fea80a9576 (4612.2 KiB)
+cap gtfs: sha256:6c30354ff049c0b2cfcf945af1a2696cceec88daace617b96481fe679c126a49 (764.8 KiB)
+cap log: sha256:a70860b5c32f1245b76bfd934f38f7a18b8a355fbbecfda4764f073aef4fdeef (1387.4 KiB)
+cap migrate: sha256:fb86b8b4f7dcdc9ba34c0e330e6c9f4128ea7bd3933f96f679bdb06f67ff913d (5628.8 KiB)
+cap network: sha256:37cac136da2e2289b8c9660f19bf946d38e15bd85b3799c3e23029c20f08bbe1 (6987.4 KiB)
+cap notes: sha256:9657c8ef65483d4745bef2b3d0b7acf028ddd94d8a11ec32719db11131fe2be4 (1921.8 KiB)
+cap plans: sha256:1cccfff8274961f7272ff9479d551ab248f064511de5d7238d065b7f1ffb44cc (6682.9 KiB)
+cap requests: sha256:93f85fc21946169ba89abd41ad4db1086f4796e3ae4b8d7c8fe2b931950c95aa (1463.1 KiB)
+cap router: sha256:3c11ff908103faa13d80c69832cda03eb64e87129650ed2da2cd474d91f49623 (6200.6 KiB)
+cap rt: sha256:455466dbc56adda9e67d546574ec221de51a9d69b16c08a8089c87337d43777f (6443.5 KiB)
+cap runcut: sha256:069a09f6014fd7221fa464987505039f3157f40f25cc55a127dc3d54a50a4915 (7415.3 KiB)
+cap runs: sha256:11ffba3b7764c337f16907c8c6fbe671bf7482368109c4cd47962c670eff2ef0 (7092.6 KiB)
+cap stops: sha256:16cf7aae7fc2195b6f7ca025d67c140ce11e697f691ae68e1519669da578b1e6 (8032.0 KiB)
+cap streets: sha256:7017f89a098434dfe313f4fab9e371b6aa642fde727795fe3ac680e55cdb71e7 (5098.9 KiB)
+cap sync: sha256:146039811e201d3ab7bbb34257ba59388dfaf39c58efc309ff56e299e0ba87d1 (1707.8 KiB)
+assembly disruptions: sha256:9574655d48389e64b4e4de094fe0a288909318c326c156fb17be039d9d218be6 (16177.7 KiB: alerts, board, directory, disruptions, network, notes, rt, runcut)
+assembly ride-now: sha256:a6711298319ee35bc360bcc9be2abc77b76473b64e569f57b626fe7b340e818d (14207.9 KiB: board, directory, network, plans, router, rt, streets)
+assembly service-change: sha256:38c0f61381e235b7d0b4c6c183a90871ed533dd47e4f6f1b353c064ed977cbd6 (20763.3 KiB: analysis, author, directory, gtfs, migrate, network, plans, runcut, stops)
+assembly service-design: sha256:ef43cda3e9e9a76b5606186e62d8bc74a8e509966227745479ba4c7ba3c1aaf2 (20763.3 KiB: analysis, author, directory, gtfs, migrate, network, plans, runcut, stops)
+assembly stop-display: sha256:d3df0a336d6e2c80173e69110637b604a1cc347e739051966b4a5b58eda27d10 (12901.8 KiB: board, directory, network, plans, rt)
+assembly stops: sha256:6a0050425d0afd6a6ee14fb88cade89f4869e946a678ce875fc7adfb41e2077d (11659.5 KiB: directory, network, requests, stops)
+registry: 30 document versions published (schemas + worked examples)
+registry: 23 capabilities published (blobs + records + pointer)
+kind table: 23 kinds, 21 schemas (web/pkg/kinds.json)
+manifest: 23 capabilities, kernel v1, assembly valid
+warning: unreachable pattern
+   --> crates/cap-gtfs/tests/dispatch_test.rs:122:9
+    |
+121 |         cap_gtfs::Response::FeedInfo { info } => info,
+    |         ------------------------------------- matches all the relevant values
+122 |         _ => panic!("feed_info"),
+    |         ^ no value can reach this
+    |
+    = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: `cap-gtfs` (test "dispatch_test") generated 1 warning
+   Compiling cap-streets v0.1.0 (/home/spenser.sutinen/sandbox/emdash/wasm-transit/crates/cap-streets)
+warning: unused variable: `id`
+  --> crates/transit-dispatch/tests/dispatch_laws_test.rs:25:9
+   |
+25 | fn stop(id: &str, name: &str, parent: Option<&str>) -> Stop {
+   |         ^^ help: if this is intentional, prefix it with an underscore: `_id`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `transit-dispatch` (test "dispatch_laws_test") generated 1 warning (run `cargo fix --test "dispatch_laws_test" -p transit-dispatch` to apply 1 suggestion)
+warning: struct `PatternOracle` is never constructed
+   --> crates/transit-analysis/tests/analysis_prop_test.rs:203:8
+    |
+203 | struct PatternOracle {
+    |        ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `transit-analysis` (test "analysis_prop_test") generated 1 warning
+warning: variable does not need to be mutable
+   --> crates/transit-network/tests/network_test.rs:689:9
+    |
+689 |     let mut b = net.stops.get_mut("B").unwrap();
+    |         ----^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `transit-network` (test "network_test") generated 1 warning (run `cargo fix --test "network_test" -p transit-network` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.97s
+     Running unittests src/lib.rs (target/debug/build/cap-abi/b79173e2e3cf49b3/out/cap_abi-b79173e2e3cf49b3)
+     Running unittests src/bin/arch_gates.rs (target/debug/build/cap-abi/eaa0b73e0cdf4ae0/out/arch_gates-eaa0b73e0cdf4ae0)
+     Running unittests src/bin/gen_assemblies.rs (target/debug/build/cap-abi/6fa29fb162db706c/out/gen_assemblies-6fa29fb162db706c)
+     Running tests/arch_gates_test.rs (target/debug/build/cap-abi/87ffc120012640c7/out/arch_gates_test-87ffc120012640c7)
+     Running tests/export_bindings_capabilities.rs (target/debug/build/cap-abi/df3919d1a3f924d7/out/export_bindings_capabilities-df3919d1a3f924d7)
+     Running tests/formats_inventory_test.rs (target/debug/build/cap-abi/a5300afc20be23ba/out/formats_inventory_test-a5300afc20be23ba)
+     Running tests/jcs_law_test.rs (target/debug/build/cap-abi/6a616f03cfa29610/out/jcs_law_test-6a616f03cfa29610)
+     Running tests/kernel_test.rs (target/debug/build/cap-abi/850a4d91de6b5842/out/kernel_test-850a4d91de6b5842)
+     Running tests/read_ahead_test.rs (target/debug/build/cap-abi/fe1bc2dc342987c3/out/read_ahead_test-fe1bc2dc342987c3)
+     Running tests/unknown_fields_law_test.rs (target/debug/build/cap-abi/bbc9073c43e8e51a/out/unknown_fields_law_test-bbc9073c43e8e51a)
+     Running tests/validate_prop_test.rs (target/debug/build/cap-abi/8e3e0ae8fd74cbe8/out/validate_prop_test-8e3e0ae8fd74cbe8)
+     Running unittests src/lib.rs (target/debug/build/cap-alerts/577ecbfdcd06a390/out/cap_alerts-577ecbfdcd06a390)
+     Running tests/dispatch_test.rs (target/debug/build/cap-alerts/2bd4f976336fca62/out/dispatch_test-2bd4f976336fca62)
+     Running unittests src/lib.rs (target/debug/build/cap-analysis/7d71f2b06fd65d7a/out/cap_analysis-7d71f2b06fd65d7a)
+     Running tests/dispatch_test.rs (target/debug/build/cap-analysis/02b833e3f8e9b39e/out/dispatch_test-02b833e3f8e9b39e)
+     Running unittests src/lib.rs (target/debug/build/cap-author/9c69d16cee9eefa8/out/cap_author-9c69d16cee9eefa8)
+     Running tests/dispatch_test.rs (target/debug/build/cap-author/6a36ae0f409eccd7/out/dispatch_test-6a36ae0f409eccd7)
+     Running unittests src/lib.rs (target/debug/build/cap-authz/f97720a645d3e46c/out/cap_authz-f97720a645d3e46c)
+     Running tests/dispatch_test.rs (target/debug/build/cap-authz/06d43ecf180dadf5/out/dispatch_test-06d43ecf180dadf5)
+     Running unittests src/lib.rs (target/debug/build/cap-board/8157fa27b2f7e511/out/cap_board-8157fa27b2f7e511)
+     Running tests/dispatch_test.rs (target/debug/build/cap-board/edc4e2e5aa49a58b/out/dispatch_test-edc4e2e5aa49a58b)
+     Running unittests src/lib.rs (target/debug/build/cap-calendar/d0c8d10fb3eaf542/out/cap_calendar-d0c8d10fb3eaf542)
+     Running tests/dispatch_test.rs (target/debug/build/cap-calendar/99401e1f3f2f49eb/out/dispatch_test-99401e1f3f2f49eb)
+     Running unittests src/lib.rs (target/debug/build/cap-directory/169ab87e0039001b/out/cap_directory-169ab87e0039001b)
+     Running tests/dispatch_test.rs (target/debug/build/cap-directory/392e8c96ab1755c4/out/dispatch_test-392e8c96ab1755c4)
+     Running unittests src/lib.rs (target/debug/build/cap-disruptions/0330159435937461/out/cap_disruptions-0330159435937461)
+     Running tests/dispatch_test.rs (target/debug/build/cap-disruptions/33160492c75205e0/out/dispatch_test-33160492c75205e0)
+     Running unittests src/lib.rs (target/debug/build/cap-divert/b56994cd8f27b5ee/out/cap_divert-b56994cd8f27b5ee)
+     Running tests/dispatch_test.rs (target/debug/build/cap-divert/fa76d1f482577eec/out/dispatch_test-fa76d1f482577eec)
+     Running unittests src/lib.rs (target/debug/build/cap-gtfs/2662227af619801c/out/cap_gtfs-2662227af619801c)
+     Running tests/dispatch_test.rs (target/debug/build/cap-gtfs/3d0d696adfa703ae/out/dispatch_test-3d0d696adfa703ae)
+     Running unittests src/lib.rs (target/debug/build/cap-log/92e7f8397f3ddddd/out/cap_log-92e7f8397f3ddddd)
+     Running tests/dispatch_test.rs (target/debug/build/cap-log/735837a853539aef/out/dispatch_test-735837a853539aef)
+     Running unittests src/lib.rs (target/debug/build/cap-migrate/d5d60f23eef7885f/out/cap_migrate-d5d60f23eef7885f)
+     Running tests/dispatch_test.rs (target/debug/build/cap-migrate/a0199fba3e8d9c7b/out/dispatch_test-a0199fba3e8d9c7b)
+     Running unittests src/lib.rs (target/debug/build/cap-network/a8ae22b29375cdcb/out/cap_network-a8ae22b29375cdcb)
+     Running tests/dispatch_test.rs (target/debug/build/cap-network/817e372e9d3708fc/out/dispatch_test-817e372e9d3708fc)
+     Running unittests src/lib.rs (target/debug/build/cap-notes/f61d15bde5013f1e/out/cap_notes-f61d15bde5013f1e)
+     Running tests/dispatch_test.rs (target/debug/build/cap-notes/4a864e8027d50c0f/out/dispatch_test-4a864e8027d50c0f)
+     Running unittests src/lib.rs (target/debug/build/cap-plans/4c94b230150e2b65/out/cap_plans-4c94b230150e2b65)
+     Running tests/dispatch_test.rs (target/debug/build/cap-plans/6e930111e1046e61/out/dispatch_test-6e930111e1046e61)
+     Running unittests src/lib.rs (target/debug/build/cap-requests/1805241a5d8d1d39/out/cap_requests-1805241a5d8d1d39)
+     Running tests/dispatch_test.rs (target/debug/build/cap-requests/b0619f33898b2fea/out/dispatch_test-b0619f33898b2fea)
+     Running unittests src/lib.rs (target/debug/build/cap-router/731b179334e30386/out/cap_router-731b179334e30386)
+     Running tests/dispatch_test.rs (target/debug/build/cap-router/375943aa60d0efb0/out/dispatch_test-375943aa60d0efb0)
+     Running tests/registry_test.rs (target/debug/build/cap-router/64087983f04683dd/out/registry_test-64087983f04683dd)
+     Running unittests src/lib.rs (target/debug/build/cap-rt/1a6ebca4c61da49f/out/cap_rt-1a6ebca4c61da49f)
+     Running tests/dispatch_test.rs (target/debug/build/cap-rt/f0f9d9065fcbf305/out/dispatch_test-f0f9d9065fcbf305)
+     Running tests/registry_test.rs (target/debug/build/cap-rt/ad9c83370661fda9/out/registry_test-ad9c83370661fda9)
+     Running unittests src/lib.rs (target/debug/build/cap-runcut/7c81d810b13c6e98/out/cap_runcut-7c81d810b13c6e98)
+     Running tests/dispatch_test.rs (target/debug/build/cap-runcut/67e2012a44c5377e/out/dispatch_test-67e2012a44c5377e)
+     Running unittests src/lib.rs (target/debug/build/cap-runs/ea531a64d926d253/out/cap_runs-ea531a64d926d253)
+     Running tests/dispatch_test.rs (target/debug/build/cap-runs/e11c25ed1bdb8007/out/dispatch_test-e11c25ed1bdb8007)
+     Running unittests src/lib.rs (target/debug/build/cap-stops/8a530be616a87ab0/out/cap_stops-8a530be616a87ab0)
+     Running tests/dispatch_test.rs (target/debug/build/cap-stops/02092c82fc63672d/out/dispatch_test-02092c82fc63672d)
+     Running unittests src/lib.rs (target/debug/build/cap-streets/d5eb4259b8c2868c/out/cap_streets-d5eb4259b8c2868c)
+     Running tests/dispatch_test.rs (target/debug/build/cap-streets/58a3704f419f6bda/out/dispatch_test-58a3704f419f6bda)
+     Running unittests src/lib.rs (target/debug/build/cap-sync/a4e2f0aebc190afa/out/cap_sync-a4e2f0aebc190afa)
+     Running tests/dispatch_test.rs (target/debug/build/cap-sync/b2dd64d02b822929/out/dispatch_test-b2dd64d02b822929)
+     Running unittests src/lib.rs (target/debug/build/fixtures/d93ebb1d97add8fd/out/fixtures-d93ebb1d97add8fd)
+     Running tests/work_rules_fixture_test.rs (target/debug/build/fixtures/ad6bc607c6607d3a/out/work_rules_fixture_test-ad6bc607c6607d3a)
+     Running unittests src/lib.rs (target/debug/build/gen-manifest/35e975304560de9a/out/gen_manifest-35e975304560de9a)
+     Running unittests src/main.rs (target/debug/build/gen-manifest/ff80f0e73b5bedda/out/gen_manifest-ff80f0e73b5bedda)
+     Running tests/schemas.rs (target/debug/build/gen-manifest/3962afb73a39f87b/out/schemas-3962afb73a39f87b)
+     Running unittests src/lib.rs (target/debug/build/generator/915e5499b642af77/out/generator-915e5499b642af77)
+     Running tests/doc_check_test.rs (target/debug/build/generator/fc6a13ed39f1c71c/out/doc_check_test-fc6a13ed39f1c71c)
+     Running tests/new_names_test.rs (target/debug/build/generator/4975398c56bd0cc4/out/new_names_test-4975398c56bd0cc4)
+     Running tests/schema_lock_test.rs (target/debug/build/generator/0a66a83f6a08cb6d/out/schema_lock_test-0a66a83f6a08cb6d)
+     Running unittests src/lib.rs (target/debug/build/module-alerts/fd3bdd026c3ab900/out/module_alerts-fd3bdd026c3ab900)
+     Running unittests src/lib.rs (target/debug/build/module-analysis/c0b5498b136fc0af/out/module_analysis-c0b5498b136fc0af)
+     Running unittests src/lib.rs (target/debug/build/module-author/0e7a2e4fd7954a6f/out/module_author-0e7a2e4fd7954a6f)
+     Running unittests src/lib.rs (target/debug/build/module-authz/298a4102e49f2a41/out/module_authz-298a4102e49f2a41)
+     Running unittests src/lib.rs (target/debug/build/module-board/18ad1e34c9f6fc1a/out/module_board-18ad1e34c9f6fc1a)
+     Running unittests src/lib.rs (target/debug/build/module-calendar/d8c72e67b3a7def6/out/module_calendar-d8c72e67b3a7def6)
+     Running unittests src/lib.rs (target/debug/build/module-directory/d9cfff248265c52e/out/module_directory-d9cfff248265c52e)
+     Running unittests src/lib.rs (target/debug/build/module-disruptions/7a12b92625809caa/out/module_disruptions-7a12b92625809caa)
+     Running unittests src/lib.rs (target/debug/build/module-divert/4023bd5434d250d6/out/module_divert-4023bd5434d250d6)
+     Running unittests src/lib.rs (target/debug/build/module-gtfs/bd7561c6a3d04adc/out/module_gtfs-bd7561c6a3d04adc)
+     Running unittests src/lib.rs (target/debug/build/module-log/a3d3665d43d49590/out/module_log-a3d3665d43d49590)
+     Running unittests src/lib.rs (target/debug/build/module-migrate/30437494e6a6b7dd/out/module_migrate-30437494e6a6b7dd)
+     Running unittests src/lib.rs (target/debug/build/module-network/9c6213fd9dc9ad05/out/module_network-9c6213fd9dc9ad05)
+     Running unittests src/lib.rs (target/debug/build/module-notes/230f376bc1cc77a0/out/module_notes-230f376bc1cc77a0)
+     Running unittests src/lib.rs (target/debug/build/module-plans/b0bf450c37053650/out/module_plans-b0bf450c37053650)
+     Running unittests src/lib.rs (target/debug/build/module-requests/f93ead516896d156/out/module_requests-f93ead516896d156)
+     Running unittests src/lib.rs (target/debug/build/module-router/4fc371a5562ed8aa/out/module_router-4fc371a5562ed8aa)
+     Running unittests src/lib.rs (target/debug/build/module-rt/9a94188138a359d9/out/module_rt-9a94188138a359d9)
+     Running unittests src/lib.rs (target/debug/build/module-runcut/9d1212d329748fdc/out/module_runcut-9d1212d329748fdc)
+     Running unittests src/lib.rs (target/debug/build/module-runs/bd524a8cd1256052/out/module_runs-bd524a8cd1256052)
+     Running unittests src/lib.rs (target/debug/build/module-server/c34145d4c3e5c05c/out/module_server-c34145d4c3e5c05c)
+     Running unittests src/lib.rs (target/debug/build/module-stops/6e9d85717b791c01/out/module_stops-6e9d85717b791c01)
+     Running unittests src/lib.rs (target/debug/build/module-streets/8aa6efd18d8c0182/out/module_streets-8aa6efd18d8c0182)
+     Running unittests src/lib.rs (target/debug/build/module-sync/e98aa00ae26e3d7b/out/module_sync-e98aa00ae26e3d7b)
+     Running unittests src/lib.rs (target/debug/build/module-ui-disruptions/5e99de041e6dfba7/out/module_ui_disruptions-5e99de041e6dfba7)
+     Running unittests src/lib.rs (target/debug/build/module-ui-ride-now/eb8e686f9b019579/out/module_ui_ride_now-eb8e686f9b019579)
+     Running unittests src/lib.rs (target/debug/build/module-ui-service-change/2a03bdbaef972230/out/module_ui_service_change-2a03bdbaef972230)
+     Running unittests src/lib.rs (target/debug/build/module-ui-service-design/d2b7fac8d8028601/out/module_ui_service_design-d2b7fac8d8028601)
+     Running unittests src/lib.rs (target/debug/build/module-ui-stop-display/0c83c0020da0e07f/out/module_ui_stop_display-0c83c0020da0e07f)
+     Running unittests src/lib.rs (target/debug/build/module-ui-stops/bea8a81c059d96aa/out/module_ui_stops-bea8a81c059d96aa)
+     Running unittests src/lib.rs (target/debug/build/transit-alerts/7eb4255e108edd7b/out/transit_alerts-7eb4255e108edd7b)
+     Running tests/alerts_law_test.rs (target/debug/build/transit-alerts/07ea222542a07da1/out/alerts_law_test-07ea222542a07da1)
+     Running tests/references_law_test.rs (target/debug/build/transit-alerts/180426f5536cfe6d/out/references_law_test-180426f5536cfe6d)
+     Running unittests src/lib.rs (target/debug/build/transit-analysis/c37b2e194ec28a03/out/transit_analysis-c37b2e194ec28a03)
+     Running tests/analysis_prop_test.rs (target/debug/build/transit-analysis/8f82c760bd36acfa/out/analysis_prop_test-8f82c760bd36acfa)
+     Running tests/coverage_law_test.rs (target/debug/build/transit-analysis/42d7fcdf4775f2e7/out/coverage_law_test-42d7fcdf4775f2e7)
+     Running tests/regression_test.rs (target/debug/build/transit-analysis/216a5648f528fc26/out/regression_test-216a5648f528fc26)
+     Running unittests src/lib.rs (target/debug/build/transit-authz/32121f18de1bc606/out/transit_authz-32121f18de1bc606)
+     Running tests/validate_test.rs (target/debug/build/transit-authz/956829ca1d30c459/out/validate_test-956829ca1d30c459)
+     Running unittests src/lib.rs (target/debug/build/transit-codec/ff32a82ee5e8bead/out/transit_codec-ff32a82ee5e8bead)
+     Running tests/alignment_import_law_test.rs (target/debug/build/transit-codec/5fd0e4dbefa9a37a/out/alignment_import_law_test-5fd0e4dbefa9a37a)
+     Running tests/codec_prop_test.rs (target/debug/build/transit-codec/2de40931c2d6177c/out/codec_prop_test-2de40931c2d6177c)
+     Running tests/dated_calendar_law_test.rs (target/debug/build/transit-codec/f68ad02ff97ef22a/out/dated_calendar_law_test-f68ad02ff97ef22a)
+     Running tests/direction_code_law_test.rs (target/debug/build/transit-codec/fe7446b799b35140/out/direction_code_law_test-fe7446b799b35140)
+     Running tests/import_prop_test.rs (target/debug/build/transit-codec/b6f7ad9cce95729f/out/import_prop_test-b6f7ad9cce95729f)
+     Running tests/import_regression_test.rs (target/debug/build/transit-codec/d5a7338e363123e2/out/import_regression_test-d5a7338e363123e2)
+     Running tests/spec_round_trip_test.rs (target/debug/build/transit-codec/5c4cd1a9eb76f06d/out/spec_round_trip_test-5c4cd1a9eb76f06d)
+     Running tests/stop_versions_round_trip_test.rs (target/debug/build/transit-codec/fea567706d9410c7/out/stop_versions_round_trip_test-fea567706d9410c7)
+     Running tests/trip_import_law_test.rs (target/debug/build/transit-codec/d6cdff0b4e849d3a/out/trip_import_law_test-d6cdff0b4e849d3a)
+     Running unittests src/lib.rs (target/debug/build/transit-date/eadf5be95feae9ca/out/transit_date-eadf5be95feae9ca)
+     Running tests/date_law_test.rs (target/debug/build/transit-date/a7fc3fd0c352274c/out/date_law_test-a7fc3fd0c352274c)
+     Running unittests src/lib.rs (target/debug/build/transit-dispatch/591e46edfb8e4efb/out/transit_dispatch-591e46edfb8e4efb)
+     Running tests/alert_reach_law_test.rs (target/debug/build/transit-dispatch/bdeef3c9dd85cf82/out/alert_reach_law_test-bdeef3c9dd85cf82)
+     Running tests/calendar_prop_test.rs (target/debug/build/transit-dispatch/f612b58da6a50a90/out/calendar_prop_test-f612b58da6a50a90)
+     Running tests/cancel_law_test.rs (target/debug/build/transit-dispatch/d34866a50850d836/out/cancel_law_test-d34866a50850d836)
+     Running tests/dispatch_laws_test.rs (target/debug/build/transit-dispatch/7dbb1f53ba85f4d5/out/dispatch_laws_test-7dbb1f53ba85f4d5)
+     Running tests/divert_test.rs (target/debug/build/transit-dispatch/afa47a0b0f21a73f/out/divert_test-afa47a0b0f21a73f)
+     Running tests/fleet_prop_test.rs (target/debug/build/transit-dispatch/232f9cf644fbc204/out/fleet_prop_test-232f9cf644fbc204)
+     Running tests/geometry_test.rs (target/debug/build/transit-dispatch/b1ba0aaf4578d31a/out/geometry_test-b1ba0aaf4578d31a)
+     Running tests/grouped_board_prop_test.rs (target/debug/build/transit-dispatch/4360a4869da240d4/out/grouped_board_prop_test-4360a4869da240d4)
+     Running tests/next_service_law_test.rs (target/debug/build/transit-dispatch/bd8ff50a101a6101/out/next_service_law_test-bd8ff50a101a6101)
+     Running tests/overnight_law_test.rs (target/debug/build/transit-dispatch/b0730bc234292d74/out/overnight_law_test-b0730bc234292d74)
+     Running unittests src/lib.rs (target/debug/build/transit-disruptions/5fad4cb1a7b42773/out/transit_disruptions-5fad4cb1a7b42773)
+     Running tests/disruptions_law_test.rs (target/debug/build/transit-disruptions/fea5e8520fc389c5/out/disruptions_law_test-fea5e8520fc389c5)
+     Running unittests src/lib.rs (target/debug/build/transit-geo/caa0e7fce62c3da8/out/transit_geo-caa0e7fce62c3da8)
+     Running tests/distance_law_test.rs (target/debug/build/transit-geo/0fa7f081be27fdcf/out/distance_law_test-0fa7f081be27fdcf)
+     Running unittests src/lib.rs (target/debug/build/transit-live/3362afaccbba6a07/out/transit_live-3362afaccbba6a07)
+     Running tests/alert_law_test.rs (target/debug/build/transit-live/4f10451d54f1b121/out/alert_law_test-4f10451d54f1b121)
+     Running tests/live_test.rs (target/debug/build/transit-live/b188acc17943bcc9/out/live_test-b188acc17943bcc9)
+     Running unittests src/lib.rs (target/debug/build/transit-log/73382d8d9d72d595/out/transit_log-73382d8d9d72d595)
+     Running tests/references_check_test.rs (target/debug/build/transit-log/18a7f16c77a09e7e/out/references_check_test-18a7f16c77a09e7e)
+     Running unittests src/lib.rs (target/debug/build/transit-network/a0d975061b61a47c/out/transit_network-a0d975061b61a47c)
+     Running tests/alignment_edit_law_test.rs (target/debug/build/transit-network/bf8f738a98a1bd0f/out/alignment_edit_law_test-bf8f738a98a1bd0f)
+     Running tests/alignment_law_test.rs (target/debug/build/transit-network/56d89ee80d7656dd/out/alignment_law_test-56d89ee80d7656dd)
+     Running tests/combination_law_test.rs (target/debug/build/transit-network/699a7ac0f542e007/out/combination_law_test-699a7ac0f542e007)
+     Running tests/edit_test.rs (target/debug/build/transit-network/9fef721c518b7dee/out/edit_test-9fef721c518b7dee)
+     Running tests/geometry_test.rs (target/debug/build/transit-network/48b84c7e5a8c4f07/out/geometry_test-48b84c7e5a8c4f07)
+     Running tests/gesture_test.rs (target/debug/build/transit-network/75b9fac5949e8417/out/gesture_test-75b9fac5949e8417)
+     Running tests/listing_test.rs (target/debug/build/transit-network/c9b28034b4c923a8/out/listing_test-c9b28034b4c923a8)
+     Running tests/network_test.rs (target/debug/build/transit-network/d8f87249747178ea/out/network_test-d8f87249747178ea)
+     Running tests/new_route_law_test.rs (target/debug/build/transit-network/d9970a810c35529a/out/new_route_law_test-d9970a810c35529a)
+     Running tests/plan_period_law_test.rs (target/debug/build/transit-network/34c73df41f15c025/out/plan_period_law_test-34c73df41f15c025)
+     Running tests/plan_set_test.rs (target/debug/build/transit-network/791524c42099c3ab/out/plan_set_test-791524c42099c3ab)
+     Running tests/prop_test.rs (target/debug/build/transit-network/f39be50005cc77e3/out/prop_test-f39be50005cc77e3)
+     Running tests/recovery_law_test.rs (target/debug/build/transit-network/eefdff7aa0276578/out/recovery_law_test-eefdff7aa0276578)
+     Running tests/signs_law_test.rs (target/debug/build/transit-network/58278c2713a6d7fe/out/signs_law_test-58278c2713a6d7fe)
+     Running tests/stamp_pick_law_test.rs (target/debug/build/transit-network/bd8ef8d4fc698047/out/stamp_pick_law_test-bd8ef8d4fc698047)
+     Running tests/stop_search_law_test.rs (target/debug/build/transit-network/55e3b34923e888e1/out/stop_search_law_test-55e3b34923e888e1)
+     Running tests/stops_near_law_test.rs (target/debug/build/transit-network/cb1cd407b00f6586/out/stops_near_law_test-cb1cd407b00f6586)
+     Running tests/timetable_edit_test.rs (target/debug/build/transit-network/ffb690aadcb7c26f/out/timetable_edit_test-ffb690aadcb7c26f)
+     Running tests/timezone_law_test.rs (target/debug/build/transit-network/b684539a871539de/out/timezone_law_test-b684539a871539de)
+     Running tests/trip_law_test.rs (target/debug/build/transit-network/fbcfc9515098eb95/out/trip_law_test-fbcfc9515098eb95)
+     Running tests/version_law_test.rs (target/debug/build/transit-network/ec3c0c090136eaed/out/version_law_test-ec3c0c090136eaed)
+     Running unittests src/lib.rs (target/debug/build/transit-notes/78f2f7555e090e6a/out/transit_notes-78f2f7555e090e6a)
+     Running tests/notes_law_test.rs (target/debug/build/transit-notes/85a07f5c50d54194/out/notes_law_test-85a07f5c50d54194)
+     Running tests/references_law_test.rs (target/debug/build/transit-notes/36ff8a5862c53d2a/out/references_law_test-36ff8a5862c53d2a)
+     Running unittests src/lib.rs (target/debug/build/transit-plans/f884c0c89af60dd9/out/transit_plans-f884c0c89af60dd9)
+     Running tests/chain_test.rs (target/debug/build/transit-plans/b5fc8a30524b27e5/out/chain_test-b5fc8a30524b27e5)
+     Running tests/frozen_test.rs (target/debug/build/transit-plans/4c7535408dc4ffdf/out/frozen_test-4c7535408dc4ffdf)
+     Running tests/published_test.rs (target/debug/build/transit-plans/af8becdb50871b21/out/published_test-af8becdb50871b21)
+     Running tests/references_law_test.rs (target/debug/build/transit-plans/16f7570f18341534/out/references_law_test-16f7570f18341534)
+     Running tests/timeline_law_test.rs (target/debug/build/transit-plans/80d1bdbd574b4e83/out/timeline_law_test-80d1bdbd574b4e83)
+     Running unittests src/lib.rs (target/debug/build/transit-requests/69c4c6b6343355ad/out/transit_requests-69c4c6b6343355ad)
+     Running tests/references_law_test.rs (target/debug/build/transit-requests/4a2e245cea12b1db/out/references_law_test-4a2e245cea12b1db)
+     Running tests/requests_law_test.rs (target/debug/build/transit-requests/54e576166d387cd8/out/requests_law_test-54e576166d387cd8)
+     Running unittests src/lib.rs (target/debug/build/transit-rider/df5308674995bb71/out/transit_rider-df5308674995bb71)
+     Running tests/device_records_test.rs (target/debug/build/transit-rider/35e683e38bd56248/out/device_records_test-35e683e38bd56248)
+     Running tests/watchlist_migration_test.rs (target/debug/build/transit-rider/946142d9419de371/out/watchlist_migration_test-946142d9419de371)
+     Running unittests src/lib.rs (target/debug/build/transit-router/9890e00bb7e3ff51/out/transit_router-9890e00bb7e3ff51)
+     Running tests/arrive_by_law_test.rs (target/debug/build/transit-router/09a640ca2d26214b/out/arrive_by_law_test-09a640ca2d26214b)
+     Running tests/door_to_door_law_test.rs (target/debug/build/transit-router/956b9e389aa1ee28/out/door_to_door_law_test-956b9e389aa1ee28)
+     Running tests/fifo_prop_test.rs (target/debug/build/transit-router/182b2dfd090a6b86/out/fifo_prop_test-182b2dfd090a6b86)
+     Running tests/legs_law_test.rs (target/debug/build/transit-router/e6902a598f9c8b58/out/legs_law_test-e6902a598f9c8b58)
+     Running tests/live_law_test.rs (target/debug/build/transit-router/83de5c5f1f57eb03/out/live_law_test-83de5c5f1f57eb03)
+     Running tests/notice_law_test.rs (target/debug/build/transit-router/caafea7f5c0185c9/out/notice_law_test-caafea7f5c0185c9)
+     Running tests/places_law_test.rs (target/debug/build/transit-router/84cb1dd8aac723d2/out/places_law_test-84cb1dd8aac723d2)
+     Running tests/prop_support.rs (target/debug/build/transit-router/049d3efbc1d5b2e4/out/prop_support-049d3efbc1d5b2e4)
+     Running tests/prop_test.rs (target/debug/build/transit-router/acdfdf73371e8c83/out/prop_test-acdfdf73371e8c83)
+     Running tests/raptor_test.rs (target/debug/build/transit-router/782e8f14b8e7b571/out/raptor_test-782e8f14b8e7b571)
+     Running tests/walk_least_law_test.rs (target/debug/build/transit-router/83e65bdf43b4b7cb/out/walk_least_law_test-83e65bdf43b4b7cb)
+     Running tests/walks_law_test.rs (target/debug/build/transit-router/ee1ad3c157a414b2/out/walks_law_test-ee1ad3c157a414b2)
+     Running unittests src/lib.rs (target/debug/build/transit-rt/573f20491373ac23/out/transit_rt-573f20491373ac23)
+     Running tests/alert_test.rs (target/debug/build/transit-rt/b9f3792b229403df/out/alert_test-b9f3792b229403df)
+     Running tests/cancel_law_test.rs (target/debug/build/transit-rt/fe4d6210830b7cd9/out/cancel_law_test-fe4d6210830b7cd9)
+     Running tests/encode_law_test.rs (target/debug/build/transit-rt/34301c9946cf896d/out/encode_law_test-34301c9946cf896d)
+     Running tests/live_test.rs (target/debug/build/transit-rt/85ffba5e8c466358/out/live_test-85ffba5e8c466358)
+     Running tests/progress_test.rs (target/debug/build/transit-rt/fc28d27d3d2e3a75/out/progress_test-fc28d27d3d2e3a75)
+     Running tests/rt_join_law_test.rs (target/debug/build/transit-rt/3b3c7de83f958072/out/rt_join_law_test-3b3c7de83f958072)
+     Running tests/rt_test.rs (target/debug/build/transit-rt/e9baf5ebe2967c30/out/rt_test-e9baf5ebe2967c30)
+     Running unittests src/lib.rs (target/debug/build/transit-runs/11c211e0135b4828/out/transit_runs-11c211e0135b4828)
+     Running tests/compose_judge_prop_test.rs (target/debug/build/transit-runs/4d79ff7d0585ab71/out/compose_judge_prop_test-4d79ff7d0585ab71)
+     Running tests/cut_prop_test.rs (target/debug/build/transit-runs/605621add3d635d4/out/cut_prop_test-605621add3d635d4)
+     Running tests/labor_rules_prop_test.rs (target/debug/build/transit-runs/4c9dcb2261519cf5/out/labor_rules_prop_test-4c9dcb2261519cf5)
+     Running tests/recovery_view_test.rs (target/debug/build/transit-runs/34ee212040d5a9ea/out/recovery_view_test-34ee212040d5a9ea)
+     Running tests/run_judge_prop_test.rs (target/debug/build/transit-runs/daff1b9cf634fc3e/out/run_judge_prop_test-daff1b9cf634fc3e)
+     Running tests/scheduling_constraints_test.rs (target/debug/build/transit-runs/879756b8d9888ebd/out/scheduling_constraints_test-879756b8d9888ebd)
+     Running tests/suggest_law_test.rs (target/debug/build/transit-runs/b09cdd3e5663d6d9/out/suggest_law_test-b09cdd3e5663d6d9)
+     Running tests/work_rules_test.rs (target/debug/build/transit-runs/faa38fa041bf44b0/out/work_rules_test-faa38fa041bf44b0)
+     Running unittests src/lib.rs (target/debug/build/transit-stops/e2d470606f64870b/out/transit_stops-e2d470606f64870b)
+     Running tests/pick_period_law_test.rs (target/debug/build/transit-stops/0cdae08f3d5d63e9/out/pick_period_law_test-0cdae08f3d5d63e9)
+     Running tests/pick_reads_stops_law_test.rs (target/debug/build/transit-stops/911ddc392e3e0a69/out/pick_reads_stops_law_test-911ddc392e3e0a69)
+     Running tests/plan_takes_stops_law_test.rs (target/debug/build/transit-stops/2190a04f6105d56d/out/plan_takes_stops_law_test-2190a04f6105d56d)
+     Running tests/references_law_test.rs (target/debug/build/transit-stops/8651fe7051cf1b94/out/references_law_test-8651fe7051cf1b94)
+     Running tests/request_rule_law_test.rs (target/debug/build/transit-stops/76aa28807fd393cb/out/request_rule_law_test-76aa28807fd393cb)
+     Running tests/seed_law_test.rs (target/debug/build/transit-stops/ffb81296be4913c2/out/seed_law_test-ffb81296be4913c2)
+     Running tests/stop_edits_law_test.rs (target/debug/build/transit-stops/fff071467ca148ff/out/stop_edits_law_test-fff071467ca148ff)
+     Running tests/stop_site_law_test.rs (target/debug/build/transit-stops/060de3ab0fbbc996/out/stop_site_law_test-060de3ab0fbbc996)
+     Running tests/stop_versions_law_test.rs (target/debug/build/transit-stops/8a196b6b080c7d31/out/stop_versions_law_test-8a196b6b080c7d31)
+     Running tests/stops_law_test.rs (target/debug/build/transit-stops/86a3289c10370d1d/out/stops_law_test-86a3289c10370d1d)
+     Running unittests src/lib.rs (target/debug/build/transit-streets/60aa968aba78a957/out/transit_streets-60aa968aba78a957)
+     Running tests/bus_profile_law_test.rs (target/debug/build/transit-streets/1911df0a1557f0ee/out/bus_profile_law_test-1911df0a1557f0ee)
+     Running tests/county_data.rs (target/debug/build/transit-streets/70a5bb2839b8430c/out/county_data-70a5bb2839b8430c)
+     Running tests/import_law_test.rs (target/debug/build/transit-streets/de7014046120dfa1/out/import_law_test-de7014046120dfa1)
+     Running tests/references_law_test.rs (target/debug/build/transit-streets/02015d3c23eda77d/out/references_law_test-02015d3c23eda77d)
+     Running tests/street_prop_test.rs (target/debug/build/transit-streets/54443b575cb5e150/out/street_prop_test-54443b575cb5e150)
+     Running tests/streets_test.rs (target/debug/build/transit-streets/7477df01315e92e8/out/streets_test-7477df01315e92e8)
+     Running tests/walk_law_test.rs (target/debug/build/transit-streets/8b243bff4902fc9b/out/walk_law_test-8b243bff4902fc9b)
+     Running unittests src/lib.rs (target/debug/build/transit-sync/8486968682a58282/out/transit_sync-8486968682a58282)
+     Running tests/references_law_test.rs (target/debug/build/transit-sync/9b8ed5a733910905/out/references_law_test-9b8ed5a733910905)
+     Running tests/version_law_test.rs (target/debug/build/transit-sync/f63b59cdb3bbdcf8/out/version_law_test-f63b59cdb3bbdcf8)
+     Running unittests src/lib.rs (target/debug/build/transit-version/2f0d76c6f3214a75/out/transit_version-2f0d76c6f3214a75)
+     Running tests/refusal_law_test.rs (target/debug/build/transit-version/b70d6838e2978355/out/refusal_law_test-b70d6838e2978355)
+349 type files in web/src/types
+cd web && npm run typecheck && npm run build
+
+> typecheck
+> svelte-check --fail-on-warnings false --output human
+
+/home/spenser.sutinen/sandbox/emdash/wasm-transit/web/src/components/primitives/Combobox.svelte:132:9
+Warn: Visible, non-interactive element `<li>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+
+====================================
+svelte-check found 0 errors and 1 warning in 1 file
+
+> build
+> vite build
+
+12:23:05 PM [vite-plugin-svelte] no Svelte config found at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web - using default configuration.
+vite v8.3.5 building client environment for production...
+transforming...
+12:23:07 PM [vite-plugin-svelte] src/components/primitives/Combobox.svelte:132:8 Visible, non-interactive element `<li>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+130:     <ul class="combo-list" id={`${uid}-list`} role="listbox" aria-label={label}>
+131:       {#each shown as o, i (o.value)}
+132:         <li
+                ^
+133:           role="option"
+134:           aria-selected={o.value === value}
+✓ 345 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                  1.01 kB │ gzip:   0.38 kB
+dist/stop-display.html                           1.08 kB │ gzip:   0.41 kB
+dist/stops.html                                  1.35 kB │ gzip:   0.44 kB
+dist/disruptions.html                            1.53 kB │ gzip:   0.47 kB
+dist/ride-now.html                               1.61 kB │ gzip:   0.50 kB
+dist/service-design.html                         1.62 kB │ gzip:   0.50 kB
+dist/service-change.html                         1.71 kB │ gzip:   0.52 kB
+dist/assets/bus.worker-DuuPqsYp.js               4.82 kB
+dist/assets/maplibre-gl-worker-BrB25tGK.mjs    518.80 kB
+dist/assets/main-BGv3RUX8.css                    0.91 kB │ gzip:   0.43 kB
+dist/assets/rideFormat-CW1RKQoc.css              0.95 kB │ gzip:   0.41 kB
+dist/assets/Combobox-DIWX-B-C.css                1.12 kB │ gzip:   0.51 kB
+dist/assets/Unavailable-RNQDuESg.css             1.92 kB │ gzip:   0.57 kB
+dist/assets/DepartureRows-BHU8dGkW.css           2.24 kB │ gzip:   0.75 kB
+dist/assets/PlaceSearch-AN0hBFff.css             2.31 kB │ gzip:   0.81 kB
+dist/assets/disclose-version-C5MZqvmA.css        2.44 kB │ gzip:   1.00 kB
+dist/assets/TaskFrame-DqR1YOwO.css               5.65 kB │ gzip:   1.46 kB
+dist/assets/stop-display-CDPrPOCY.css            7.50 kB │ gzip:   1.77 kB
+dist/assets/disruptions-C6NiCrq1.css            14.39 kB │ gzip:   2.85 kB
+dist/assets/service-design-Bs2YitK-.css         15.97 kB │ gzip:   2.92 kB
+dist/assets/service-change-z4msZwQ7.css         20.20 kB │ gzip:   3.67 kB
+dist/assets/PickTimeline-D_Hq5X3R.css           21.28 kB │ gzip:   3.88 kB
+dist/assets/ride-now-DGUNtvOv.css               22.86 kB │ gzip:   4.05 kB
+dist/assets/stops-BjLDmc2V.css                  27.14 kB │ gzip:   4.97 kB
+dist/assets/basemap-8qRUISz9.css                71.45 kB │ gzip:  10.26 kB
+dist/assets/mapview-Dixip6EN.js                  0.35 kB │ gzip:   0.21 kB
+dist/assets/roving-fMogsLdQ.js                   0.50 kB │ gzip:   0.30 kB
+dist/assets/documents.svelte-C-9RczzF.js         1.21 kB │ gzip:   0.63 kB
+dist/assets/main-0FFERKSf.js                     2.05 kB │ gzip:   1.02 kB
+dist/assets/DepartureRows-CWhAuHgc.js            2.38 kB │ gzip:   1.14 kB
+dist/assets/TaskFrame-Ca0qBCy7.js                2.39 kB │ gzip:   1.13 kB
+dist/assets/Combobox-DSDAzJTi.js                 2.93 kB │ gzip:   1.43 kB
+dist/assets/rideFormat-BH2WOVwj.js               3.25 kB │ gzip:   1.56 kB
+dist/assets/legacy-DpAGyMqx.js                   3.70 kB │ gzip:   1.53 kB
+dist/assets/ui-BZv9iWSv.js                       3.76 kB │ gzip:   1.67 kB
+dist/assets/ui-kNJCjVWY.js                       4.36 kB │ gzip:   1.92 kB
+dist/assets/ui-B92U2naJ.js                       4.89 kB │ gzip:   1.91 kB
+dist/assets/ui-CZpqDLli.js                       5.00 kB │ gzip:   1.95 kB
+dist/assets/PlaceSearch-Bn4BMmy2.js              5.04 kB │ gzip:   2.19 kB
+dist/assets/ui-DvGrPDo2.js                       7.13 kB │ gzip:   2.56 kB
+dist/assets/Unavailable-BVejLELE.js             13.73 kB │ gzip:   5.26 kB
+dist/assets/stop-display-DVRPr8tl.js            15.79 kB │ gzip:   6.00 kB
+dist/assets/kit-Cv-1nwru.js                     22.33 kB │ gzip:   8.22 kB
+dist/assets/disclose-version-BBP0suN7.js        47.83 kB │ gzip:  18.45 kB
+dist/assets/PickTimeline-BKNJ56mV.js            50.16 kB │ gzip:  16.33 kB
+dist/assets/ride-now-jkgLGFhR.js                68.88 kB │ gzip:  21.75 kB
+dist/assets/service-design-CNNEBiGd.js          68.92 kB │ gzip:  20.33 kB
+dist/assets/disruptions-D94CDTud.js             73.41 kB │ gzip:  22.94 kB
+dist/assets/service-change-CRvTILrl.js          90.21 kB │ gzip:  26.93 kB
+dist/assets/stops-Dn6r9omY.js                  120.77 kB │ gzip:  36.34 kB
+dist/assets/basemap-C9rsvcdS.js              1,112.30 kB │ gzip: 301.21 kB
+
+✓ built in 3.89s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+cd web && for ui in ride-now stop-display stops service-change; do UI=$ui npx vite build || exit 1; done
+12:23:10 PM [vite-plugin-svelte] no Svelte config found at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web - using default configuration.
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 159 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-ui/ride-now/ride-now.html                               0.39 kB │ gzip:   0.26 kB
+dist-ui/ride-now/assets/bus.worker-DuuPqsYp.js               4.82 kB
+dist-ui/ride-now/assets/maplibre-gl-worker-BrB25tGK.mjs    518.80 kB
+dist-ui/ride-now/assets/ride-now-1MraJ8ad.css              102.27 kB │ gzip:  15.87 kB
+dist-ui/ride-now/assets/ride-now-Cg799K1t.js             1,261.10 kB │ gzip: 350.81 kB
+
+✓ built in 1.29s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+12:23:13 PM [vite-plugin-svelte] no Svelte config found at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web - using default configuration.
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 137 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-ui/stop-display/stop-display.html                  0.42 kB │ gzip:  0.27 kB
+dist-ui/stop-display/assets/bus.worker-DuuPqsYp.js      4.82 kB
+dist-ui/stop-display/assets/stop-display-Dn2znjWt.css  13.21 kB │ gzip:  3.24 kB
+dist-ui/stop-display/assets/stop-display-fh9dVdNA.js   86.71 kB │ gzip: 32.00 kB
+
+✓ built in 505ms
+12:23:14 PM [vite-plugin-svelte] no Svelte config found at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web - using default configuration.
+vite v8.3.5 building client environment for production...
+transforming...
+12:23:15 PM [vite-plugin-svelte] src/components/primitives/Combobox.svelte:132:8 Visible, non-interactive element `<li>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+130:     <ul class="combo-list" id={`${uid}-list`} role="listbox" aria-label={label}>
+131:       {#each shown as o, i (o.value)}
+132:         <li
+                ^
+133:           role="option"
+134:           aria-selected={o.value === value}
+✓ 173 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-ui/stops/stops.html                                  0.38 kB │ gzip:   0.26 kB
+dist-ui/stops/assets/bus.worker-DuuPqsYp.js               4.82 kB
+dist-ui/stops/assets/maplibre-gl-worker-BrB25tGK.mjs    518.80 kB
+dist-ui/stops/assets/stops-rHSTVXIA.css                 109.73 kB │ gzip:  17.34 kB
+dist-ui/stops/assets/stops-C4lrCSGG.js                1,318.83 kB │ gzip: 367.51 kB
+
+✓ built in 1.45s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+12:23:17 PM [vite-plugin-svelte] no Svelte config found at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web - using default configuration.
+vite v8.3.5 building client environment for production...
+transforming...
+12:23:18 PM [vite-plugin-svelte] src/components/primitives/Combobox.svelte:132:8 Visible, non-interactive element `<li>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+130:     <ul class="combo-list" id={`${uid}-list`} role="listbox" aria-label={label}>
+131:       {#each shown as o, i (o.value)}
+132:         <li
+                ^
+133:           role="option"
+134:           aria-selected={o.value === value}
+✓ 200 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-ui/service-change/service-change.html                         0.41 kB │ gzip:   0.26 kB
+dist-ui/service-change/assets/bus.worker-DuuPqsYp.js               4.82 kB
+dist-ui/service-change/assets/maplibre-gl-worker-BrB25tGK.mjs    518.80 kB
+dist-ui/service-change/assets/service-change-qk-EBMQQ.css        124.07 kB │ gzip:  19.28 kB
+dist-ui/service-change/assets/service-change-BUh9A339.js       1,336.74 kB │ gzip: 372.65 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.74s
+cd web && npx playwright test e2e/offline-staff.spec.mjs e2e/ui-stops.spec.mjs e2e/ui-disruptions.spec.mjs e2e/disruptions-log.spec.mjs e2e/log-move.spec.mjs
+[WebServer] 2026/12/01 12:23:42 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:23:42 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:23:42 DEV STORE: no -store — edits are kept in memory (lost on restart), with no history; publishing picks and builds is off. Development only: a deployment runs with -store
+[WebServer] 2026/12/01 12:23:42 listening on http://127.0.0.1:8081 (dist: ../web/dist)
+[WebServer] 2026/12/01 12:24:02 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:24:02 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:24:02 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 37ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:24:02 streets derived for ../web/e2e/fixtures/walk-streets.geojson in 37ms: sha256:7e3751b658340876836c1f0909777acaea77c8fff03942afbd2528eb0c21f93b (0 KB, 0 KB gzipped); walk table sha256:26b7e0730677515d8d44d7ac93dca676c706045df9771fc395e0a41e7d1d7057 (0 KB gzipped)
+[WebServer] 2026/12/01 12:24:02 DEV STORE: no -store — edits are kept in memory (lost on restart), with no history; publishing picks and builds is off. Development only: a deployment runs with -store
+[WebServer] 2026/12/01 12:24:02 listening on http://127.0.0.1:8083 (dist: ../web/dist)
+[WebServer] 2026/12/01 12:24:20 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:24:20 attachments: mem://
+[WebServer] 2026/12/01 12:24:20 work orders: the Maintenance adapter
+[WebServer] 2026/12/01 12:24:20 build: ../web/dist committed to build as sha256:fbc70ead697dbf26c2dadcc3851a14be92593bf84ca81f79a2ddc527ac9f8265 seq 1 (146 files)
+[WebServer] 2026/12/01 12:24:20 sync store open: mem:// (serving: creates and reads, never deletes — `store gc` collects orphans)
+[WebServer] 2026/12/01 12:24:20 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:24:21 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 34ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:24:21 listening on http://127.0.0.1:8084 (dist: ../web/dist)
+[WebServer] 2026/12/01 12:24:35 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:24:35 attachments: mem://
+[WebServer] 2026/12/01 12:24:35 policy seeded into the store from ../web/e2e/fixtures/signin-policy.json
+[WebServer] 2026/12/01 12:24:36 build: ../web/dist committed to build as sha256:fbc70ead697dbf26c2dadcc3851a14be92593bf84ca81f79a2ddc527ac9f8265 seq 1 (146 files)
+[WebServer] 2026/12/01 12:24:36 sync store open: mem:// (serving: creates and reads, never deletes — `store gc` collects orphans)
+[WebServer] 2026/12/01 12:24:36 auth ON: iss="http://127.0.0.1:8089" aud="transit-server" jwks="http://127.0.0.1:8089/jwks" key="" roles-claim="roles" name-claim="name" (authz module sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4)
+[WebServer] 2026/12/01 12:24:36 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 34ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:24:36 listening on http://127.0.0.1:8090 (dist: ../web/dist)
+[WebServer] 2026/12/01 12:24:49 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:24:49 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:24:49 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 35ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:24:49 DEV STORE: no -store — edits are kept in memory (lost on restart), with no history; publishing picks and builds is off. Development only: a deployment runs with -store
+[WebServer] 2026/12/01 12:24:49 listening on http://127.0.0.1:8085 (dist: /tmp/transit-e2e-builds)
+[WebServer] 2026/12/01 12:25:04 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:25:05 build: /tmp/transit-e2e-releases committed to build as sha256:fbc70ead697dbf26c2dadcc3851a14be92593bf84ca81f79a2ddc527ac9f8265 seq 1 (146 files)
+[WebServer] 2026/12/01 12:25:05 sync store open: mem:// (serving: creates and reads, never deletes — `store gc` collects orphans)
+[WebServer] 2026/12/01 12:25:05 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:25:05 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 40ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:25:05 listening on http://127.0.0.1:8086 (dist: /tmp/transit-e2e-releases)
+[WebServer] 2026/12/01 12:25:20 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:25:20 attachments: mem://
+[WebServer] 2026/12/01 12:25:20 work orders: the Maintenance adapter
+[WebServer] 2026/12/01 12:25:21 build: /tmp/transit-e2e-offline committed to build as sha256:fbc70ead697dbf26c2dadcc3851a14be92593bf84ca81f79a2ddc527ac9f8265 seq 1 (146 files)
+[WebServer] 2026/12/01 12:25:21 sync store open: mem:// (serving: creates and reads, never deletes — `store gc` collects orphans)
+[WebServer] 2026/12/01 12:25:21 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:25:21 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 38ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:25:21 listening on http://127.0.0.1:8095 (dist: /tmp/transit-e2e-offline)
+[WebServer] 2026/12/01 12:25:34 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:25:35 build: /tmp/transit-e2e-move committed to build as sha256:fbc70ead697dbf26c2dadcc3851a14be92593bf84ca81f79a2ddc527ac9f8265 seq 1 (146 files)
+[WebServer] 2026/12/01 12:25:35 sync store open: gs://e2e/move (serving: creates and reads, never deletes — `store gc` collects orphans)
+[WebServer] 2026/12/01 12:25:35 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:25:35 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 33ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:25:35 listening on http://127.0.0.1:8097 (dist: /tmp/transit-e2e-move)
+[WebServer] 2026/12/01 12:25:46 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:25:46 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:25:46 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 33ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:25:46 streets derived for ../web/e2e/fixtures/walk-streets.geojson in 20ms: sha256:7e3751b658340876836c1f0909777acaea77c8fff03942afbd2528eb0c21f93b (0 KB, 0 KB gzipped); walk table sha256:26b7e0730677515d8d44d7ac93dca676c706045df9771fc395e0a41e7d1d7057 (0 KB gzipped)
+[WebServer] 2026/12/01 12:25:46 export: /tmp/transit-e2e-static/ride — manifest, 4 documents, the pages from ../web/dist-ui/ride-now
+[WebServer] 2026/12/01 12:26:01 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:26:01 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:26:01 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 46ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:26:01 streets derived for ../web/e2e/fixtures/walk-streets.geojson in 25ms: sha256:7e3751b658340876836c1f0909777acaea77c8fff03942afbd2528eb0c21f93b (0 KB, 0 KB gzipped); walk table sha256:26b7e0730677515d8d44d7ac93dca676c706045df9771fc395e0a41e7d1d7057 (0 KB gzipped)
+[WebServer] 2026/12/01 12:26:01 export: /tmp/transit-e2e-static/display — manifest, 4 documents, the pages from ../web/dist-ui/stop-display
+[WebServer] 2026/12/01 12:26:11 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:26:11 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:26:11 network imported for ../web/e2e/fixtures/overnight-gtfs.zip in 35ms: sha256:0e46115bd1dccd0d52afdf99021ab3da924fab82ddab153010a65f554f458b3f (2 KB, 0 KB gzipped)
+[WebServer] 2026/12/01 12:26:11 export: live-feeds.json names the relay "/rt", which a static host does not serve — pass the deployment's own with -live-feeds
+[WebServer] 2026/12/01 12:26:11 export: /tmp/transit-e2e-static-next — manifest, 2 documents, the pages from ../web/dist-ui/stop-display
+[WebServer] 2026/12/01 12:26:26 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:26:26 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:26:26 export: /tmp/transit-e2e-static-fetch/ride — manifest, 0 documents, the pages from ../web/dist-ui/ride-now
+[WebServer] 2026/12/01 12:26:38 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:26:38 auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)
+[WebServer] 2026/12/01 12:26:38 export: /tmp/transit-e2e-static-fetch/display — manifest, 0 documents, the pages from ../web/dist-ui/stop-display
+[WebServer] 2026/12/01 12:26:48 the server's module: ../web/pkg/server.wasm (sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4; alerts, authz, log, migrate, network, notes, plans, requests, stops, streets, sync)
+[WebServer] 2026/12/01 12:26:48 attachments: mem://
+[WebServer] 2026/12/01 12:26:48 policy seeded into the store from ../web/e2e/fixtures/ui-origins-policy.json
+[WebServer] 2026/12/01 12:26:49 build: ../web/dist committed to build as sha256:fbc70ead697dbf26c2dadcc3851a14be92593bf84ca81f79a2ddc527ac9f8265 seq 1 (146 files)
+[WebServer] 2026/12/01 12:26:49 build: /tmp/transit-e2e-ui-origins/src-stops committed to build.stops as sha256:3202e054958cce3c7900fad4c5fe9e49b92cd05e8425ff4695bc8af20e748aac seq 1 (75 files)
+[WebServer] 2026/12/01 12:26:49 build: /tmp/transit-e2e-ui-origins/src-service-change committed to build.service-change as sha256:4d811f049e159399e3e4d19697d49d1e0bf46ef03965e1c9c935d988e1a8b746 seq 1 (80 files)
+[WebServer] 2026/12/01 12:26:49 sync store open: mem:// (serving: creates and reads, never deletes — `store gc` collects orphans)
+[WebServer] 2026/12/01 12:26:49 auth ON: iss="http://127.0.0.1:8089" aud="transit-server" jwks="http://127.0.0.1:8089/jwks" key="" roles-claim="roles" name-claim="name" (authz module sha256:53d59c055a20ace912e80ba62f6d8d7767896dac44f9acba0f2ccc2d2f9fbeb4)
+[WebServer] 2026/12/01 12:26:49 network imported for ../web/e2e/fixtures/sample-gtfs.zip in 38ms: sha256:0798bcbf8918962475a1f5d54a4bcc5710dda4efa6f52588417cbed70c642798 (5 KB, 1 KB gzipped)
+[WebServer] 2026/12/01 12:26:49 listening on http://127.0.0.1:8092 (dist: ../web/dist)
+
+Running 25 tests using 5 workers
+
+  ✘   1 e2e/disruptions-log.spec.mjs:44:1 › a detour written to the disruptions log reaches the stop display (7.6s)
+  ✓   4 e2e/ui-disruptions.spec.mjs:81:1 › the day's disruptions: status, a note, a stop, and dispatch (16.9s)
+  ✓   2 e2e/offline-staff.spec.mjs:42:1 › the disruptions page through an outage: a note and an alert wait, a reload keeps them, and each is sent once (18.4s)
+  ✘   5 e2e/ui-stops.spec.mjs:30:1 › a stop's life: suspended and back, moved, and a new stop planned, requested, permitted, retired (20.2s)
+  ✘   6 e2e/ui-disruptions.spec.mjs:147:1 › an alert from a gap, published and ended, and a note written (8.0s)
+  ✓   7 e2e/offline-staff.spec.mjs:172:1 › the stops page: a queued change runs over a moved head, and one refused at send time is kept with its reasons (12.7s)
+  ✓   8 e2e/ui-stops.spec.mjs:191:1 › a stop's site survey: one page of sections, kept as a draft, checked, summarised, saved, and shown (8.6s)
+  ✓  10 e2e/ui-stops.spec.mjs:272:1 › on a phone a survey is the whole screen and never scrolls sideways (3.4s)
+  ✓   9 e2e/offline-staff.spec.mjs:231:1 › service design: a publish made offline waits and is sent, and one refused at send time is kept with its reasons (6.1s)
+  ✓  11 e2e/ui-stops.spec.mjs:291:1 › a stop whose routes cannot be read says so, never that no route stops there (2.2s)
+  ✓  13 e2e/ui-stops.spec.mjs:307:1 › a stops document whose read fails says so, never that the deployment publishes no stops yet (2.7s)
+  ✓  12 e2e/offline-staff.spec.mjs:299:1 › service change: it boots offline from the worker, on its plans, and a publish made offline is sent when the server answers (5.9s)
+  ✓  14 e2e/ui-stops.spec.mjs:334:1 › a stop request: made on its page, submitted, its work order opened, completed, and carried out (7.0s)
+  ✓  16 e2e/ui-stops.spec.mjs:413:1 › a field report, a request cancelled, and the work across every stop (5.0s)
+  ✓  15 e2e/offline-staff.spec.mjs:365:1 › the disruptions page: a note edit refused at send time is kept and shown with its reasons (9.7s)
+  ✓  17 e2e/ui-stops.spec.mjs:479:1 › a request's work order opened and read through the work order system's adapter (2.7s)
+  ✓  18 e2e/ui-stops.spec.mjs:507:1 › the stops near the device, nearest first (2.7s)
+  ✓  19 e2e/ui-stops.spec.mjs:530:1 › the stops' map is kept on the way to a stop and back, and the stops read as a table (2.5s)
+  ✓  20 e2e/ui-stops.spec.mjs:554:1 › what the agency's feed did to the stops record: reviewed, each stop linked (1.6s)
+  ✓  21 e2e/ui-stops.spec.mjs:590:1 › a pick published over a retired stop carries the warning (1.3s)
+  ✓  22 e2e/ui-stops.spec.mjs:658:3 › signed in › a write needs sign-in; signed in, the surveyor is the person (4.5s)
+  ✓   3 e2e/log-move.spec.mjs:53:1 › a note that a seal refused waits on the device and lands in the log that continues the notes (1.2m)
+  ✓  23 e2e/ui-stops.spec.mjs:715:1 › a write kept with a broken reference says so until dismissed (3.2s)
+  ✓  24 e2e/ui-stops.spec.mjs:750:1 › a request on a stop retired after the page read it is saved with the retirement as its warning (2.3s)
+  ✓  25 e2e/ui-stops.spec.mjs:796:1 › an open request on a retired stop says so when its page opens (1.6s)
+
+
+  1) e2e/disruptions-log.spec.mjs:44:1 › a detour written to the disruptions log reaches the stop display 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('[data-testid="display-group"][data-route="10"]').filter({ has: getByTestId('display-dest').getByText('Downtown', { exact: true }) }).getByTestId('display-none')
+    Expected: "Detoured — not serving this stop"
+    Received: "Cancelled"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" locator('[data-testid="display-group"][data-route="10"]').filter({ has: getByTestId('display-dest').getByText('Downtown', { exact: true }) }).getByTestId('display-none') with timeout 5000ms
+      - waiting for locator('[data-testid="display-group"][data-route="10"]').filter({ has: getByTestId('display-dest').getByText('Downtown', { exact: true }) }).getByTestId('display-none')
+        13 × locator resolved to <p data-testid="display-none" class="none detour svelte-1ic9mqb">Cancelled</p>
+           - unexpected value "Cancelled"
+
+
+      86 |       })
+      87 |       .getByTestId("display-none"),
+    > 88 |   ).toHaveText("Detoured — not serving this stop");
+         |     ^
+      89 | });
+      90 |
+        at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web/e2e/disruptions-log.spec.mjs:88:5
+
+    Error Context: test-results/disruptions-log-a-detour-w-4450f-og-reaches-the-stop-display/error-context.md
+
+  2) e2e/ui-disruptions.spec.mjs:147:1 › an alert from a gap, published and ended, and a note written 
+
+    Error: locator.click: Error: strict mode violation: getByRole('tab', { name: /Ended/ }) resolved to 2 elements:
+        1) <button role="tab" type="button" tabindex="-1" id="c2-tab-ended" aria-selected="false" aria-controls="c2-panel">…</button> aka getByTestId('alerts-tabs').getByRole('tab', { name: 'Ended' })
+        2) <button role="tab" type="button" aria-selected="false" class="svelte-1eac189">Ended · 0</button> aka getByRole('tab', { name: 'Ended ·' })
+
+    Call log:
+      - waiting for getByRole('tab', { name: /Ended/ })
+
+
+      209 |   await page.clock.setFixedTime(new Date("2026-10-23T08:05:00-04:00"));
+      210 |   await page.getByTestId("end-alert").click();
+    > 211 |   await page.getByRole("tab", { name: /Ended/ }).click();
+          |                                                  ^
+      212 |   await expect(page.getByTestId("alert-row")).toContainText(
+      213 |     "Route 10: trip cancelled",
+      214 |   );
+        at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web/e2e/ui-disruptions.spec.mjs:211:50
+
+    Error Context: test-results/ui-disruptions-an-alert-fr-4dd7c-nd-ended-and-a-note-written/error-context.md
+
+  3) e2e/ui-stops.spec.mjs:30:1 › a stop's life: suspended and back, moved, and a new stop planned, requested, permitted, retired 
+
+    Test timeout of 20000ms exceeded.
+
+    Error: locator.click: Test timeout of 20000ms exceeded.
+    Call log:
+      - waiting for getByTestId('action-change')
+        - locator resolved to <button type="button" aria-expanded="false" class="act svelte-qfzmod" data-testid="action-change">Record change ▾</button>
+      - attempting click action
+        - waiting for element to be visible, enabled and stable
+
+
+      164 |     "45.5051234, -73.5051234",
+      165 |   );
+    > 166 |   await page.getByTestId("action-change").click();
+          |                                           ^
+      167 |   await expect(page.getByTestId("action-in_service")).toBeVisible();
+      168 |   await expect(page.getByTestId("action-suspended")).toHaveCount(0);
+      169 |   await page.getByTestId("action-permitted").click();
+        at /home/spenser.sutinen/sandbox/emdash/wasm-transit/web/e2e/ui-stops.spec.mjs:166:43
+
+    Error Context: test-results/ui-stops-a-stop-s-life-sus-f5344-requested-permitted-retired/error-context.md
+
+  3 failed
+    e2e/disruptions-log.spec.mjs:44:1 › a detour written to the disruptions log reaches the stop display 
+    e2e/ui-disruptions.spec.mjs:147:1 › an alert from a gap, published and ended, and a note written 
+    e2e/ui-stops.spec.mjs:30:1 › a stop's life: suspended and back, moved, and a new stop planned, requested, permitted, retired 
+  22 passed (4.8m)
+error: recipe `e2e` failed on line 407 with exit code 1

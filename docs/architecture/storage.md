@@ -183,13 +183,13 @@ invariants, concurrency, and attribution ([agency-data.md](agency-data.md),
     and a key that landed answers the entry that holds it. So a write
     whose answer was lost lands once.
   - `read_seq` is the log's seq whose documents the page read (the
-    manifest's `log_seqs`). The write is checked against the records it
+    manifest's `logs`). The write is checked against the records it
     changes, not the whole log's head. The receive op reads the entries
     after `read_seq` (`transit_log::receive`). A record that one of them
     changed and the write changes too is a `409` that names it
     (`overlap`). A change to another record does not refuse the write.
   - `read_seqs` are the other logs' seqs the page read, by log (the
-    manifest's `log_seqs`). The server judges each reference the write
+    manifest's `logs`). The server judges each reference the write
     adds against every log as of the seq its writer read: the write's
     own log at `read_seq`, and a log not named, now. A reference to a
     record missing then is a `422` with `references` and empty

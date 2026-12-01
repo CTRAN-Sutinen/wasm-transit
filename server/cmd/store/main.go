@@ -18,6 +18,13 @@
 //	                              logged commit, and list the commits the
 //	                              move dropped (docs/FORMATS.md, "Rolling
 //	                              a version back")
+//	store move [-apply] [-writer W] [-wasm server.wasm] [-kinds kinds.json] <url> <store kind>=<log> ...
+//	                              move kinds to new logs (docs/FORMATS.md): each source
+//	                              log seals whole, so every kind it holds is
+//	                              named. Without -apply, the plan only: verify,
+//	                              the checks, and what each log takes
+//	store move -finish [-writer W] [-wasm server.wasm] [-kinds kinds.json] <url>
+//	                              finish every move a crash left half done
 //
 // <url> is a store URL: s3://bucket/prefix[?endpoint=URL&region=R]
 // or gs://bucket/prefix, with the credentials DEPLOYMENTS-SERVER.md
@@ -31,8 +38,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
+	"rustwasm/server/kinds"
+	"rustwasm/server/move"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -60,7 +70,16 @@ func main() {
 			if err != nil {
 				return nil, fmt.Errorf("-kinds: %w", err)
 			}
-			return store.VerifyChecking(ctx, b, m.fold, m.references(table))
+			r, err := store.VerifyChecking(ctx, b, m.fold, m.references(table, store.New(b)))
+			if err != nil {
+				return r, err
+			}
+			t, err := kindsTable(table)
+			if err != nil {
+				return r, err
+			}
+			r.Pins, err = m.verifyPins(ctx, b, t)
+			return r, err
 		})
 	case "gc":
 		fs := flag.NewFlagSet("gc", flag.ExitOnError)
@@ -97,6 +116,40 @@ func main() {
 				return r, fmt.Errorf("the revert is done; the references into what it dropped: %w", err)
 			}
 			return r, nil
+		})
+	case "move":
+		fs := flag.NewFlagSet("move", flag.ExitOnError)
+		apply := fs.Bool("apply", false, "write the seals and the start entries; without it, the plan only")
+		finish := fs.Bool("finish", false, "finish every move a crash left half done, and start none")
+		writer := fs.String("writer", "move", "the writer the seals and start entries name (the operator)")
+		logm := fs.String("wasm", "../web/pkg/server.wasm", "the server's module, whose cap-log seals, folds, and starts")
+		kindsPath := fs.String("kinds", "../web/pkg/kinds.json", "the kind table the move follows")
+		fs.Parse(args)
+		if fs.NArg() < 1 || (!*finish && fs.NArg() < 2) {
+			usage()
+		}
+		report, err = withBackend(ctx, fs.Arg(0), func(b store.Backend) (any, error) {
+			raw, err := os.ReadFile(*kindsPath)
+			if err != nil {
+				return nil, fmt.Errorf("-kinds: %w", err)
+			}
+			t, err := kinds.Load(*kindsPath)
+			if err != nil {
+				return nil, err
+			}
+			m := &logModule{ctx: ctx, path: *logm}
+			if *finish {
+				return m.finishAll(store.New(b), t, *writer)
+			}
+			to := map[string]string{}
+			for _, a := range fs.Args()[1:] {
+				kind, log, ok := strings.Cut(a, "=")
+				if !ok {
+					return nil, fmt.Errorf("%q is not <store kind>=<log>", a)
+				}
+				to[kind] = log
+			}
+			return m.move(ctx, b, t, raw, to, *apply, *writer)
 		})
 	default:
 		usage()
@@ -154,10 +207,10 @@ func folder(ctx context.Context, logPath string) store.LogFolder {
 }
 
 // references runs cap-log's references op over the kind table's bytes
-// (D-233).
-func (m *logModule) references(table []byte) store.ReferenceChecker {
+// (D-233), each kind in the log that holds it now.
+func (m *logModule) references(table []byte, s *store.Store) store.ReferenceChecker {
 	return func(heads map[string][]byte, entries map[string][]store.StoredEntry) (*store.ReferenceFindings, error) {
-		kinds, err := tableKinds(table)
+		kinds, err := placedKinds(table, s)
 		if err != nil {
 			return nil, err
 		}
@@ -181,6 +234,32 @@ func (m *logModule) references(table []byte) store.ReferenceChecker {
 		}
 		return &store.ReferenceFindings{KindTable: store.HashOf(table), Module: "cap-log@" + host.Hash(), Broken: ans.Broken, Unjudged: ans.Unjudged}, nil
 	}
+}
+
+// placedKinds is the kind table's kinds, each with the log its seals
+// continue it in.
+func placedKinds(table []byte, s *store.Store) (json.RawMessage, error) {
+	raw, err := tableKinds(table)
+	if err != nil {
+		return nil, err
+	}
+	var entries []map[string]any
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return nil, fmt.Errorf("-kinds: %w", err)
+	}
+	for _, e := range entries {
+		log, _ := e["log"].(string)
+		kind, _ := e["store_kind"].(string)
+		if log == "" {
+			continue
+		}
+		now, _, err := move.Follow(s, log, kind)
+		if err != nil {
+			return nil, err
+		}
+		e["log"] = now
+	}
+	return json.Marshal(entries)
 }
 
 func tableKinds(table []byte) (json.RawMessage, error) {
@@ -210,7 +289,7 @@ func recordsOf(heads map[string][]byte) (map[string]json.RawMessage, error) {
 // naming answers the head records that name a dropped commit's document
 // by hash (cap-log naming, D-233).
 func (m *logModule) naming(b store.Backend, table []byte, dropped []store.LogEntry) ([]json.RawMessage, error) {
-	kinds, err := tableKinds(table)
+	kinds, err := placedKinds(table, store.New(b))
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +321,155 @@ func (m *logModule) naming(b store.Backend, table []byte, dropped []store.LogEnt
 	return ans.References, nil
 }
 
+func kindsTable(raw []byte) (*kinds.Table, error) {
+	var t kinds.Table
+	if err := json.Unmarshal(raw, &t); err != nil {
+		return nil, fmt.Errorf("-kinds: %w", err)
+	}
+	return &t, nil
+}
+
+// verifyPins checks that each record's pin of a log entry names the entry
+// it named when it was written: the entry at its seq, in a log that the
+// pinned kind passed through, hashes to the pin's hash (D-232). The kind
+// table's pick names the fields. A pin with no hash, written before the
+// hash was kept, is counted and not checked.
+func (m *logModule) verifyPins(ctx context.Context, b store.Backend, t *kinds.Table) (*store.PinReport, error) {
+	e := t.PickKind()
+	if e == nil || e.Pick.Entry == "" || e.Log == "" {
+		return nil, nil
+	}
+	s := store.New(b)
+	path, _, err := move.Path(s, e.Log, e.StoreKind)
+	if err != nil {
+		return nil, err
+	}
+	heads, _, err := store.HeadFolds(ctx, b, m.fold)
+	if err != nil {
+		return nil, err
+	}
+	r := &store.PinReport{}
+	for log, head := range heads {
+		var c struct {
+			Records map[string]map[string]struct {
+				Value json.RawMessage `json:"value"`
+			} `json:"records"`
+		}
+		if err := json.Unmarshal(head, &c); err != nil {
+			return r, fmt.Errorf("the %s log's fold: %w", log, err)
+		}
+		for kind, byID := range c.Records {
+			for id, held := range byID {
+				var fields map[string]json.RawMessage
+				if json.Unmarshal(held.Value, &fields) != nil {
+					continue
+				}
+				var seq int64
+				var hash string
+				if json.Unmarshal(fields[e.Pick.Seq], &seq) != nil || seq <= 0 {
+					continue
+				}
+				if json.Unmarshal(fields[e.Pick.Entry], &hash) != nil || hash == "" {
+					r.Unhashed++
+					continue
+				}
+				found := false
+				for _, at := range path {
+					got, err := s.Entries(at, seq-1, seq)
+					if err != nil {
+						return r, err
+					}
+					if len(got) == 1 && store.HashOf([]byte(got[0].Text)) == hash {
+						found = true
+						break
+					}
+				}
+				if !found {
+					return r, &store.VerifyError{Key: "logs/" + log, Reason: fmt.Sprintf("%s %s pins entry %d of the %s log by %s, and no log it passed through (%s) holds that entry", kind, id, seq, e.StoreKind, hash, strings.Join(path, ", "))}
+				}
+				r.Checked++
+			}
+		}
+	}
+	return r, nil
+}
+
+type moveReport struct {
+	Plan    *move.Plan          `json:"plan"`
+	Verify  *store.VerifyReport `json:"verify"`
+	Applied bool                `json:"applied"`
+}
+
+func (m *logModule) op(req map[string]any, out any) error {
+	host, err := m.load("moves the logs")
+	if err != nil {
+		return err
+	}
+	return host.Invoke(m.ctx, req, out)
+}
+
+// move verifies the store, and halts on a break, before it plans: a move
+// that starts from a broken log carries the break into the log that
+// continues it. A broken reference is a finding, and the move goes on.
+func (m *logModule) move(ctx context.Context, b store.Backend, t *kinds.Table, raw []byte, to map[string]string, apply bool, writer string) (any, error) {
+	s := store.New(b)
+	r := &moveReport{}
+	checked, err := store.VerifyChecking(ctx, b, m.fold, m.references(raw, s))
+	r.Verify = &checked
+	if err != nil {
+		return r, fmt.Errorf("store verify reports a break, and the move does not start: %w", err)
+	}
+	if r.Plan, err = move.MakePlan(s, t, store.HashOf(raw), to); err != nil {
+		return r, err
+	}
+	if err := move.Quarantined(s, m.op, r.Plan); err != nil {
+		return r, err
+	}
+	if !apply {
+		return r, nil
+	}
+	host, err := m.load("moves the logs")
+	if err != nil {
+		return r, err
+	}
+	if err := move.Finish(s, m.op, r.Plan.Seal(), writer, "cap-log@"+host.Hash()); err != nil {
+		return r, fmt.Errorf("the move is sealed and not finished (store move -finish, or any server's boot, finishes it): %w", err)
+	}
+	r.Applied = true
+	return r, nil
+}
+
+type finishReport struct {
+	Finished []string `json:"finished"`
+}
+
+func (m *logModule) finishAll(s *store.Store, t *kinds.Table, writer string) (any, error) {
+	r := &finishReport{Finished: []string{}}
+	seen := map[string]bool{}
+	for _, e := range t.Kinds {
+		if e.Log == "" || e.Receive == "" {
+			continue
+		}
+		now, waiting, err := move.Follow(s, e.Log, e.StoreKind)
+		if err != nil {
+			return r, err
+		}
+		if waiting == nil || seen[now] {
+			continue
+		}
+		seen[now] = true
+		host, err := m.load("finishes the moves")
+		if err != nil {
+			return r, err
+		}
+		if err := move.Finish(s, m.op, *waiting, writer, "cap-log@"+host.Hash()); err != nil {
+			return r, fmt.Errorf("the move that sealed %s: %w", now, err)
+		}
+		r.Finished = append(r.Finished, now)
+	}
+	return r, nil
+}
+
 func withBackend(ctx context.Context, url string, f func(store.Backend) (any, error)) (any, error) {
 	b, err := store.OpenBackend(ctx, url)
 	if err != nil {
@@ -257,6 +485,6 @@ func need(args []string, n int) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: store verify [-wasm server.wasm] [-kinds kinds.json] <url> | store gc [-grace 168h] <url> | store dump <url> <dir> | store copy <dir> <url> | store revert [-writer W] [-wasm server.wasm] [-kinds kinds.json] <url> <pointer> <hash>")
+	fmt.Fprintln(os.Stderr, "usage: store verify [-wasm server.wasm] [-kinds kinds.json] <url> | store gc [-grace 168h] <url> | store dump <url> <dir> | store copy <dir> <url> | store revert [-writer W] [-wasm server.wasm] [-kinds kinds.json] <url> <pointer> <hash> | store move [-apply] [-writer W] [-wasm server.wasm] [-kinds kinds.json] <url> <store kind>=<log> ... | store move -finish [-writer W] [-wasm server.wasm] [-kinds kinds.json] <url>")
 	os.Exit(2)
 }

@@ -1,0 +1,20 @@
+languages = ["rust", "go", "typescript"]
+ignore = ["target", "web/pkg", "web/node_modules", "node_modules", "LRP", "mutants.out"]
+
+[repo]
+name = "wasm-transit"
+
+[[contracts]]
+name = "cap-abi"
+path = "crates/cap-abi"
+implemented_by = ["cap-*"]
+
+[[deployables]]
+name = "server"
+path = "server"
+hosts = ["contract:cap-abi"]
+
+[[generated]]
+path = "assemblies"
+recipe = "just:caps"
+aliases = ["caps/"]

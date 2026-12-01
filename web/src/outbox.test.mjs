@@ -12,6 +12,9 @@
 // 5. The outbox survives a reload: what waits is read back in order.
 // 6. A write that waited carries the device's time it was made, as a
 //    claim; a write sent at once does not.
+// 7. A write that waited through a move of a log's boundary goes to the
+//    log that holds its kind now, and names the seq it read of the sealed
+//    log in read_seqs.
 //
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +22,7 @@ import { Outbox } from "./outbox.ts";
 
 // Answers one per send, then `net.then`, which is a kept write until the
 // test changes it.
-function fixture(answers) {
+function fixture(answers, logOf) {
   const sent = [];
   const saved = { value: undefined };
   const net = { then: { status: 200, body: {} } };
@@ -42,6 +45,7 @@ function fixture(answers) {
       let n = 0;
       return () => `device/${++n}`;
     })(),
+    logOf,
   });
   return { box, sent, saved, net, tick: (ms) => (clock += ms) };
 }
@@ -238,4 +242,21 @@ test("a route that takes a key gets it, and a file goes as it is, after nothing 
     action: "open",
     key: "device/2",
   });
+});
+
+test("a write that waited through a move goes to the log that holds its kind now", async () => {
+  const placed = { notes: "notes" };
+  const { box, sent } = fixture(
+    [{ status: 503, body: "sealed", retryAfter: 1 }],
+    (kind) => placed[kind],
+  );
+  await box.queue({ ...note("moved"), kind: "notes", readSeq: 7, readSeqs: { alerts: 3 } });
+  assert.equal(sent[0].url, "logs/notes");
+  placed.notes = "notes-2";
+  await box.flush();
+  assert.equal(sent[1].url, "logs/notes-2");
+  assert.equal(sent[1].body.read_seq, undefined, "no seq of the log that continues it was read");
+  assert.deepEqual(sent[1].body.read_seqs, { alerts: 3, notes: 7 });
+  assert.equal(sent[1].body.key, sent[0].body.key, "the same key, so it lands once");
+  assert.equal(box.items.length, 0);
 });

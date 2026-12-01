@@ -69,7 +69,7 @@ func (ls *Logs) keyLanded(f *fold, key string) (int64, bool, error) {
 
 // WriteFailed answers 503 for an unavailable bucket, a gap, or a sealed
 // log, because nothing was written and the client can resend. A write to
-// a sealed log waits until the log that continues it starts (D-240).
+// a sealed log waits until the log that continues it starts.
 // Other errors use code.
 func WriteFailed(w http.ResponseWriter, err error, code int) {
 	var ge *store.GapError
@@ -111,7 +111,10 @@ func (ls *Logs) referenceFolds(f *fold, w Write, judged bool) (kinds json.RawMes
 	if judged {
 		read = map[string]json.RawMessage{}
 	}
-	for name := range ls.all() {
+	for name, kept := range ls.all() {
+		if !ls.holdsNow(kept) {
+			continue
+		}
 		head := f.seq
 		if name != f.name {
 			h, err := ls.store.LogHeadOf(name)
@@ -152,12 +155,14 @@ func (ls *Logs) referenceFolds(f *fold, w Write, judged bool) (kinds json.RawMes
 			}
 		}
 	}
-	return t.Raw, read, now
+	return ls.placedKinds(t), read, now
 }
 
 // readSealed refuses a write that read a log that is sealed now: what it
-// read continues in another log, so the page reads again.
-func (ls *Logs) readSealed(w Write) (*Refusal, error) {
+// read continues in another log, so the page reads again. A write sent
+// again to the log that continues it, which read the sealed log up to its
+// seal, read this log's start: it is checked against what came after.
+func (ls *Logs) readSealed(f *fold, w *Write) (*Refusal, error) {
 	names := make([]string, 0, len(w.ReadSeqs))
 	for name := range w.ReadSeqs {
 		names = append(names, name)
@@ -171,6 +176,20 @@ func (ls *Logs) readSealed(w Write) (*Refusal, error) {
 		if err != nil {
 			return nil, err
 		}
+		if h.Sealed != nil && w.ReadSeqs[name] >= h.Sealed.Seq-1 && continuesIn(h.Sealed, f.name) {
+			seqs := make(map[string]int64, len(w.ReadSeqs))
+			for k, v := range w.ReadSeqs {
+				if k != name {
+					seqs[k] = v
+				}
+			}
+			w.ReadSeqs = seqs
+			if w.ReadSeq == nil {
+				start := int64(1)
+				w.ReadSeq = &start
+			}
+			continue
+		}
 		if h.Sealed != nil {
 			return &Refusal{http.StatusConflict, map[string]any{
 				"conflict": "the " + name + " log was sealed",
@@ -179,6 +198,15 @@ func (ls *Logs) readSealed(w Write) (*Refusal, error) {
 		}
 	}
 	return nil, nil
+}
+
+func continuesIn(s *store.Seal, log string) bool {
+	for _, to := range s.Continues {
+		if to == log {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrMoved is a write that found its log's head moved on every attempt.
@@ -271,7 +299,7 @@ func (ls *Logs) Receive(ctx context.Context, r *http.Request, l *Log, w Write, c
 		if f.sealed != nil {
 			return 0, false, got, nil, &store.SealedError{Log: f.name, Seal: *f.sealed}
 		}
-		if refusal, err := ls.readSealed(w); refusal != nil || err != nil {
+		if refusal, err := ls.readSealed(f, &w); refusal != nil || err != nil {
 			return 0, false, got, refusal, err
 		}
 		intent := map[string]any{"op": w.Op}

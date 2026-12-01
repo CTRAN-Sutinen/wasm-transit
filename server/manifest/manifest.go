@@ -48,12 +48,16 @@ type Manifest struct {
 	AuthzHash   string            `json:"authz_hash,omitempty"`   // sha256 of the module authz runs in, when auth is on
 	PolicyHash  string            `json:"policy_hash,omitempty"`  // the store's policy pointer head, store mode
 	Logged      map[string]string `json:"-"`
-	// The seq of each log's fold that this manifest pins. A page sends it
-	// with a write as read_seq.
-	LogSeqs     map[string]int64 `json:"log_seqs,omitempty"`
-	BuildHash   string           `json:"build_hash,omitempty"` // the build the pages are served from (the build pointer head), store mode
-	GeneratedAt int64            `json:"generated_at"`
-	Publisher   *string          `json:"publisher,omitempty"`
+	// Deprecated: LogSeqs names only the logs the contract named before a
+	// log's boundary could move. Logs and KindLogs replace it.
+	LogSeqs map[string]int64 `json:"log_seqs,omitempty"`
+	// The seq of each log that holds a kind now, which a page sends with a
+	// write as read_seq or read_seqs, and the log that holds each kind.
+	Logs        map[string]int64  `json:"logs,omitempty"`
+	KindLogs    map[string]string `json:"kind_logs,omitempty"`
+	BuildHash   string            `json:"build_hash,omitempty"` // the build the pages are served from (the build pointer head), store mode
+	GeneratedAt int64             `json:"generated_at"`
+	Publisher   *string           `json:"publisher,omitempty"`
 	// A page reads its clock in this zone, never the device's
 	// (web/src/clock.ts). Empty while none is known.
 	Timezone string `json:"timezone,omitempty"`
@@ -123,7 +127,9 @@ type Service struct {
 func KeyOf(m Manifest) string {
 	services, _ := json.Marshal(m.Services)
 	seqs, _ := json.Marshal(m.LogSeqs)
-	sum := sha256.Sum256([]byte(strings.Join([]string{string(seqs),
+	logs, _ := json.Marshal(m.Logs)
+	kindLogs, _ := json.Marshal(m.KindLogs)
+	sum := sha256.Sum256([]byte(strings.Join([]string{string(seqs), string(logs), string(kindLogs),
 		m.WasmHash, m.AuthzHash, m.PolicyHash, fmt.Sprint(m.Logged), m.BuildHash, m.NetworkHash, m.BoundaryHash, m.FeedHash, orEmpty(m.FeedVersion),
 		m.StreetsHash, m.WalksHash, orEmpty(m.Publisher), m.Timezone, string(services), m.FeedURL, fmt.Sprint(m.Auth),
 	}, "|")))

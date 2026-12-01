@@ -341,8 +341,10 @@ body or an answer only where the behavior needs it.
     The pages import that URL themselves.
   - `timezone` is the agency's zone. The server counts its today in
     this zone, and every page reads its clock in it.
-  - `<store kind>_hash` and `log_seqs` pin each log's documents ("One
-    path for a log").
+  - `<store kind>_hash` and `logs` pin each log's documents ("One
+    path for a log"), and `kind_logs` names the log that holds each
+    kind now. `log_seqs` is deprecated: it names only the five logs the
+    contract named before a log's boundary could move.
   - `auth` says how a page signs in ("Authentication and
     authorization").
   - `services` lists the external services that the server proxies
@@ -640,12 +642,19 @@ body or an answer only where the behavior needs it.
   kinds the kind table names with a receiving capability (`receive`):
   the disruptions, stops, plans, alerts, and notes logs. The server
   reads the head, makes one call, and creates the entry.
+  - The server plans its logs from the store's placement (`server/move`;
+    `docs/FORMATS.md`, "Moving a log's boundary"): each kind is in the
+    log its seals continue it in. It plans again when a fold meets a seal
+    it had not seen, and it finishes a move it finds half done. It keeps
+    each sealed log a kind passed through, for its reads and its
+    reverts. A log a move created is served at `/logs/<log>` as the log
+    it continues.
   - Each kind's document is its capability's `log_document` over the
     fold's records. The manifest pins it as `<store kind>_hash`
     (`edit_records_hash`, `stops_hash`, `stop_requests_hash`,
     `plans_hash`, `frozen_versions_hash`, `service_alerts_hash`,
     `alert_templates_hash`, `notes_hash`), with the log's seq in
-    `log_seqs`. `/blobs` serves each by its hash, and `GET /logs/<log>`
+    `logs`. `/blobs` serves each by its hash, and `GET /logs/<log>`
     names them too.
   - A write registers the documents at the head in the receiving
     module, each on its kernel load when the module declares the kind
@@ -698,7 +707,8 @@ body or an answer only where the behavior needs it.
   - A sealed log takes no write (`docs/FORMATS.md`, "The logs", rule
     7). Its writes, a revert, and a close-gap answer 503 with
     `Retry-After`, naming the log that continues it, so a page's outbox
-    keeps the write waiting through the move (D-240). A write whose
+    keeps the write waiting through the move (`docs/FORMATS.md`, "Moving a
+    log's boundary"). A write whose
     `read_seqs` names a sealed log answers 409 with `sealed` (the log,
     its seq, and `continues`), so the page reads again. `GET
     /logs/<log>` names the seal in `sealed`.

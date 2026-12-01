@@ -109,12 +109,16 @@ pub struct Entry {
 }
 
 /// The last entry of a log whose boundary moved
-/// (`docs/units/log-boundaries.md`). It changes no record.
+/// (`docs/FORMATS.md`, "Moving a log's boundary"). It changes no record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(JsonSchema))]
 pub struct Seal {
     /// Each kind the fold holds at the seal, and the log that continues it.
     pub continues: BTreeMap<String, String>,
+    /// Every log the move seals, in order, this one among them. A process
+    /// that finishes the move seals each one before it writes a start, so a
+    /// crash between two seals of a merge strands no record.
+    pub sources: Vec<String>,
     /// The hash of the fold at the entry before the seal, so the start entry
     /// names exactly what it copied.
     pub checkpoint: String,
@@ -365,8 +369,8 @@ pub fn overlap(changes: &[Change], unread: &[Entry]) -> Option<Overlap> {
     })
 }
 
-/// The seal over `fold`, at the seq after it. `continues` names the log
-/// that continues each kind of the log.
+/// The seal over `fold`, at the seq after it, of a move that seals only
+/// this log. `continues` names the log that continues each kind of the log.
 pub fn seal(
     fold: &Checkpoint,
     header: Header,
@@ -374,9 +378,26 @@ pub fn seal(
     kind_table: &str,
     hash: Hash,
 ) -> Result<Entry, String> {
+    let sources = vec![fold.log.clone()];
+    seal_move(fold, header, continues, &sources, kind_table, hash)
+}
+
+/// The seal over `fold` of a move that seals every log in `sources`.
+pub fn seal_move(
+    fold: &Checkpoint,
+    header: Header,
+    continues: BTreeMap<String, String>,
+    sources: &[String],
+    kind_table: &str,
+    hash: Hash,
+) -> Result<Entry, String> {
+    let mut sources = sources.to_vec();
+    sources.sort();
+    sources.dedup();
     let mut entry = Entry::new(header, Vec::new(), None);
     entry.seal = Some(Seal {
         continues,
+        sources,
         checkpoint: fold_hash(fold, hash)?,
         kind_table: kind_table.into(),
         extra: Default::default(),
@@ -410,6 +431,9 @@ pub fn start(log: &str, sources: &[(Checkpoint, Entry)], hash: Hash) -> Result<E
         }
         if seal.kind_table != first.seal.as_ref().map_or("", |s| s.kind_table.as_str()) {
             return Err("the seals follow two kind tables".into());
+        }
+        if Some(&seal.sources) != first.seal.as_ref().map(|s| &s.sources) {
+            return Err("the seals belong to two moves".into());
         }
         if !seal.continues.values().any(|l| l == log) {
             return Err(format!("the {} log's seal does not name {log}", fold.log));
@@ -483,8 +507,11 @@ fn check_seal(fold: &Checkpoint, entry: &Entry, seal: &Seal, hash: Hash) -> Resu
     if !entry.changes.is_empty() || entry.reverts.is_some() || entry.intent.key.is_some() {
         return Err("a seal changes no record, reverts nothing, and holds no key".into());
     }
-    if let Some((kind, _)) = seal.continues.iter().find(|(_, log)| **log == fold.log) {
-        return Err(format!("the seal continues {kind} in the log it seals"));
+    if let Some((kind, _)) = seal.continues.iter().find(|(_, log)| seal.sources.contains(log)) {
+        return Err(format!("the seal continues {kind} in a log the move seals"));
+    }
+    if !seal.sources.contains(&fold.log) || !seal.sources.is_sorted() {
+        return Err(format!("the seal's sources ({}) are not in order with the {} log among them", seal.sources.join(", "), fold.log));
     }
     if let Some(kind) = fold.records.keys().find(|k| !seal.continues.contains_key(*k)) {
         return Err(format!("the seal names no log that continues {kind}"));
@@ -1117,6 +1144,13 @@ mod tests {
         e
     }
 
+    fn seal_move_to(fold: &mut Checkpoint, continues: BTreeMap<String, String>, sources: &[String]) -> Entry {
+        let e = seal_move(fold, header(fold.seq + 1, None), continues, sources, "sha256:t", &hash).unwrap();
+        let e = Entry { log: fold.log.clone(), ..e };
+        apply(fold, &e, &hash).unwrap();
+        e
+    }
+
     fn started(log: &str, sources: &[(Checkpoint, Entry)]) -> Checkpoint {
         let e = start(log, sources, &hash).unwrap();
         let again: Vec<(Checkpoint, Entry)> = sources.iter().rev().cloned().collect();
@@ -1171,12 +1205,17 @@ mod tests {
             let mut merge_sources = Vec::new();
             let back: BTreeMap<String, String> =
                 [("stop".to_string(), "stops-3".to_string()), ("stop_request".to_string(), "stops-3".to_string())].into();
-            let a_seal = seal_to(&mut a, back.clone());
+            let moved: Vec<String> = if requests_leave {
+                vec!["requests".into(), "stops-2".into()]
+            } else {
+                vec!["stops-2".into()]
+            };
+            let a_seal = seal_move_to(&mut a, back.clone(), &moved);
             merge_sources.push((a, a_seal));
             if requests_leave {
                 let mut b = started("requests", &sources);
                 prop_assert_eq!(&b.records, &of_kinds(&before, &["stop_request"]));
-                let b_seal = seal_to(&mut b, back);
+                let b_seal = seal_move_to(&mut b, back, &moved);
                 merge_sources.push((b, b_seal));
             }
             let merged = started("stops-3", &merge_sources);
@@ -1267,7 +1306,16 @@ mod tests {
         let mut b = Checkpoint::empty("plans");
         write(&mut b, &[stops(&[("B", json!(2))])], None);
         let b_seal = seal_to(&mut b, [("stop".into(), "stops-2".into())].into());
-        assert!(start("stops-2", &[(a.clone(), a_seal.clone()), (b, b_seal)], &hash)
+        assert!(start("stops-2", &[(a.clone(), a_seal.clone()), (b.clone(), b_seal)], &hash)
+            .unwrap_err()
+            .contains("two moves"));
+        let both = vec!["plans".to_string(), "stops".to_string()];
+        let mut a2 = open.clone();
+        let a2_seal = seal_move_to(&mut a2, [("stop".into(), "stops-2".into())].into(), &both);
+        let mut b2 = Checkpoint::empty("plans");
+        write(&mut b2, &[stops(&[("B", json!(2))])], None);
+        let b2_seal = seal_move_to(&mut b2, [("stop".into(), "stops-2".into())].into(), &both);
+        assert!(start("stops-2", &[(a2, a2_seal), (b2, b2_seal)], &hash)
             .unwrap_err()
             .contains("from both"));
 
@@ -1331,7 +1379,7 @@ mod tests {
             .unwrap()
             .continues
             .insert("stop".into(), "stops".into());
-        assert!(refused(&itself).contains("in the log it seals"));
+        assert!(refused(&itself).contains("in a log the move seals"));
 
         let mut keyed = good.clone();
         keyed.intent.key = Some("k".into());

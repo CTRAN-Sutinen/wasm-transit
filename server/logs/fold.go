@@ -58,6 +58,8 @@ type fold struct {
 	// sealed is set once the log's last entry is a seal. Its reads are
 	// served, and every write is refused.
 	sealed *store.Seal
+	// onSeal is called when the fold meets a seal it had not seen.
+	onSeal func()
 }
 
 type logFoldAnswer struct {
@@ -138,6 +140,9 @@ func (ls *Logs) refreshLogLocked(f *fold) error {
 		}
 	}
 	f.gaps = head.Gaps
+	if head.Sealed != nil && f.sealed == nil && f.onSeal != nil {
+		f.onSeal()
+	}
 	f.sealed = head.Sealed
 	if !f.loaded {
 		if err := ls.bootLogLocked(f, upto); err != nil {

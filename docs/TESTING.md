@@ -278,6 +278,14 @@ and before a release.
      it boots offline from the worker, a write made offline waits and
      is sent once when the server answers, and a write refused at send
      time is kept and shown with its reasons.
+   - `web/e2e/log-move.spec.mjs` has its own store-mode server, whose
+     bucket is a Cloud Storage stand-in held in memory
+     (`web/e2e/gcs-stand-in.mjs`, on `STORAGE_EMULATOR_HOST`). The spec
+     runs `store move` on the same bucket while the disruptions page is
+     open, and pins that a note the seal refused waits on the device and
+     lands in the log that continues the notes. The stand-in passes the
+     store's contract laws (`just store-contract gs://…` with
+     `STORAGE_EMULATOR_HOST` set to it).
    - `web/e2e/deploy-rollback.spec.mjs` has its own store-mode server
      over another copy. It runs build A, then B, then `POST /builds`
      back to A. The display then runs A's bytes again.

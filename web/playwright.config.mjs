@@ -13,6 +13,7 @@ const staticFetchRoot = path.join(os.tmpdir(), "transit-e2e-static-fetch");
 // `host-<id>` is what the UI's host serves.
 const uiOriginsRoot = path.join(os.tmpdir(), "transit-e2e-ui-origins");
 const offlineDist = path.join(os.tmpdir(), "transit-e2e-offline");
+const moveDist = path.join(os.tmpdir(), "transit-e2e-move");
 
 // Each server has its own port, never reused, because a shared server
 // carries a live edit document and the suite must be hermetic. The :8084
@@ -94,6 +95,18 @@ export default defineConfig({
       command: `bash -c 'rm -rf "${offlineDist}" && cp -r ../web/dist "${offlineDist}" && exec go run . -addr 127.0.0.1:8095 -today 2026-08-01 -store mem:// -dist "${offlineDist}" -feed ../web/e2e/fixtures/sample-gtfs.zip -work-orders stub:Maintenance -attachments mem://'`,
       cwd: "../server",
       url: "http://127.0.0.1:8095/healthz",
+      reuseExistingServer: false,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // A store-mode server on a bucket that the store tool reaches too: the
+      // GCS stand-in on :8096 (e2e/gcs-stand-in.mjs), so a spec can move a
+      // log's boundary under the running server. The store tool is built
+      // here, before any spec runs, so the spec does not compile it.
+      command: `bash -c 'rm -rf "${moveDist}" && cp -r ../web/dist "${moveDist}" && go build -o "${moveDist}-store" ./cmd/store && { node ../web/e2e/gcs-stand-in.mjs 8096 & } && STORAGE_EMULATOR_HOST=127.0.0.1:8096 exec go run . -addr 127.0.0.1:8097 -today 2026-08-01 -store gs://e2e/move -dist "${moveDist}" -feed ../web/e2e/fixtures/sample-gtfs.zip'`,
+      cwd: "../server",
+      url: "http://127.0.0.1:8097/healthz",
       reuseExistingServer: false,
       stdout: "ignore",
       stderr: "pipe",

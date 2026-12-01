@@ -1,13 +1,17 @@
 // The rules are in docs/architecture/updates-offline.md, "The outbox".
 // This is the pure core. It never reads a write's ops.
 // A log's write sends `read_seqs`, the other logs' seqs that the page read.
-// A write that waited also carries `claimed_at_ms`.
+// A write that waited also carries `claimed_at_ms`. A write names its store
+// kind, so a write that waited through a move of a log's boundary goes to
+// the log that holds its kind now (docs/FORMATS.md, "Moving a log's
+// boundary").
 
 // A route's body is JSON, with the key added when `keyed`, or a file sent
 // as it is (`contentType`).
 export type Write =
   | {
       log: string;
+      kind?: string;
       ops: { cap: string; op: string; args: unknown }[];
       readSeq?: number;
       readSeqs?: Record<string, number>;
@@ -22,6 +26,7 @@ export type Write =
       keyed?: boolean;
       contentType?: string;
       log?: undefined;
+      kind?: undefined;
       ops?: undefined;
       readSeq?: undefined;
       readSeqs?: undefined;
@@ -38,6 +43,7 @@ export type Waiting = {
   status?: number;
   reasons?: unknown;
   log?: string;
+  kind?: string;
   ops?: { cap: string; op: string; args: unknown }[];
   readSeq?: number;
   readSeqs?: Record<string, number>;
@@ -64,6 +70,8 @@ export type OutboxDeps = {
   };
   now: () => number;
   newKey: () => string;
+  // The log that holds a store kind now (the manifest's kind_logs).
+  logOf?: (kind: string) => string | undefined;
 };
 
 export class Outbox {
@@ -100,6 +108,7 @@ export class Outbox {
     if (write.log !== undefined)
       Object.assign(item, {
         log: write.log,
+        kind: write.kind,
         ops: write.ops,
         readSeq: write.readSeq,
         readSeqs: write.readSeqs,
@@ -125,7 +134,11 @@ export class Outbox {
   // Keeps the key and the write's place in the order.
   async retry(
     key: string,
-    change: { readSeq?: number; readSeqs?: Record<string, number> } = {},
+    change: {
+      log?: string;
+      readSeq?: number;
+      readSeqs?: Record<string, number>;
+    } = {},
   ): Promise<Outcome> {
     this.items = this.items.map((i) =>
       i.key === key
@@ -159,6 +172,7 @@ export class Outbox {
         !this.items.some((i) => i.key === item.key)
       )
         continue;
+      this.#follow(item);
       const [url, body] = this.#request(item);
       item.attempts += 1;
       let answer: Answer;
@@ -210,6 +224,20 @@ export class Outbox {
       }
       await this.#save();
     }
+  }
+
+  // A write to a log that a move sealed goes to the log that holds its kind
+  // now. The seq it read of the sealed log goes in read_seqs: the server
+  // takes it as read up to the start of the log that continues it, or holds
+  // it for a person when the page had not read up to the seal.
+  #follow(item: Waiting): void {
+    const now = item.kind ? this.#deps.logOf?.(item.kind) : undefined;
+    if (item.log === undefined || !now || now === item.log) return;
+    const readSeqs = { ...(item.readSeqs ?? {}) };
+    if (item.readSeq !== undefined) readSeqs[item.log] = item.readSeq;
+    item.log = now;
+    item.readSeq = undefined;
+    item.readSeqs = readSeqs;
   }
 
   #request(item: Waiting): [string, unknown] {

@@ -91,21 +91,17 @@ func (ls *Logs) assembleKept(l *Log, records map[string]json.RawMessage) error {
 }
 
 func (ls *Logs) Head(storeKind string) (hash string, doc []byte, found bool, err error) {
-	for _, l := range ls.all() {
-		for _, k := range l.kinds {
-			if k.StoreKind != storeKind {
-				continue
-			}
-			if _, err := ls.refreshLog(l.fold); err != nil {
-				return "", nil, false, err
-			}
-			l.fold.mu.Lock()
-			defer l.fold.mu.Unlock()
-			held := l.docs[storeKind]
-			return held.hash, held.doc, held.hash != "", nil
-		}
+	l := ls.Of(storeKind)
+	if l == nil {
+		return "", nil, false, nil
 	}
-	return "", nil, false, nil
+	if _, err := ls.refreshLog(l.fold); err != nil {
+		return "", nil, false, err
+	}
+	l.fold.mu.Lock()
+	defer l.fold.mu.Unlock()
+	held := l.docs[storeKind]
+	return held.hash, held.doc, held.hash != "", nil
 }
 
 func (ls *Logs) Doc(hash string) (kind string, doc []byte, ok bool) {
@@ -129,6 +125,9 @@ func (ls *Logs) Pins() (pins map[string]string, seqs map[string]int64) {
 	pins, seqs = map[string]string{}, map[string]int64{}
 	for _, name := range ls.Names() {
 		l := ls.Get(name)
+		if !ls.holdsNow(l) {
+			continue
+		}
 		if _, err := ls.refreshLog(l.fold); err != nil {
 			continue
 		}
@@ -155,14 +154,7 @@ func ownRecord(records map[string]json.RawMessage, kind string) json.RawMessage 
 }
 
 func (ls *Logs) Of(storeKind string) *Log {
-	for _, l := range ls.all() {
-		for _, k := range l.kinds {
-			if k.StoreKind == storeKind {
-				return l
-			}
-		}
-	}
-	return nil
+	return ls.currentLog(storeKind)
 }
 
 func (l *Log) ruleOf(storeKind string) string {

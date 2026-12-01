@@ -681,6 +681,53 @@ image.
   right schedule again, or retire one that has not started, in the
   service change app.
 
+- **Move a kind of data to another log.** Each log keeps the history
+  of some kinds of data: `stops` keeps the stops and the stop
+  requests, `alerts` the service alerts and their templates, and so on.
+  You can move kinds to a new log: rename a log, merge two logs into
+  one, or split one into two. A move keeps every change and every
+  reference, and another move undoes it. Do this only when the
+  developers ask for it, with the move they give you. First see what
+  the move would do. This writes nothing:
+
+  ```
+  just store move 's3://agency-transit/prod?region=us-west-2' stops=stops-2 stop_requests=stops-2
+  ```
+
+  Name every kind of each log you move: a log moves whole. Each new log
+  name must be one the bucket has never used. The tool checks the
+  bucket first, as `just store verify` does, and stops at the first
+  problem, before it writes anything. It refuses a split that would
+  break a change people make in one step, and says why. Its report
+  lists `references.broken` too, as `verify` does: those do not stop a
+  move.
+
+  Then run the same command with `-apply`, at a quiet time:
+
+  ```
+  just store move -apply -writer <your name> 's3://agency-transit/prod?region=us-west-2' stops=stops-2 stop_requests=stops-2
+  ```
+
+  - **The pause.** While the move runs, changes to the moving kinds
+    wait. The apps keep them on each device and send them when the move
+    ends. Reads go on as usual. Rehearse the move on a copy of the bucket
+    first, to see how long the pause is.
+  - **The release that must come first.** Run a move only on a bucket
+    whose servers all run a release that knows about moves (this one,
+    or newer). An older release cannot read a moved log.
+  - **Rolling back.** Rolling the app back does not undo a move, and
+    does not need to: every release that knows about moves follows it.
+    To undo a move, run another move back, to a new log name. A moved
+    log keeps its history, and the server still answers it, but it takes
+    no changes again.
+  - **A move that stopped part way** (a crash, or a lost connection)
+    leaves the moving kinds paused, never half moved. The next server
+    that starts finishes it, or run:
+
+    ```
+    just store move -finish 's3://agency-transit/prod?region=us-west-2'
+    ```
+
 - **Backups.** Choose where copies go and how often with your
   provider's own tools: bucket versioning and replication to a second
   site, a regular copy to a second bucket that the server's credentials

@@ -63,10 +63,14 @@ func New(d Deps) *Edits {
 // `receive` writes. The old `edits` pointer stays in the bucket, read only.
 const DisruptionsLog = "disruptions"
 
+// editKind is the store kind of the edit document, whose log the store
+// places.
+const editKind = "edit_records"
+
 // While the bucket does not answer, it answers the fold this process
 // holds, stale.
 func (e *Edits) Now() (document []byte, head store.Head, err error) {
-	l := e.logs.Get(DisruptionsLog)
+	l := e.logs.Of(editKind)
 	if l == nil {
 		return nil, store.Head{Name: DisruptionsLog}, logs.ErrNoLog(DisruptionsLog)
 	}
@@ -146,7 +150,7 @@ func (e *Edits) handleStoreEdits(w http.ResponseWriter, r *http.Request) {
 // is the hash that the writer last saw, and a head that moved is refused.
 // The route checked the write rule (`edits`).
 func (e *Edits) Write(r *http.Request, client json.RawMessage, from *string) (int64, logs.Received, *logs.Refusal, error) {
-	l := e.logs.Get(DisruptionsLog)
+	l := e.logs.Of(editKind)
 	if l == nil {
 		return 0, logs.Received{}, nil, logs.ErrNoLog(DisruptionsLog)
 	}
@@ -191,7 +195,7 @@ func WriteFailed(w http.ResponseWriter, err error) {
 // drop is one entry (writer gc), and the entries before it keep every
 // record.
 func (e *Edits) Compact() {
-	l := e.logs.Get(DisruptionsLog)
+	l := e.logs.Of(editKind)
 	if e.store() == nil || l == nil {
 		return
 	}

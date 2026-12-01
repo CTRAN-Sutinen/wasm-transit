@@ -33,6 +33,11 @@ type Entry struct {
 		Collection string `json:"collection"`
 	} `json:"records,omitempty"`
 	Receive string `json:"receive,omitempty"`
+	// References are the kind's declared references (D-232).
+	References []struct {
+		Path   string `json:"path"`
+		Target string `json:"target"`
+	} `json:"references,omitempty"`
 	// A false Intent means only the kind's routes write the log, never
 	// POST /logs/<log>.
 	Intent     *bool      `json:"intent,omitempty"`
@@ -107,6 +112,23 @@ func (t *Table) WorkOrderKind() *Entry {
 // PickKind is the kind a pick reads (Pick).
 func (t *Table) PickKind() *Entry {
 	return t.Where(func(e *Entry) bool { return e.Pick != nil && e.Load != nil })
+}
+
+// References answers, for each store kind, the store kinds its references
+// name. owner maps a record kind to its store kind; a target that no log
+// keeps (the network, an attachment, an external thing) is left out.
+func (t *Table) References(owner map[string]string) map[string][]string {
+	out := map[string][]string{}
+	for _, e := range t.Kinds {
+		seen := map[string]bool{}
+		for _, r := range e.References {
+			if to, ok := owner[r.Target]; ok && to != e.StoreKind && !seen[to] {
+				seen[to] = true
+				out[e.StoreKind] = append(out[e.StoreKind], to)
+			}
+		}
+	}
+	return out
 }
 
 func (t *Table) ByStoreKind(kind string) *Entry {

@@ -53,6 +53,7 @@ Before you report, run the `doc-sweep` skill
 | The web and the generated UIs | `docs/architecture/web.md`, `docs/architecture/generated-uis.md`, and one file for each UI in `generated-uis/` |
 | Writing, traceability, gotchas | `docs/CONVENTIONS.md` |
 | The documentation sweep | `.claude/skills/doc-sweep/SKILL.md` |
+| The code graph: callers, dependents, tests, co-changes (carto) | `.claude/skills/carto/SKILL.md`, config in `.carto.toml`; the page for people in `tools/code-map.mjs` |
 | Testing, dogfooding and QA, UI screenshots | `docs/TESTING.md` |
 | Each recipe | the comment above it in the justfile |
 | A gate | its script, named in `_host-tests` (`tools/gates/`, `web/gates/`, or beside the code it guards) |

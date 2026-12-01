@@ -99,6 +99,12 @@ They share one lifecycle:
     before the survey that names it, so it is sent first.
   - A write that waited carries `claimed_at_ms`, the device's time it
     was made.
+  - A log's write names its store kind. While a write waits, the page
+    reads the manifest before it sends, and the outbox sends the write
+    to the log that holds its kind now (the manifest's `kind_logs`), so a write that waited through a move of a log's
+    boundary goes to the log that continues it, with the seq it read of
+    the sealed log in `read_seqs` (`docs/FORMATS.md`, "Moving a log's
+    boundary").
   - A network failure or a `5xx` keeps the write waiting, and the
     writes after it wait behind it. A `401` holds the outbox until the
     person signs in, and fails nothing. A token refresh that cannot

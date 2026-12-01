@@ -577,7 +577,12 @@ export-feed-url ui out url streets="" publisher="": (build-ui ui)
 #                                    an absolute path
 #   just store copy <dir> <url>      carry an older build's directory store into
 #                                    a bucket, then verify it
-# The store's offline tools: verify | gc | dump | copy | revert (a URL is passed as given).
+#   just store move [-apply] <url> <store kind>=<log> ...
+#                                    move kinds to new logs (docs/FORMATS.md,
+#                                    "Moving a log's boundary"): without -apply,
+#                                    verify and the plan only; -finish finishes
+#                                    a move a crash left half done
+# The store's offline tools: verify | gc | dump | copy | revert | move (a URL is passed as given).
 [positional-arguments]
 store +args:
     cd server && go run ./cmd/store "$@"

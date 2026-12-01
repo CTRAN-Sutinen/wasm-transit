@@ -86,6 +86,9 @@ pub enum Request {
         #[cfg_attr(feature = "bindings", ts(type = "any"))]
         header: serde_json::Value,
         continues: std::collections::BTreeMap<String, String>,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        sources: Option<Vec<String>>,
         kind_table: String,
     },
     Start {
@@ -474,6 +477,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             checkpoint,
             header,
             continues,
+            sources,
             kind_table,
         } => {
             let header: Header = parse("header", header)?;
@@ -485,7 +489,15 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 )
                 .into());
             }
-            let entry = transit_log::seal(&fold, header, continues, &kind_table, &record_hash)?;
+            let sources = sources.unwrap_or_else(|| vec![fold.log.clone()]);
+            let entry = transit_log::seal_move(
+                &fold,
+                header,
+                continues,
+                &sources,
+                &kind_table,
+                &record_hash,
+            )?;
             Ok(Response::Seal {
                 entry: cap_abi::canonical_bytes(&entry)?,
             })

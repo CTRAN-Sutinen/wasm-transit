@@ -21,7 +21,7 @@
     },
     "Seal": {
       "additionalProperties": true,
-      "description": "The last entry of a log whose boundary moved\n(`docs/units/log-boundaries.md`). It changes no record.",
+      "description": "The last entry of a log whose boundary moved\n(`docs/FORMATS.md`, \"Moving a log's boundary\"). It changes no record.",
       "properties": {
         "checkpoint": {
           "description": "The hash of the fold at the entry before the seal, so the start entry\nnames exactly what it copied.",
@@ -37,10 +37,18 @@
         "kind_table": {
           "description": "The kind table that the start entries follow.",
           "type": "string"
+        },
+        "sources": {
+          "description": "Every log the move seals, in order, this one among them. A process\nthat finishes the move seals each one before it writes a start, so a\ncrash between two seals of a merge strands no record.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "continues",
+        "sources",
         "checkpoint",
         "kind_table"
       ],

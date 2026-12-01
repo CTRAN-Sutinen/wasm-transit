@@ -56,6 +56,7 @@ import {
   queueWrite,
   retryWrite,
   sendWaiting,
+  setKindLogs,
   type Outcome,
 } from "../../outbox.svelte";
 
@@ -473,6 +474,8 @@ addEventListener("popstate", followHash);
 
 type Manifest = DeploymentManifest & {
   log_seqs?: Record<string, number>;
+  logs?: Record<string, number>;
+  kind_logs?: Record<string, string>;
   services?: Record<string, { path: string }>;
 };
 type Dated = { network: Doc<Network>; pin: string };
@@ -526,7 +529,12 @@ const readers: Record<string, Reader<any>> = {
     adopt: (m: Manifest | null) => {
       manifest = m;
       setAgencyZone(m?.timezone);
-      stopsSeq = m?.log_seqs?.stops;
+      setKindLogs(m?.kind_logs);
+      const seqs = m?.logs ?? m?.log_seqs ?? {};
+      stopsLog = m?.kind_logs?.stops ?? "stops";
+      requestsLog = m?.kind_logs?.stop_requests ?? "stops";
+      stopsSeq = seqs[stopsLog];
+      requestsSeq = seqs[requestsLog];
       st.workOrders = m?.services?.work_orders?.path ?? null;
       st.attachments = m?.services?.attachments?.path ?? null;
     },
@@ -662,15 +670,25 @@ export async function boot(): Promise<void> {
           : `${st.all.length} stops from the schedule running today. The first change you save keeps them as the stops record.`,
   );
   clockEvery(POLL_MS, () => {
-    void sendWaiting();
+    void sendFollowing();
     st.updateReady = buildWaiting();
   });
 }
 
+// A write that waits reads the manifest first, so one that waited through
+// a move of a log's boundary goes to the log that holds its kind now.
+async function sendFollowing(): Promise<void> {
+  if (outbox.waiting > 0) await inputs.read("manifest").catch(() => {});
+  await sendWaiting();
+}
+
 const POLL_MS = 30_000;
 
-/// A write names the seq (the manifest's log_seqs), so the server checks it against the records it changes.
+/// A write names the seq (the manifest's logs), so the server checks it against the records it changes.
 let stopsSeq: number | undefined;
+let requestsSeq: number | undefined;
+let stopsLog = "stops";
+let requestsLog = "stops";
 
 export function setView(view: View): Promise<void> {
   st.view = view;
@@ -907,7 +925,13 @@ async function write(
     // as the stops record: the whole document (POST /stops). Every
     // change after it is its intent, run over the stops the server holds.
     const outcome = st.held
-      ? await queueWrite({ log: "stops", ops: [op], readSeq: stopsSeq, label })
+      ? await queueWrite({
+          log: stopsLog,
+          kind: "stops",
+          ops: [op],
+          readSeq: stopsSeq,
+          label,
+        })
       : await queueWrite({
           url: "stops",
           body: { from: "", stops: answer.stops },
@@ -1067,9 +1091,10 @@ async function writeRequests(
       return false;
     }
     const outcome = await queueWrite({
-      log: "stops",
+      log: requestsLog,
+      kind: "stop_requests",
       ops: [op],
-      readSeq: stopsSeq,
+      readSeq: requestsSeq,
       label: `Request ${id}: stop ${stop}`,
     });
     if (!(await settled(outcome, "requests"))) return false;
@@ -1243,12 +1268,17 @@ export function heldWrites(): { key: string; label: string; reason: string }[] {
 }
 
 export function sendNow(): Promise<void> {
-  return sendWaiting();
+  return sendFollowing();
 }
 
 export async function retryHeld(key: string): Promise<void> {
   await inputs.read(...WRITTEN);
-  await retryWrite(key, { readSeq: stopsSeq });
+  const held = outbox.held.find((w) => w.key === key);
+  const log = held?.kind === "stop_requests" ? requestsLog : stopsLog;
+  await retryWrite(key, {
+    log,
+    readSeq: log === requestsLog ? requestsSeq : stopsSeq,
+  });
 }
 
 export function discardHeld(key: string): Promise<void> {

@@ -321,7 +321,7 @@ because one entry may change the records of two capabilities:
   of the entry as stored, so an entry overwritten in the store is
   detected. A sealed log takes no revert itself.
 - `seal`, only in a log's last entry, ends the log when its boundary
-  moves (`docs/units/log-boundaries.md`): `continues` names the log that
+  moves ("Moving a log's boundary", below): `continues` names the log that
   continues each kind the fold holds, `checkpoint` is the hash of the
   fold at the entry before the seal, and `kind_table` is the kind table
   that the log that continues it follows. A seal changes no record,
@@ -424,6 +424,71 @@ the pointer's head, brought forward through cap-migrate, with writer
 that has the `stops` or `stop_requests` pointer and no stops log gets
 entry 1 from their heads, with writer `migrate:stops` and
 `intent.note` naming each head's hash. The pointers stay as they are.
+
+### Moving a log's boundary
+
+Which kinds share a log can change. A kind table's `log` names the log
+that a new store starts each kind in. The store owns placement after
+that: a kind is in the log that the seals continue it in. A build finds
+it by following each seal whose continuing log has started
+(`server/move`). So any build that reads seals follows a move, and a
+rollback reads where a kind is now. Two other owners were rejected. A
+build whose kind table moves the kind at startup would, after a
+rollback, serve the sealed log's fold as current, and an edit to the
+kind table would move data at a deploy. A store tool that moves the
+kind while the build still owns placement has the same rollback hazard.
+
+The rules of a move:
+
+1. **The store tool runs it**: `store move <url> <store kind>=<log> ...`
+   (`just store`). Without `-apply` it is a plan that writes nothing.
+   A source log seals whole, so the move names a log for every kind it
+   holds, and each log that continues kinds is new.
+2. **A move starts only from a clean store.** The tool runs `store
+   verify` first and halts on a break, because a move that starts from
+   a broken log carries the break into the log that continues it. A
+   broken reference is a finding, not a break, and the move goes on.
+3. **A split never weakens a guarantee.** One log is the only atomic
+   unit. The tool refuses a split that separates kinds that one
+   receiving capability writes in one entry, or kinds that a reference
+   cycle joins. Such kinds split only after a new kind version changes
+   the op or breaks the cycle. Splitting the op into two entries in two
+   logs was rejected: an op that people take to be atomic would not be.
+   A merge makes more writes atomic, and needs no such check. A log
+   that continues kinds takes them from one receiving capability,
+   because one log has one receive op.
+4. **Writes pause between the seal and the start.** The sealed log
+   answers 503 with `Retry-After`, and a page's outbox keeps the write.
+   Forwarding writes for a window was rejected: it needs a second write
+   path, two logs that take one kind at once, and a copy step, and the
+   conditional create would no longer order every write of a kind.
+5. **Any process finishes a move.** `-apply` seals each source with the
+   move's seal (`continues` for every kind of the move, `sources`, and
+   the kind table's hash), then writes each continuing log's start
+   entry. A process that finds a seal whose continuing log has no entry
+   does the same: it seals each source not sealed yet, then writes the
+   start entries. A start entry is a function of the sealed folds, so
+   two processes write the same bytes, and each create is conditional.
+   A crash leaves a pause in writes, never a store half moved. `store
+   move -finish` finishes a move with no server.
+6. **A server follows the placement.** It plans its logs at boot, and
+   again when a fold meets a seal it had not seen. It serves a sealed
+   log's reads, refuses its writes, and writes a revert of one of its
+   entries in the log that continues the entry's kinds. The manifest
+   names each kind's log (`kind_logs`) and each log's seq (`logs`). A
+   build whose ops write two kinds in one entry raises an alarm when the
+   store holds them in two logs, and those ops are refused.
+7. **A page's waiting write follows its kind** (`web/src/outbox.ts`).
+   The outbox sends it to the log that holds its kind now, with the seq
+   it read of the sealed log in `read_seqs`. A write that read up to the
+   seal is checked from the start entry. One that read less is held for
+   a person, as any write is when a change it did not read may overlap.
+8. **A move is undone by a move.** A sealed log never takes a write
+   again, so the move back goes to a new log, and both moves stay in the
+   record.
+9. **The seal reader ships first.** Every build reads seals before any
+   build that moves a log is deployed, so a rollback never meets a seal
+   it cannot read.
 
 ## The HTTP surface
 

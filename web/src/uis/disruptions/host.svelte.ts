@@ -50,6 +50,7 @@ import {
   queueWrite,
   retryWrite,
   sendWaiting,
+  setKindLogs,
   type Outcome,
 } from "../../outbox.svelte";
 import type { AlertFlag } from "../../types/AlertFlag";
@@ -159,6 +160,8 @@ export const dz = $state({
 // changes and each reference it adds against what the page read
 // (D-233).
 let logSeqs: Record<string, number> = {};
+let kindLogs: Record<string, string> = {};
+const logOf = (kind: string, otherwise: string) => kindLogs[kind] ?? otherwise;
 
 let network: Doc<Network> | null = null;
 let boundary: Doc<Boundary> | null = null;
@@ -706,7 +709,11 @@ addEventListener("hashchange", followHash);
 addEventListener("popstate", followHash);
 
 type Served = { network: Doc<Network>; boundary: Doc<Boundary>; pin: string };
-type Manifest = DeploymentManifest & { log_seqs?: Record<string, number> };
+type Manifest = DeploymentManifest & {
+  log_seqs?: Record<string, number>;
+  logs?: Record<string, number>;
+  kind_logs?: Record<string, string>;
+};
 
 // The network's pin is checked in the first of these that assembles.
 const NETWORK_READERS = ["disruptions", "rt", "directory", "runcut"] as const;
@@ -775,7 +782,9 @@ const readers: Record<string, Reader<any>> = {
     },
     adopt: (m: Manifest | null) => {
       manifest = m;
-      logSeqs = m?.log_seqs ?? {};
+      logSeqs = m?.logs ?? m?.log_seqs ?? {};
+      kindLogs = m?.kind_logs ?? {};
+      setKindLogs(m?.kind_logs);
       setAgencyZone(m?.timezone);
       // The first tick ran before the first read, so a new zone reaches the
       // clock now and not at the next tick.
@@ -951,10 +960,17 @@ export async function boot(): Promise<void> {
   }
   clockEvery(POLL_MS, () => {
     tickClock();
-    void sendWaiting();
+    void sendFollowing();
     dz.updateReady = buildWaiting();
     void request("clock");
   });
+}
+
+// A write that waits reads the manifest first, so one that waited through
+// a move of a log's boundary goes to the log that holds its kind now.
+async function sendFollowing(): Promise<void> {
+  if (outbox.waiting > 0) await inputs.read("manifest").catch(() => {});
+  await sendWaiting();
 }
 
 function tickClock(): void {
@@ -1216,10 +1232,12 @@ async function writeAlerts(
       dz.writeError = "Not saved";
       return false;
     }
+    const log = logOf("service_alerts", "alerts");
     const outcome = await queueWrite({
-      log: "alerts",
+      log,
+      kind: "service_alerts",
       ops: [op],
-      readSeq: logSeqs.alerts,
+      readSeq: logSeqs[log],
       readSeqs: logSeqs,
       label,
     });
@@ -1289,10 +1307,12 @@ export async function writeNote(
       op: "write",
       args: { id: id ?? newId("note"), target, text },
     };
+    const log = logOf("notes", "notes");
     const outcome = await queueWrite({
-      log: "notes",
+      log,
+      kind: "notes",
       ops: [op],
-      readSeq: logSeqs.notes,
+      readSeq: logSeqs[log],
       readSeqs: logSeqs,
       label: `${id ? "Edit note" : "Note"}: ${text.trim().slice(0, 60)}`,
     });
@@ -1317,14 +1337,16 @@ export function heldWrites(): { key: string; label: string; reason: string }[] {
 }
 
 export function sendNow(): Promise<void> {
-  return sendWaiting();
+  return sendFollowing();
 }
 
 export async function retryHeld(key: string): Promise<void> {
   await inputs.read(...WRITTEN);
   const w = outbox.held.find((h) => h.key === key);
+  const log = w?.kind ? logOf(w.kind, w.log ?? "") : w?.log;
   await retryWrite(key, {
-    readSeq: w?.log ? logSeqs[w.log] : undefined,
+    log,
+    readSeq: log ? logSeqs[log] : undefined,
     readSeqs: logSeqs,
   });
 }

@@ -83,3 +83,6 @@ crates/*/bindings/
 
 mutants.out/
 mutants.out.old/
+
+# The code graph that `carto index` writes (.claude/skills/carto/SKILL.md).
+/.carto/

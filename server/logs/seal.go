@@ -10,9 +10,8 @@ import (
 )
 
 // Seal ends a log: cap-log composes the seal over the fold, and the store
-// creates it as any entry, so it races a write and lands at the next seq
-// (docs/units/log-boundaries.md). continues names the log that continues
-// each of the log's kinds.
+// creates it as any entry, so it races a write and lands at the next seq.
+// continues names the log that continues each of the log's kinds.
 func (ls *Logs) Seal(name string, continues map[string]string, kindTable, writer string) (int64, error) {
 	l := ls.Get(name)
 	if l == nil {
