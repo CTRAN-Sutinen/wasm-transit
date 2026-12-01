@@ -103,7 +103,7 @@ pub struct Broken {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export))]
 pub struct EntryRef {
     pub log: String,

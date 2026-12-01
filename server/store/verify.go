@@ -283,10 +283,23 @@ func verifyManifest(ctx context.Context, b Backend, key string, named map[string
 }
 
 type logHeader struct {
-	Kind string          `json:"kind"`
-	Log  string          `json:"log"`
-	Seq  int64           `json:"seq"`
-	Seal json.RawMessage `json:"seal"`
+	Kind  string          `json:"kind"`
+	Log   string          `json:"log"`
+	Seq   int64           `json:"seq"`
+	Seal  json.RawMessage `json:"seal"`
+	Start *struct {
+		From []struct {
+			Log        string `json:"log"`
+			Seq        int64  `json:"seq"`
+			Checkpoint string `json:"checkpoint"`
+		} `json:"from"`
+	} `json:"start"`
+}
+
+type sealAt struct {
+	seq        int64
+	checkpoint string
+	continues  map[string]string
 }
 
 func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder, refs ReferenceChecker) error {
@@ -319,6 +332,8 @@ func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder,
 	}
 	sort.Strings(names)
 	heads, entries, seqs := map[string][]byte{}, map[string][]StoredEntry{}, map[string]int64{}
+	seals := map[string]sealAt{}
+	starts := map[string]logHeader{}
 	read := func(key, name string, seq int64, kind string) ([]byte, error) {
 		raw, _, err := b.Get(ctx, key)
 		if err != nil {
@@ -349,11 +364,22 @@ func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder,
 			if sealed != nil {
 				return broken(key, "an entry after the seal at %d", sealed.Seq)
 			}
-			if sealed = sealOf(seq, raw); sealed == nil {
-				var h logHeader
-				if json.Unmarshal(raw, &h) == nil && len(h.Seal) > 0 && string(h.Seal) != "null" {
-					return broken(key, "a seal that names no log to continue its kinds")
+			var h logHeader
+			json.Unmarshal(raw, &h)
+			if sealed = sealOf(seq, raw); sealed != nil {
+				var sl struct {
+					Checkpoint string `json:"checkpoint"`
 				}
+				json.Unmarshal(h.Seal, &sl)
+				seals[name] = sealAt{seq, sl.Checkpoint, sealed.Continues}
+			} else if len(h.Seal) > 0 && string(h.Seal) != "null" {
+				return broken(key, "a seal that names no log to continue its kinds")
+			}
+			if h.Start != nil {
+				if seq != 1 {
+					return broken(key, "a start that is not the log's first entry")
+				}
+				starts[name] = h
 			}
 			r.Entries++
 		}
@@ -421,6 +447,28 @@ func verifyLogs(ctx context.Context, b Backend, r *VerifyReport, fold LogFolder,
 			return broken(entryKey(name, int64(len(l.entries))), "the fold of entries %d..%d: %v", prevSeq+1, len(l.entries), err)
 		}
 		heads[name], entries[name], seqs[name] = head, all, int64(len(l.entries))
+	}
+	for _, name := range names {
+		h, ok := starts[name]
+		if !ok {
+			continue
+		}
+		for _, from := range h.Start.From {
+			s, ok := seals[from.Log]
+			if !ok || s.seq != from.Seq {
+				return broken(entryKey(name, 1), "starts from the %s log's entry %d, which is not its seal", from.Log, from.Seq)
+			}
+			if s.checkpoint != from.Checkpoint {
+				return broken(entryKey(name, 1), "names the %s log's fold %s, and its seal names %s", from.Log, from.Checkpoint, s.checkpoint)
+			}
+			toward := false
+			for _, to := range s.continues {
+				toward = toward || to == name
+			}
+			if !toward {
+				return broken(entryKey(name, 1), "starts from the %s log, whose seal names no kind toward it", from.Log)
+			}
+		}
 	}
 	if refs == nil {
 		return nil

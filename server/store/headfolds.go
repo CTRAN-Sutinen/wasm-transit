@@ -6,7 +6,9 @@ import (
 )
 
 // HeadFolds answers each log's fold at its head, as the checkpoint's
-// bytes, with its seq. It leaves out an empty log (D-233).
+// bytes, with its seq. It leaves out an empty log (D-233), and a sealed
+// log once every log that continues it has started, since those logs hold
+// its records now.
 func HeadFolds(ctx context.Context, b Backend, fold LogFolder) (map[string][]byte, map[string]int64, error) {
 	s := New(b)
 	objs, err := b.List(ctx, "logs/", "")
@@ -27,6 +29,19 @@ func HeadFolds(ctx context.Context, b Backend, fold LogFolder) (map[string][]byt
 		}
 		if head.Seq == 0 {
 			continue
+		}
+		if head.Sealed != nil {
+			moved := true
+			for _, to := range head.Sealed.Logs() {
+				h, err := s.LogHeadOf(to)
+				if err != nil {
+					return nil, nil, err
+				}
+				moved = moved && h.Seq > 0
+			}
+			if moved {
+				continue
+			}
 		}
 		var base []byte
 		if head.Checkpoint > 0 {

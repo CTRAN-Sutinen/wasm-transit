@@ -34,6 +34,46 @@
     "EntryKind": {
       "const": "log_entry"
     },
+    "EntryPin": {
+      "description": "An entry by its place and its content, so an entry overwritten in the\nstore is detected.",
+      "properties": {
+        "hash": {
+          "description": "The canonical hash of the entry as stored.",
+          "type": "string"
+        },
+        "log": {
+          "type": "string"
+        },
+        "seq": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "log",
+        "seq",
+        "hash"
+      ],
+      "type": "object"
+    },
+    "EntryRef": {
+      "properties": {
+        "log": {
+          "type": "string"
+        },
+        "seq": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "log",
+        "seq"
+      ],
+      "type": "object"
+    },
     "Intent": {
       "additionalProperties": true,
       "properties": {
@@ -99,6 +139,54 @@
         "kind_table"
       ],
       "type": "object"
+    },
+    "Source": {
+      "properties": {
+        "checkpoint": {
+          "description": "The seal's `checkpoint`.",
+          "type": "string"
+        },
+        "log": {
+          "type": "string"
+        },
+        "seq": {
+          "description": "The seal's seq.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "log",
+        "seq",
+        "checkpoint"
+      ],
+      "type": "object"
+    },
+    "Start": {
+      "additionalProperties": true,
+      "description": "What the first entry of a log that continues sealed logs names. Its\nchanges create every record of the kinds it continues, as the sealed\nfolds hold them.",
+      "properties": {
+        "from": {
+          "description": "In log order.",
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "type": "array"
+        },
+        "keys": {
+          "additionalProperties": {
+            "$ref": "#/$defs/EntryRef"
+          },
+          "description": "Every idempotency key the sealed logs held, and the entry that\nlanded it, so a resend lands nothing in this log. A split copies\nevery key to each log, since a device resends only to the log that\ncontinues the kind it wrote.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "from",
+        "keys"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -110,7 +198,7 @@
       "type": "integer"
     },
     "changes": {
-      "description": "In kind and id order. Empty only in an entry that closes a gap.",
+      "description": "In kind and id order. Empty only in an entry that closes a gap, a\nseal, or the start of a log that continues no record.",
       "items": {
         "$ref": "#/$defs/Change"
       },
@@ -136,6 +224,17 @@
         "null"
       ]
     },
+    "reverts_sealed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EntryPin"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The entry of a sealed log that this one reverts, in the log that\ncontinues it."
+    },
     "schema_version": {
       "format": "uint32",
       "minimum": 0,
@@ -156,6 +255,17 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "start": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Start"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Present only in the first entry of a log that continues sealed logs."
     },
     "writer": {
       "type": "string"

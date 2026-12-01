@@ -65,6 +65,15 @@ pub enum Request {
             )
         )]
         written: Option<serde_json::Value>,
+        #[serde(default)]
+        #[cfg_attr(
+            feature = "bindings",
+            ts(
+                optional,
+                type = "{ log: string, checkpoint?: any, entries: Array<{ seq: number, text: string }> }"
+            )
+        )]
+        into: Option<Continued>,
     },
     CloseGap {
         #[cfg_attr(feature = "bindings", ts(type = "any"))]
@@ -78,6 +87,14 @@ pub enum Request {
         header: serde_json::Value,
         continues: std::collections::BTreeMap<String, String>,
         kind_table: String,
+    },
+    Start {
+        log: String,
+        #[cfg_attr(
+            feature = "bindings",
+            ts(type = "Array<{ checkpoint: any, seal: { seq: number, text: string } }>")
+        )]
+        sources: Vec<StartSource>,
     },
     References {
         #[cfg_attr(
@@ -193,6 +210,9 @@ pub enum Response {
     Seal {
         entry: String,
     },
+    Start {
+        entry: String,
+    },
     References {
         #[cfg_attr(
             feature = "bindings",
@@ -224,6 +244,21 @@ pub enum Response {
 }
 
 use cap_abi::record_hash;
+
+/// The log that continues a sealed log, as `fold` takes it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Continued {
+    pub log: String,
+    #[serde(default)]
+    pub checkpoint: Option<serde_json::Value>,
+    pub entries: Vec<Stored>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StartSource {
+    pub checkpoint: serde_json::Value,
+    pub seal: Stored,
+}
 
 fn checkpoint_of(
     log: &str,
@@ -341,6 +376,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             target,
             header,
             written,
+            into,
         } => {
             let entries: Vec<Stored> = parse("entries", entries)?;
             let header: Header = parse("header", header)?;
@@ -372,31 +408,64 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 )
                 .into());
             }
-            if header.seq != head.fold.seq + 1 {
-                return Err(format!(
-                    "the entry's seq is {}, and the log's head is {}",
-                    header.seq, head.fold.seq
-                )
-                .into());
-            }
             let entry = transit_log::read_entry(&log, &entries[at])?;
             let written: Vec<transit_log::Written> = parse(
                 "written",
                 written.unwrap_or(serde_json::Value::Array(Vec::new())),
             )?;
-            let states =
-                transit_log::revert_states(&before.fold, &head.fold, &entry, &record_hash)?;
+            let (states, reverts, pin) = match into {
+                None => {
+                    if let Some(sealed) = &head.fold.sealed {
+                        return Err(format!(
+                            "{}: the revert is written in the log that continues it (`into`)",
+                            sealed.refusal(&log)
+                        )
+                        .into());
+                    }
+                    if header.seq != head.fold.seq + 1 {
+                        return Err(format!(
+                            "the entry's seq is {}, and the log's head is {}",
+                            header.seq, head.fold.seq
+                        )
+                        .into());
+                    }
+                    let states =
+                        transit_log::revert_states(&before.fold, &head.fold, &entry, &record_hash)?;
+                    (states, Some(target), None)
+                }
+                Some(into) => {
+                    let now = transit_log::fold(
+                        checkpoint_of(&into.log, into.checkpoint)?,
+                        &into.entries,
+                        &record_hash,
+                    )?;
+                    if header.log != into.log || header.seq != now.fold.seq + 1 {
+                        return Err(format!(
+                            "the entry is {} {}, and the log that continues it is {} at {}",
+                            header.log, header.seq, into.log, now.fold.seq
+                        )
+                        .into());
+                    }
+                    let states = transit_log::revert_sealed_states(
+                        &before.fold,
+                        &head.fold,
+                        &now.fold,
+                        &entry,
+                        &record_hash,
+                    )?;
+                    let pin = transit_log::EntryPin::of(&log, &entries[at], &record_hash)?;
+                    (states, None, Some(pin))
+                }
+            };
             let changes = transit_log::revert_with(&states, &written, &record_hash)?;
             if changes.is_empty() {
                 return Err(format!("entry {target} changed no record").into());
             }
             let n = changes.len();
+            let mut out = transit_log::Entry::new(header, changes, reverts);
+            out.reverts_sealed = pin;
             Ok(Response::Revert {
-                entry: cap_abi::canonical_bytes(&transit_log::Entry::new(
-                    header,
-                    changes,
-                    Some(target),
-                ))?,
+                entry: cap_abi::canonical_bytes(&out)?,
                 changes: n,
                 states,
             })
@@ -419,6 +488,17 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             let entry = transit_log::seal(&fold, header, continues, &kind_table, &record_hash)?;
             Ok(Response::Seal {
                 entry: cap_abi::canonical_bytes(&entry)?,
+            })
+        }
+        Request::Start { log, sources } => {
+            let mut held = Vec::new();
+            for s in sources {
+                let fold: Checkpoint = cap_abi::versioned(s.checkpoint)?;
+                let seal = transit_log::read_entry(&fold.log, &s.seal)?;
+                held.push((fold, seal));
+            }
+            Ok(Response::Start {
+                entry: cap_abi::canonical_bytes(&transit_log::start(&log, &held, &record_hash)?)?,
             })
         }
         Request::CloseGap { header } => {

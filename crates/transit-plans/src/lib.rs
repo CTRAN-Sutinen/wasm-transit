@@ -200,6 +200,12 @@ pub struct PublishedPlan {
     #[cfg_attr(feature = "bindings", ts(optional))]
     #[cfg_attr(feature = "bindings", schemars(extend("x-references" = "log.stops")))]
     pub stops_seq: Option<u64>,
+    /// The hash of that entry as stored, so an entry overwritten in the
+    /// store is detected (D-232). Absent beside a seq read before the
+    /// hash was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "bindings", ts(optional))]
+    pub stops_entry: Option<String>,
     #[serde(flatten)]
     #[cfg_attr(feature = "bindings", ts(skip))]
     pub extra: transit_version::Extra,
@@ -409,6 +415,7 @@ pub fn publish(
         network_hash: network_hash.to_string(),
         status: PickStatus::Published,
         stops_seq: None,
+        stops_entry: None,
         extra: Default::default(),
     });
     plans.sort_by(|a, b| {
@@ -606,12 +613,20 @@ pub fn freeze_from(
     Ok(next)
 }
 
+/// The stops log entry an adoption read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StopsRead {
+    pub seq: u64,
+    /// The entry's hash as stored.
+    pub entry: Option<String>,
+}
+
 pub fn adopt(
     set: &PublishedPlans,
     frozen: &FrozenVersions,
     network_hash: &str,
     today: Date,
-    stops_seq: Option<u64>,
+    stops: Option<StopsRead>,
 ) -> Result<PublishedPlans, Vec<PlanIssue>> {
     let Some(version) = frozen.versions.get(network_hash) else {
         return Err(vec![PlanIssue::NotFrozen {
@@ -625,7 +640,8 @@ pub fn adopt(
     };
     let mut next = publish(set, &plan, network_hash, today)?;
     if let Some(pick) = next.plans.iter_mut().find(|p| p.id == plan.id) {
-        pick.stops_seq = stops_seq;
+        pick.stops_seq = stops.as_ref().map(|s| s.seq);
+        pick.stops_entry = stops.and_then(|s| s.entry);
     }
     Ok(next)
 }

@@ -36,6 +36,8 @@ The answer's `states` gives each record the revert writes back, with its state n
 
 `checkpoint` is at or before `target - 1`. `entries` runs from after the checkpoint to the head, with no gap. `header.seq` is the head plus one.
 
+A sealed log takes no revert. Its entry is reverted in the log that continues the entry's kinds: `into` gives that log as `fold` takes it (`log`, `checkpoint`, `entries`), and `header` names that log and its head plus one. The records' states now are that log's, so a change to a record after the entry, before the seal or after the start, refuses the revert. The answer's entry names the entry it reverts in `reverts_sealed` (`{log, seq, hash}`, the hash of the entry as stored), not `reverts`. An entry that changed kinds that two logs continue now is refused, naming both.
+
 ## close_gap
 
 Answer the entry that closes a gap in a log: no changes, and the cause in `header.intent.note`, which is required. The host creates it at the missing `seq`, and writes to the log go on.
@@ -43,6 +45,12 @@ Answer the entry that closes a gap in a log: no changes, and the cause in `heade
 ## seal
 
 Answer the seal that ends a log: the entry at the fold's `seq` plus one that names, for each kind of the log, the log that continues it (`continues`), and the kind table that the log that continues it follows (`kind_table`). The seal names the hash of the fold `checkpoint` it ends (absent: the empty log). It is refused when `continues` leaves out a kind the fold holds, or names the log it seals, or when the fold is sealed already. The host creates it as any entry, so it races a write: it lands at the next seq, or a write lands first and the host asks again. After it, the host refuses every write to the log and serves its reads.
+
+## start
+
+Answer the first entry of `log`, the log that continues sealed logs. Each of `sources` is a sealed log's fold at its seal (`checkpoint`, as `fold` answers it) and its seal entry (`seal`, `{seq, text}`, as the host read it). The entry creates every record of each kind whose seal names `log`, as the sealed fold holds it, and names each source in `start.from` (its log, the seal's seq, and the hash of the fold it sealed). It holds every idempotency key the sources held, with the entry that landed it, so a write sent again lands nothing. A split copies every key to each log that continues it, because a device sends a write again only to the log that continues the kind it wrote.
+
+The entry is a function of the sources alone: its writer, clock, and module are the seals'. So two hosts that finish one move answer the same bytes, and the host creates it at seq 1. It is refused when a source is not sealed, its seal names no kind toward `log`, two sources hold records of one kind, or the seals follow two kind tables.
 
 ## references
 

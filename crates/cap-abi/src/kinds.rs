@@ -102,12 +102,13 @@ pub struct WorkOrder {
 }
 
 /// A pick reads the kind. An adoption registers the kind's head and names
-/// the seq of its log it read as the `seq` argument (D-191). A pick's
-/// export runs the checking capability's `export` op over the network and
-/// the head.
+/// the entry of its log it read: its seq as the `seq` argument (D-191), and
+/// its hash as stored as the `entry` argument (D-232). A pick's export runs
+/// the checking capability's `export` op over the network and the head.
 #[derive(Debug, Clone, Copy)]
 pub struct Pick {
     pub seq: &'static str,
+    pub entry: &'static str,
     pub export: &'static str,
 }
 
@@ -264,9 +265,14 @@ impl Declaration {
         self
     }
 
-    pub const fn picked(mut self, seq: &'static str, export: &'static str) -> Self {
+    pub const fn picked(
+        mut self,
+        seq: &'static str,
+        entry: &'static str,
+        export: &'static str,
+    ) -> Self {
         if let Some(store) = &mut self.store {
-            store.pick = Some(Pick { seq, export });
+            store.pick = Some(Pick { seq, entry, export });
         }
         self
     }
@@ -457,7 +463,7 @@ pub static KINDS: &[Declaration] = &[
         .logged("stops", &[("stop", "stops")])
         .received("stops")
         .posted("/stops", "validate", "stops_hash", &[])
-        .picked("stops_seq", "export_pick")
+        .picked("stops_seq", "stops_entry", "export_pick")
         .feed_events("import_events"),
     Declaration::new(
         "stop_requests",

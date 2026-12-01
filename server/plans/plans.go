@@ -469,9 +469,17 @@ func (p *Plans) writePick(ctx context.Context, body []byte, purpose, from string
 	}
 	loads := []logs.Load{{Code: wasmhost.OpLoadNetwork, Doc: body}}
 	if e := p.pickKind(); adopt && e != nil {
-		// The adoption names the entry of the kind's log that it read (D-191).
-		if seq := p.logs.Seq(e.StoreKind); seq > 0 {
+		// The adoption names the entry of the kind's log that it read (D-191),
+		// by its seq and its hash (D-232).
+		seq, hash, err := p.logs.SeqPin(e.StoreKind)
+		if err != nil {
+			return out, nil, err
+		}
+		if seq > 0 {
 			args[e.Pick.Seq] = seq
+			if e.Pick.Entry != "" {
+				args[e.Pick.Entry] = hash
+			}
 		}
 		_, doc, found, err := p.logs.Head(e.StoreKind)
 		if err != nil {

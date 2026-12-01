@@ -173,7 +173,7 @@ first, and open only the entries you need.
 | [D-233](decisions/D-233.md) | When does the receive path refuse a write whose reference is broken? | encoded | nothing |
 | [D-240](decisions/D-240.md) | While a log's boundary moves, do writes to its kinds pause? | decided; not built | nothing |
 | [D-241](decisions/D-241.md) | What must hold before a split runs? | decided; not built | nothing |
-| [D-242](decisions/D-242.md) | What runs a move of a log's boundary, and when? | unanswered | `log-boundaries.md` item 2 |
+| [D-242](decisions/D-242.md) | What runs a move of a log's boundary, and when? | unanswered | `log-boundaries.md` items 1 to 3 |
 | [D-243](decisions/D-243.md) | In which order does the manifest list the capabilities and their ops? | encoded | nothing |
 | [D-245](decisions/D-245.md) | Does a failed input stop the answers that read it? | encoded | nothing |
 | [D-246](decisions/D-246.md) | When does a page read a failed input again? | encoded | nothing |

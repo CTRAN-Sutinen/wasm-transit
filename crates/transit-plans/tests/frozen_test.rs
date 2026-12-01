@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use transit_date::Date;
 use transit_plans::{
     adopt, freeze, freeze_from, in_force, publish, retire, FrozenVersions, PlanInfo, PlanIssue,
-    PublishedPlans, FROZEN_SCHEMA_VERSION,
+    PublishedPlans, StopsRead, FROZEN_SCHEMA_VERSION,
 };
 
 fn info(id: &str, from: &str) -> PlanInfo {
@@ -200,16 +200,24 @@ fn an_adoption_names_the_stops_log_entry_it_read() {
         &frozen,
         &hash(1),
         early(),
-        Some(42),
+        Some(StopsRead {
+            seq: 42,
+            entry: Some("sha256:e42".into()),
+        }),
     )
     .unwrap();
     assert_eq!(adopted.plans[0].stops_seq, Some(42));
+    assert_eq!(
+        adopted.plans[0].stops_entry.as_deref(),
+        Some("sha256:e42"),
+        "the pin carries the entry's hash"
+    );
     let json = serde_json::to_string(
         &adopt(&PublishedPlans::empty(), &frozen, &hash(1), early(), None).unwrap(),
     )
     .unwrap();
     assert!(
-        !json.contains("stops_seq"),
+        !json.contains("stops_seq") && !json.contains("stops_entry"),
         "a set that read no stops keeps its bytes: {json}"
     );
 }

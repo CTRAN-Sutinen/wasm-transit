@@ -92,7 +92,8 @@ agency's words, such as a proposal for public comment or a board
 packet. A frozen version is in the record and not in force. Adopting puts a
 frozen version in force from its date, through the published plan set.
 Only a frozen version is adopted, and the pick names the stops log
-entry it read (`stops_seq`). So every network that was ever in force is
+entry it read, by its seq and its hash (`stops_seq`, `stops_entry`).
+So every network that was ever in force is
 in the record, with the proposals that led to it.
 
 **The derived documents are in the record**. The server reads

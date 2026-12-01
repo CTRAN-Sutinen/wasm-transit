@@ -34,6 +34,13 @@
           "$ref": "#/$defs/PickStatus",
           "default": "published"
         },
+        "stops_entry": {
+          "description": "The hash of that entry as stored, so an entry overwritten in the\nstore is detected (D-232). Absent beside a seq read before the\nhash was kept.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "stops_seq": {
           "description": "Absent when the adoption read no stops, or the pick predates the plans\nlog (D-191).",
           "format": "uint64",

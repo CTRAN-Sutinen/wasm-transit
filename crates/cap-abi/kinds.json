@@ -209,6 +209,7 @@
       },
       "pick": {
         "seq": "stops_seq",
+        "entry": "stops_entry",
         "export": "export_pick"
       },
       "feed_events": "import_events",
@@ -463,7 +464,7 @@
       "versions": [
         {
           "version": 1,
-          "schema": "sha256:9c97582f323b716b7aaf2d73b9c2c2b62c8cb1b1690c5cfc936b28b8a4d362e8"
+          "schema": "sha256:ffb83c801ded8f97444fb3870cccbdc94a3967bd259d9414d0f382e97d754178"
         }
       ],
       "write": "route",
@@ -537,7 +538,7 @@
       "versions": [
         {
           "version": 1,
-          "schema": "sha256:b0419ccafc51aec58a786bc4dbf6d9a061521534be0b54e02785186b9cefdcbf"
+          "schema": "sha256:9f2c3c674fc08f112129d329919573ba8e5ba3cccf816eca40b73a682ad11f6b"
         }
       ],
       "write": "route",
@@ -643,7 +644,7 @@
       "versions": [
         {
           "version": 1,
-          "schema": "sha256:69afa3c876395f50eb2588cdafbf326eb041c015a8826fe5f9fb3debd1ccd857"
+          "schema": "sha256:ad4abf7aa49ad03f2a2dd5293ff3e2999e284a44329042aed0392e3164b46d67"
         }
       ],
       "write": "server",

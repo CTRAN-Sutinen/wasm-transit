@@ -85,6 +85,9 @@ pub enum Request {
         #[serde(default)]
         #[cfg_attr(feature = "bindings", ts(optional))]
         stops_seq: Option<u64>,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        stops_entry: Option<String>,
     },
     LogRecords {
         #[serde(default)]
@@ -394,6 +397,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             network_hash,
             today,
             stops_seq,
+            stops_entry,
         } => {
             let base = published.map(|b| b.0).unwrap_or_else(PublishedPlans::empty);
             spoken(&base)?;
@@ -404,7 +408,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 &frozen.0,
                 &network_hash,
                 today,
-                stops_seq,
+                stops_read(stops_seq, stops_entry),
             ))?;
             let next = match &published {
                 Some(set) => set_records(set)?,
@@ -499,6 +503,8 @@ enum Intent {
         today: String,
         #[serde(default)]
         stops_seq: Option<u64>,
+        #[serde(default)]
+        stops_entry: Option<String>,
     },
     Retire {
         id: String,
@@ -514,8 +520,14 @@ enum Intent {
         today: String,
         #[serde(default)]
         stops_seq: Option<u64>,
+        #[serde(default)]
+        stops_entry: Option<String>,
     },
     Migrate {},
+}
+
+fn stops_read(seq: Option<u64>, entry: Option<String>) -> Option<transit_plans::StopsRead> {
+    seq.map(|seq| transit_plans::StopsRead { seq, entry })
 }
 
 const MIGRATED_PURPOSE: &str = "published before the plans log";
@@ -551,6 +563,7 @@ fn step(
             adopt,
             today,
             stops_seq,
+            stops_entry,
         } => {
             return pick(
                 heads,
@@ -560,7 +573,7 @@ fn step(
                 from_network_hash,
                 adopt,
                 &today,
-                stops_seq,
+                stops_read(stops_seq, stops_entry),
             )
         }
         Intent::Freeze {
@@ -578,6 +591,7 @@ fn step(
             network_hash,
             today,
             stops_seq,
+            stops_entry,
         } => {
             let base = heads
                 .published
@@ -589,7 +603,7 @@ fn step(
                 &frozen,
                 &network_hash,
                 transit_date::Date::read(&today)?,
-                stops_seq,
+                stops_read(stops_seq, stops_entry),
             ) {
                 Ok(next) => (heads.published, heads.wrote_published) = (Some(next), true),
                 Err(i) => return issues(i),
@@ -636,7 +650,7 @@ fn pick(
     from_network_hash: Option<String>,
     adopt: bool,
     today: &str,
-    stops_seq: Option<u64>,
+    stops: Option<transit_plans::StopsRead>,
 ) -> Result<Option<serde_json::Value>, cap_abi::Refusal> {
     let network_hash = loaded
         .get("network_hash")
@@ -711,7 +725,7 @@ fn pick(
             &frozen,
             &document_hash,
             transit_date::Date::read(today)?,
-            stops_seq,
+            stops,
         ) {
             Ok(next) => (heads.published, heads.wrote_published) = (Some(next), true),
             Err(i) => return issues(i),

@@ -89,13 +89,21 @@ pub struct Entry {
     pub at_ms: u64,
     pub module: String,
     pub intent: Intent,
-    /// In kind and id order. Empty only in an entry that closes a gap.
+    /// In kind and id order. Empty only in an entry that closes a gap, a
+    /// seal, or the start of a log that continues no record.
     pub changes: Vec<Change>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverts: Option<u64>,
+    /// The entry of a sealed log that this one reverts, in the log that
+    /// continues it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reverts_sealed: Option<EntryPin>,
     /// Present only in a log's last entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seal: Option<Seal>,
+    /// Present only in the first entry of a log that continues sealed logs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<Start>,
     #[serde(flatten)]
     pub extra: transit_version::Extra,
 }
@@ -114,6 +122,56 @@ pub struct Seal {
     pub kind_table: String,
     #[serde(flatten)]
     pub extra: transit_version::Extra,
+}
+
+/// What the first entry of a log that continues sealed logs names. Its
+/// changes create every record of the kinds it continues, as the sealed
+/// folds hold them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(JsonSchema))]
+pub struct Start {
+    /// In log order.
+    pub from: Vec<Source>,
+    /// Every idempotency key the sealed logs held, and the entry that
+    /// landed it, so a resend lands nothing in this log. A split copies
+    /// every key to each log, since a device resends only to the log that
+    /// continues the kind it wrote.
+    pub keys: BTreeMap<String, EntryRef>,
+    #[serde(flatten)]
+    pub extra: transit_version::Extra,
+}
+
+/// An entry by its place and its content, so an entry overwritten in the
+/// store is detected.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(JsonSchema))]
+pub struct EntryPin {
+    pub log: String,
+    pub seq: u64,
+    /// The canonical hash of the entry as stored.
+    pub hash: String,
+}
+
+impl EntryPin {
+    pub fn of(log: &str, stored: &Stored, hash: Hash) -> Result<Self, String> {
+        let value: Value =
+            serde_json::from_str(&stored.text).map_err(|e| format!("entry {}: {e}", stored.seq))?;
+        Ok(EntryPin {
+            log: log.into(),
+            seq: stored.seq,
+            hash: hash(&value),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(JsonSchema))]
+pub struct Source {
+    pub log: String,
+    /// The seal's seq.
+    pub seq: u64,
+    /// The seal's `checkpoint`.
+    pub checkpoint: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -157,7 +215,9 @@ impl Entry {
             intent: header.intent,
             changes,
             reverts,
+            reverts_sealed: None,
             seal: None,
+            start: None,
             extra: Default::default(),
         }
     }
@@ -326,6 +386,93 @@ pub fn seal(
     Ok(entry)
 }
 
+/// The first entry of `log`, which continues the sealed logs. Each
+/// source is a sealed log's fold and its seal. The entry is a function of
+/// the sources alone, so two processes that finish one move write the
+/// same bytes: its writer, clock, and module are the seals'.
+pub fn start(log: &str, sources: &[(Checkpoint, Entry)], hash: Hash) -> Result<Entry, String> {
+    let mut sources: Vec<&(Checkpoint, Entry)> = sources.iter().collect();
+    sources.sort_by(|a, b| a.0.log.cmp(&b.0.log));
+    let Some((_, first)) = sources.first().copied() else {
+        return Err("a start continues at least one sealed log".into());
+    };
+    let mut from = Vec::new();
+    let mut changes: Vec<Change> = Vec::new();
+    let mut keys = BTreeMap::new();
+    let mut kinds: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut at_ms = 0;
+    for (fold, sealing) in &sources {
+        let (Some(sealed), Some(seal)) = (&fold.sealed, &sealing.seal) else {
+            return Err(format!("the {} log is not sealed", fold.log));
+        };
+        if sealed.seq != sealing.seq || &sealed.seal != seal || sealing.log != fold.log {
+            return Err(format!("the {} log's seal is not the one its fold holds", fold.log));
+        }
+        if seal.kind_table != first.seal.as_ref().map_or("", |s| s.kind_table.as_str()) {
+            return Err("the seals follow two kind tables".into());
+        }
+        if !seal.continues.values().any(|l| l == log) {
+            return Err(format!("the {} log's seal does not name {log}", fold.log));
+        }
+        if fold.log == log {
+            return Err(format!("the {log} log cannot continue itself"));
+        }
+        for (kind, to) in &seal.continues {
+            if to != log {
+                continue;
+            }
+            let Some(records) = fold.records.get(kind) else {
+                continue;
+            };
+            if let Some(other) = kinds.insert(kind, &fold.log) {
+                return Err(format!("{kind} continues from both {other} and {}", fold.log));
+            }
+            for (id, held) in records {
+                changes.push(Change {
+                    kind: kind.clone(),
+                    version: held.version,
+                    id: id.clone(),
+                    before: None,
+                    after: Some(held.value.clone()),
+                    extra: Default::default(),
+                });
+            }
+        }
+        for (key, seq) in &fold.keys {
+            keys.entry(key.clone()).or_insert(EntryRef {
+                log: fold.log.clone(),
+                seq: *seq,
+            });
+        }
+        from.push(Source {
+            log: fold.log.clone(),
+            seq: sealed.seq,
+            checkpoint: seal.checkpoint.clone(),
+        });
+        at_ms = at_ms.max(sealing.at_ms);
+    }
+    changes.sort_by(|a, b| (&a.kind, &a.id).cmp(&(&b.kind, &b.id)));
+    let header = Header {
+        log: log.into(),
+        seq: 1,
+        writer: first.writer.clone(),
+        at_ms,
+        module: first.module.clone(),
+        intent: Intent {
+            op: "start".into(),
+            ..Default::default()
+        },
+    };
+    let mut entry = Entry::new(header, changes, None);
+    entry.start = Some(Start {
+        from,
+        keys,
+        extra: Default::default(),
+    });
+    apply(&mut Checkpoint::empty(log), &entry, hash)?;
+    Ok(entry)
+}
+
 fn fold_hash(fold: &Checkpoint, hash: Hash) -> Result<String, String> {
     serde_json::to_value(fold)
         .map(|v| hash(&v))
@@ -356,6 +503,11 @@ fn check_seal(fold: &Checkpoint, entry: &Entry, seal: &Seal, hash: Hash) -> Resu
 pub fn apply(fold: &mut Checkpoint, entry: &Entry, hash: Hash) -> Result<(), String> {
     if let Some(sealed) = &fold.sealed {
         return Err(sealed.refusal(&fold.log));
+    }
+    if entry.start.is_some()
+        && (fold.seq != 0 || entry.seq != 1 || entry.seal.is_some() || entry.reverts.is_some() || entry.intent.key.is_some())
+    {
+        return Err("a start is a log's first entry, with no seal, revert, or key".into());
     }
     if let Some(seal) = &entry.seal {
         check_seal(fold, entry, seal, hash)?;
@@ -398,6 +550,9 @@ pub fn apply(fold: &mut Checkpoint, entry: &Entry, hash: Hash) -> Result<(), Str
         }
     }
     if let Some(key) = &entry.intent.key {
+        fold.keys.insert(key.clone(), entry.seq);
+    }
+    for key in entry.start.iter().flat_map(|s| s.keys.keys()) {
         fold.keys.insert(key.clone(), entry.seq);
     }
     fold.seq = entry.seq;
@@ -575,6 +730,38 @@ pub fn revert_with(
     Ok(out)
 }
 
+/// The states a revert of `entry`, an entry of the sealed log `sealed`,
+/// writes back in `head`, the log that continues its kinds. `before` is
+/// the sealed log's fold before the entry. A record changed since the
+/// entry, before the seal or after the start, refuses it.
+pub fn revert_sealed_states(
+    before: &Checkpoint,
+    sealed: &Checkpoint,
+    head: &Checkpoint,
+    entry: &Entry,
+    hash: Hash,
+) -> Result<Vec<RevertState>, String> {
+    let Some(s) = &sealed.sealed else {
+        return Err(format!("the {} log is not sealed: revert entry {} there", sealed.log, entry.seq));
+    };
+    if entry.log != sealed.log || entry.seq >= s.seq {
+        return Err(format!("entry {} is not an entry of the {} log before its seal", entry.seq, sealed.log));
+    }
+    for c in &entry.changes {
+        match s.seal.continues.get(&c.kind) {
+            Some(to) if *to == head.log => {}
+            Some(to) => {
+                return Err(format!(
+                    "{} continues in the {to} log, not the {} log: entry {} changed kinds that two logs hold now",
+                    c.kind, head.log, entry.seq
+                ))
+            }
+            None => return Err(format!("the seal names no log that continues {}", c.kind)),
+        }
+    }
+    revert_states(before, head, entry, hash)
+}
+
 /// A record that the entry created leaves the fold.
 pub fn revert(
     before: &Checkpoint,
@@ -720,6 +907,15 @@ mod tests {
     //! 11. A seal applies only over the fold it names, with a log that
     //!     continues each kind the fold holds, never the log it seals, and
     //!     with no change, revert, or key.
+    //! 12. A start entry holds exactly the moved kinds' records of the
+    //!     sealed folds, and every key they held, for any log and any split
+    //!     of its kinds. Two processes write the same bytes.
+    //! 13. A resend whose key landed before the seal lands nothing after it.
+    //! 14. A merge after the split that undoes it gives the same records
+    //!     and the same keys.
+    //! 15. A revert across a seal writes back what the revert before the
+    //!     seal would have, or is refused as it would have been, and a
+    //!     record changed after the start refuses it.
     use super::*;
     use proptest::prelude::*;
     use serde_json::json;
@@ -912,6 +1108,187 @@ mod tests {
             let resumed = fold(from, &log[cut..], &hash).unwrap().fold;
             prop_assert_eq!(resumed, folded.fold);
         }
+    }
+
+    fn seal_to(fold: &mut Checkpoint, continues: BTreeMap<String, String>) -> Entry {
+        let e = seal(fold, header(fold.seq + 1, None), continues, "sha256:t", &hash).unwrap();
+        let e = Entry { log: fold.log.clone(), ..e };
+        apply(fold, &e, &hash).unwrap();
+        e
+    }
+
+    fn started(log: &str, sources: &[(Checkpoint, Entry)]) -> Checkpoint {
+        let e = start(log, sources, &hash).unwrap();
+        let again: Vec<(Checkpoint, Entry)> = sources.iter().rev().cloned().collect();
+        assert_eq!(
+            serde_json::to_string(&start(log, &again, &hash).unwrap()).unwrap(),
+            serde_json::to_string(&e).unwrap(),
+            "the same bytes from any order"
+        );
+        fold(Checkpoint::empty(log), &[stored(&e)], &hash).unwrap().fold
+    }
+
+    fn of_kinds(fold: &Checkpoint, kinds: &[&str]) -> Records {
+        fold.records
+            .iter()
+            .filter(|(k, _)| kinds.contains(&k.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(128))]
+
+        /// Properties 12, 13, and 14.
+        #[test]
+        fn a_split_and_its_merge_keep_every_record_and_key(
+            writes in proptest::collection::vec((doc(), doc()), 1..6),
+            requests_leave in any::<bool>(),
+        ) {
+            let mut source = Checkpoint::empty("stops");
+            for (i, (s, r)) in writes.iter().enumerate() {
+                let next = [
+                    KindRecords { kind: "stop".into(), version: 1, records: s.clone() },
+                    KindRecords { kind: "stop_request".into(), version: 1, records: r.clone() },
+                ];
+                write(&mut source, &next, Some(&format!("tablet/{i}")));
+            }
+            let before = source.clone();
+            let (stay, leave) = if requests_leave { ("stops-2", "requests") } else { ("stops-2", "stops-2") };
+            let split: BTreeMap<String, String> =
+                [("stop".to_string(), stay.to_string()), ("stop_request".to_string(), leave.to_string())].into();
+            let sealing = seal_to(&mut source, split);
+            let sources = [(source.clone(), sealing)];
+            let mut a = started("stops-2", &sources);
+            let a_kinds: &[&str] = if requests_leave { &["stop"] } else { &["stop", "stop_request"] };
+            prop_assert_eq!(&a.records, &of_kinds(&before, a_kinds));
+            prop_assert_eq!(a.keys.keys().collect::<Vec<_>>(), before.keys.keys().collect::<Vec<_>>());
+            for key in before.keys.keys() {
+                let resend = compose(&a, Header { log: "stops-2".into(), ..header(a.seq + 1, Some(key)) },
+                    &[stops(&[("Z", json!(9))])], &hash);
+                prop_assert_eq!(resend, Composed::Landed(1));
+            }
+            let mut merge_sources = Vec::new();
+            let back: BTreeMap<String, String> =
+                [("stop".to_string(), "stops-3".to_string()), ("stop_request".to_string(), "stops-3".to_string())].into();
+            let a_seal = seal_to(&mut a, back.clone());
+            merge_sources.push((a, a_seal));
+            if requests_leave {
+                let mut b = started("requests", &sources);
+                prop_assert_eq!(&b.records, &of_kinds(&before, &["stop_request"]));
+                let b_seal = seal_to(&mut b, back);
+                merge_sources.push((b, b_seal));
+            }
+            let merged = started("stops-3", &merge_sources);
+            prop_assert_eq!(&merged.records, &before.records);
+            prop_assert_eq!(merged.keys.keys().collect::<Vec<_>>(), before.keys.keys().collect::<Vec<_>>());
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(128))]
+
+        /// Property 15.
+        #[test]
+        fn a_revert_across_a_seal_is_the_revert_before_it(
+            writes in proptest::collection::vec(doc(), 1..6),
+            pick in 0usize..6,
+        ) {
+            let mut source = Checkpoint::empty("stops");
+            let mut log = Vec::new();
+            let mut folds = vec![source.clone()];
+            for w in &writes {
+                let next = KindRecords { kind: "stop".into(), version: 1, records: w.clone() };
+                if let Some(e) = write(&mut source, &[next], None) {
+                    log.push(e);
+                    folds.push(source.clone());
+                }
+            }
+            prop_assume!(!log.is_empty());
+            let at = pick % log.len();
+            let target = &log[at];
+            let before = &folds[at];
+            let here = revert(before, &source, target, &hash);
+            let sealing = seal_to(&mut source, [("stop".into(), "stops-2".into())].into());
+            let head = started("stops-2", &[(source.clone(), sealing)]);
+            let there = revert_sealed_states(before, &source, &head, target, &hash)
+                .and_then(|states| revert_with(&states, &[], &hash));
+            prop_assert_eq!(here.is_ok(), there.is_ok());
+            if let (Ok(here), Ok(there)) = (here, there) {
+                let mut a = source.clone();
+                a.sealed = None;
+                let next = header(a.seq + 1, None);
+                apply(&mut a, &Entry::new(next, here, Some(target.seq)), &hash).unwrap();
+                let mut b = head.clone();
+                apply(&mut b, &Entry::new(Header { log: "stops-2".into(), ..header(2, None) }, there, None), &hash).unwrap();
+                prop_assert_eq!(a.records, b.records);
+            }
+        }
+    }
+
+    #[test]
+    fn a_revert_across_a_seal_is_refused_after_a_change_in_the_log_that_continues_it() {
+        let mut source = Checkpoint::empty("stops");
+        let before = source.clone();
+        let e = write(&mut source, &[stops(&[("A", json!(1))])], None).unwrap();
+        let sealing = seal_to(&mut source, [("stop".into(), "stops-2".into())].into());
+        let mut head = started("stops-2", &[(source.clone(), sealing)]);
+        assert!(revert_sealed_states(&before, &source, &head, &e, &hash).is_ok());
+        let Composed::Entry(later) = compose(
+            &head,
+            Header { log: "stops-2".into(), ..header(2, None) },
+            &[stops(&[("A", json!(2))])],
+            &hash,
+        ) else {
+            panic!()
+        };
+        apply(&mut head, &later, &hash).unwrap();
+        let refused = revert_sealed_states(&before, &source, &head, &e, &hash).unwrap_err();
+        assert!(refused.contains("a person decides"), "{refused}");
+        let elsewhere = Checkpoint::empty("notes-2");
+        let refused = revert_sealed_states(&before, &source, &elsewhere, &e, &hash).unwrap_err();
+        assert!(refused.contains("not the notes-2 log"), "{refused}");
+    }
+
+    #[test]
+    fn a_start_is_refused_unless_every_source_is_sealed_toward_it() {
+        let mut open = Checkpoint::empty("stops");
+        write(&mut open, &[stops(&[("A", json!(1))])], None);
+        let tail = open.clone();
+        let unsealed = Entry::new(header(1, None), Vec::new(), None);
+        assert!(start("stops-2", &[(tail, unsealed)], &hash).unwrap_err().contains("not sealed"));
+
+        let mut a = open.clone();
+        let a_seal = seal_to(&mut a, [("stop".into(), "stops-2".into())].into());
+        assert!(start("elsewhere", &[(a.clone(), a_seal.clone())], &hash)
+            .unwrap_err()
+            .contains("does not name elsewhere"));
+
+        let mut b = Checkpoint::empty("plans");
+        write(&mut b, &[stops(&[("B", json!(2))])], None);
+        let b_seal = seal_to(&mut b, [("stop".into(), "stops-2".into())].into());
+        assert!(start("stops-2", &[(a.clone(), a_seal.clone()), (b, b_seal)], &hash)
+            .unwrap_err()
+            .contains("from both"));
+
+        let mut c = Checkpoint::empty("notes");
+        let c_seal = seal(&c, Header { log: "notes".into(), ..header(1, None) }, [("note".into(), "stops-2".into())].into(), "sha256:other", &hash).unwrap();
+        apply(&mut c, &c_seal, &hash).unwrap();
+        assert!(start("stops-2", &[(a, a_seal), (c, c_seal)], &hash)
+            .unwrap_err()
+            .contains("two kind tables"));
+    }
+
+    #[test]
+    fn a_start_is_only_a_logs_first_entry() {
+        let mut fold = Checkpoint::empty("stops");
+        write(&mut fold, &[stops(&[("A", json!(1))])], None);
+        let sealing = seal_to(&mut fold, [("stop".into(), "stops-2".into())].into());
+        let e = start("stops-2", &[(fold, sealing)], &hash).unwrap();
+        let mut later = Checkpoint::empty("stops-2");
+        later.seq = 3;
+        assert!(apply(&mut later, &Entry { seq: 4, ..e.clone() }, &hash).unwrap_err().contains("first entry"));
+        assert_eq!(read_entry("stops-2", &stored(&e)).unwrap(), e);
     }
 
     /// Property 11.

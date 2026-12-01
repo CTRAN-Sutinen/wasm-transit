@@ -15,6 +15,10 @@
 //! 7. A write overlaps an unread entry only through a record that both
 //!    change. A key that landed answers before the overlap, and the device's
 //!    time is kept as a claim.
+//! 8. A move through the ops: `seal` ends the log, the fold names it and
+//!    refuses a write, `start` continues it with its records and keys, and
+//!    a revert of a sealed entry is written in the log that continues it,
+//!    naming the entry by its hash.
 
 use cap_log::dispatch_json;
 use serde_json::{json, Value};
@@ -331,4 +335,41 @@ fn references_answers_each_broken_reference_from_the_kind_table_and_the_folds() 
     );
     let bad = err(json!({"op": "references", "kinds": "nope", "folds": {}}));
     assert!(bad.contains("kinds"), "{bad}");
+}
+
+#[test]
+fn a_moved_log_is_sealed_started_and_reverted_across_the_seal() {
+    let mut log = Log::new();
+    log.write(json!([stops(json!({"A": [{"event": "planned"}]}))]), Some("tablet/1"));
+    let continues = json!({"stop": "stops-2"});
+    let sealed = ok(json!({"op": "seal", "checkpoint": log.checkpoint, "header": header(2, None),
+        "continues": continues, "kind_table": "sha256:t"}));
+    log.entries.push(json!({"seq": 2, "text": sealed["entry"]}));
+    let folded = log.fold();
+    assert_eq!(folded["sealed"]["seq"], 2);
+    let fold_at_seal: Value = serde_json::from_str(folded["checkpoint"].as_str().unwrap()).unwrap();
+    assert!(err(json!({"op": "compose", "checkpoint": fold_at_seal, "header": header(3, None),
+        "next": [stops(json!({"A": []}))]})).contains("stops-2 continues it"));
+
+    let started = ok(json!({"op": "start", "log": "stops-2",
+        "sources": [{"checkpoint": fold_at_seal, "seal": log.entries[1]}]}));
+    let into = json!([{"seq": 1, "text": started["entry"]}]);
+    let head = ok(json!({"op": "fold", "log": "stops-2", "entries": into}));
+    assert_eq!(head["records"]["stop"]["A"]["value"], json!([{"event": "planned"}]));
+    let start: Value = serde_json::from_str(started["entry"].as_str().unwrap()).unwrap();
+    assert_eq!(start["start"]["keys"]["tablet/1"], json!({"log": "stops", "seq": 1}));
+
+    let back = json!({"log": "stops-2", "seq": 2, "writer": "auditor-2", "at_ms": 9000,
+        "module": "cap-log@sha256:test", "intent": {"op": "POST /logs/stops/revert"}});
+    assert!(err(json!({"op": "revert", "log": "stops", "entries": log.entries, "target": 1, "header": back}))
+        .contains("written in the log that continues it"));
+    let reverted = ok(json!({"op": "revert", "log": "stops", "entries": log.entries, "target": 1,
+        "header": back, "into": {"log": "stops-2", "entries": into}}));
+    let entry: Value = serde_json::from_str(reverted["entry"].as_str().unwrap()).unwrap();
+    let first: Value = serde_json::from_str(log.entries[0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(entry["log"], "stops-2");
+    assert_eq!(entry["reverts_sealed"],
+        json!({"log": "stops", "seq": 1, "hash": cap_abi::canonical_hash(&first).unwrap()}));
+    assert!(entry.get("reverts").is_none());
+    assert!(entry["changes"][0].get("after").is_none(), "A leaves the fold");
 }

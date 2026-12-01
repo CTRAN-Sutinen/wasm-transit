@@ -93,7 +93,7 @@ pub fn examples() -> Vec<Example> {
         ),
         ex(
             "adopt",
-            json!({ "op": "adopt", "published": null, "frozen": frozen, "network_hash": hash, "today": "2026-01-01", "stops_seq": 3 }),
+            json!({ "op": "adopt", "published": null, "frozen": frozen, "network_hash": hash, "today": "2026-01-01", "stops_seq": 3, "stops_entry": "sha256:9f1c2e7a5b3d8f0e4c6a2b1d9e8f7a6c5b4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f" }),
         ),
         ex(
             "log_records",

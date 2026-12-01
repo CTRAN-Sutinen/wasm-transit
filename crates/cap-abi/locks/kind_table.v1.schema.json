@@ -199,6 +199,12 @@
     },
     "PickEntry": {
       "properties": {
+        "entry": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "export": {
           "type": "string"
         },

@@ -40,6 +40,23 @@ pub fn examples() -> Vec<Example> {
             (k.as_str(), to)
         })
         .collect();
+    let seal_entry = transit_log::seal(
+        &fold,
+        sealing.clone(),
+        continues
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        "sha256:5d1e0c7a9b3f4e2d8c6a1b0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d",
+        &cap_abi::record_hash,
+    )
+    .expect("the fixture's seal");
+    let mut sealed_fold = fold.clone();
+    transit_log::apply(&mut sealed_fold, &seal_entry, &cap_abi::record_hash).expect("it applies");
+    let sealed_entry = transit_log::Stored {
+        seq: seal_entry.seq,
+        text: cap_abi::canonical_bytes(&seal_entry).expect("an entry's bytes"),
+    };
     vec![
         Example {
             bytes: None,
@@ -75,6 +92,13 @@ pub fn examples() -> Vec<Example> {
             op: "seal",
             loads: vec![],
             request: json!({ "op": "seal", "checkpoint": fold, "header": sealing, "continues": continues, "kind_table": "sha256:5d1e0c7a9b3f4e2d8c6a1b0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d" }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "start",
+            loads: vec![],
+            request: json!({ "op": "start", "log": "requests", "sources": [{"checkpoint": sealed_fold, "seal": sealed_entry}] }),
         },
         // A stop request names a stop that the stops log does not hold.
         Example {

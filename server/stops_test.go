@@ -203,16 +203,22 @@ func TestAPublishedPickReadsTheStops(t *testing.T) {
 	if net.Stops["A"].Name != "A Street Station" {
 		t.Fatalf("the pick takes A's name from the stops document: %+v", net.Stops["A"])
 	}
-	// The adoption names the stops log entry that it read (D-191).
+	// The adoption names the stops log entry that it read (D-191), by its
+	// seq and its hash as stored (D-232).
 	stopsHead, _ := s.store.LogHeadOf("stops")
 	var set struct {
 		Plans []struct {
-			StopsSeq int64 `json:"stops_seq"`
+			StopsSeq   int64  `json:"stops_seq"`
+			StopsEntry string `json:"stops_entry"`
 		} `json:"plans"`
 	}
 	json.Unmarshal(plansSet(t, s), &set)
 	if len(set.Plans) != 1 || set.Plans[0].StopsSeq != stopsHead.Seq || stopsHead.Seq == 0 {
 		t.Fatalf("the pick names stops entry %d: %+v", stopsHead.Seq, set)
+	}
+	read, err := s.store.Entries("stops", stopsHead.Seq-1, stopsHead.Seq)
+	if err != nil || len(read) != 1 || set.Plans[0].StopsEntry != store.HashOf([]byte(read[0].Text)) {
+		t.Fatalf("the pick names stops entry %d by its hash: %+v %v", stopsHead.Seq, set, err)
 	}
 }
 

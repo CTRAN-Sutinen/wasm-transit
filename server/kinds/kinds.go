@@ -59,6 +59,7 @@ type WorkOrder struct {
 
 type Pick struct {
 	Seq    string `json:"seq"`
+	Entry  string `json:"entry,omitempty"`
 	Export string `json:"export"`
 }
 

@@ -504,8 +504,9 @@ body or an answer only where the behavior needs it.
 - `POST /plans/adopt` `{"network_hash"}` (store mode) puts a frozen
   version in force from its date (D-191), as one `plans pick` op with no
   freeze. It refuses a network that no frozen version has
-  (`not_frozen`). The pick names the stops log entry it read
-  (`stops_seq`).
+  (`not_frozen`). The pick names the stops log entry it read, by its
+  seq and its hash as stored (`stops_seq`, `stops_entry`; the kind
+  table's `pick` names both arguments).
 - `POST /plans` (store mode) publishes a pick (`docs/ROADMAP.md` 1,
   D-74): a freeze and an adoption in one entry of the plans log, with
   the version's purpose from `?purpose=` or `published`. The body is the

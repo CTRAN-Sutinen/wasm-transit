@@ -140,6 +140,8 @@ pub struct PostEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PickEntry {
     pub seq: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry: Option<String>,
     pub export: String,
 }
 
@@ -202,6 +204,7 @@ pub fn kinds_of(list: &[cap_abi::kinds::Declaration]) -> Vec<KindEntry> {
                 }),
                 pick: s.pick.map(|p| PickEntry {
                     seq: p.seq.into(),
+                    entry: Some(p.entry.into()),
                     export: p.export.into(),
                 }),
                 feed_events: s.feed_events.map(Into::into),

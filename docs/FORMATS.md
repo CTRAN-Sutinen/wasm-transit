@@ -316,12 +316,25 @@ because one entry may change the records of two capabilities:
   is the record's new state, whole (absent when the entry takes the
   record out of the fold, as the compaction and a revert do).
 - `reverts` is the `seq` of the entry this one reverts.
+- `reverts_sealed` names the entry of a sealed log that this one
+  reverts, in the log that continues it: `{log, seq, hash}`, the hash
+  of the entry as stored, so an entry overwritten in the store is
+  detected. A sealed log takes no revert itself.
 - `seal`, only in a log's last entry, ends the log when its boundary
   moves (`docs/units/log-boundaries.md`): `continues` names the log that
   continues each kind the fold holds, `checkpoint` is the hash of the
   fold at the entry before the seal, and `kind_table` is the kind table
   that the log that continues it follows. A seal changes no record,
   reverts nothing, and holds no key.
+- `start`, only in the first entry of a log that continues sealed logs:
+  `from` names each source (its log, its seal's seq, and the seal's
+  `checkpoint`), and `keys` holds every idempotency key the sources
+  held, with the entry that landed it (`{log, seq}`). The entry's
+  changes create every record of the kinds it continues, as the sealed
+  folds hold them. A split copies every key to each log that continues
+  it. The entry is a function of the sealed folds and their seals: its
+  writer, `at_ms`, and module are the seals', so two processes that
+  finish one move write the same bytes.
 
 The records of each log:
 
@@ -336,7 +349,9 @@ The records of each log:
   hash: the plan's id, name, and date, and what the version is
   (`purpose`). A pick names the stops log entry its adoption read
   (`stops_seq`, absent when it read no stops or was published before the
-  log).
+  log), and that entry's hash as stored (`stops_entry`, absent beside a
+  seq read before the hash was kept), so an entry overwritten in the
+  store is detected.
 - Each document also has its own record: kind `edit_records`, `stops`,
   `stop_requests`, `plans`, or `frozen_versions`, id `document`, the document with its collection
   empty. It is a valid document of its kind and version. So a field
@@ -383,7 +398,9 @@ The rules:
    and `GET /logs/<log>` names the seal (`sealed`). `store verify`
    breaks on an entry after a seal, and reports each seal, with the logs
    that continue it that have no entry yet (a move waiting on its
-   start).
+   start). It breaks on a start entry that is not a log's first entry,
+   or that names a source whose seal is at another seq, names another
+   fold, or names no kind toward it.
 
 An idempotency key in `intent.key` lands once: a write sent again with
 a key the fold holds writes nothing, and the answer names the entry
@@ -477,8 +494,9 @@ entry is one kind the store keeps, by its store kind (the envelope's
   route, and offers it in the manifest's services, only for the kind
   that names it.
 - `pick` is what a pick does with the kind: on an adoption, the
-  argument (`seq`) that names the seq of the kind's log it read, with
-  the kind's head registered; on an export, the checking capability's
+  arguments that name the entry of the kind's log it read, its seq
+  (`seq`) and its hash as stored (`entry`), with the kind's head
+  registered; on an export, the checking capability's
   `export` op over the network and the head, so a record that changes
   inside the pick's dates is one record per version.
 - `feed_events` is the checking capability's op that records the
@@ -992,7 +1010,8 @@ it. It is the plans log's fold, served by hash from `/blobs`; the
 `plans` pointer's blobs are the same shape. The picks are in
 (effective_from, id) order. A retired pick stays in the set as the
 tombstone (`status` reads `published` when absent). A pick that an
-adoption put in force names the stops log entry it read (`stops_seq`):
+adoption put in force names the stops log entry it read (`stops_seq`)
+and its hash as stored (`stops_entry`):
 
 ```json
 {"schema_version":1,"plans":[{"id":"fall-2026","name":"Fall 2026 pick","effective_from":"2026-09-13","network_hash":"sha256:5206f419…","status":"published"},{"id":"winter-2027","name":"Winter 2027 pick","effective_from":"2027-03-01","network_hash":"sha256:d122b6af…","status":"retired"}]}

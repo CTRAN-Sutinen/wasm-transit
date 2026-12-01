@@ -249,8 +249,28 @@ func TestVerifyWalksASeal(t *testing.T) {
 		if len(r.Seals) != 1 || r.Seals[0].Seq != 2 || fmt.Sprint(r.Seals[0].Waiting) != "[disruptions-2]" {
 			t.Fatalf("seals: %+v", r.Seals)
 		}
-		started := []byte(`{"kind":"log_entry","log":"disruptions-2","seq":1,"writer":"move"}`)
-		b.Create(ctx, entryKey("disruptions-2", 1), started, nil)
+		start := func(seq int64, checkpoint string) []byte {
+			return []byte(fmt.Sprintf(`{"kind":"log_entry","log":"disruptions-2","seq":1,"writer":"move","start":{"from":[{"log":"disruptions","seq":%d,"checkpoint":%q}],"keys":{}}}`, seq, checkpoint))
+		}
+		for _, bad := range []struct {
+			entry []byte
+			want  string
+		}{
+			{start(1, "sha256:x"), "not its seal"},
+			{start(2, "sha256:y"), "its seal names sha256:x"},
+		} {
+			m := NewMemory()
+			for _, o := range mustList(t, b, "logs/") {
+				data, _, _ := b.Get(ctx, o.Key)
+				m.Create(ctx, o.Key, data, nil)
+			}
+			m.Create(ctx, entryKey("disruptions-2", 1), bad.entry, nil)
+			var ve *VerifyError
+			if _, err := Verify(ctx, m); !errors.As(err, &ve) || !strings.Contains(ve.Reason, bad.want) {
+				t.Errorf("a start that does not match its seal (%s): %v", bad.want, err)
+			}
+		}
+		b.Create(ctx, entryKey("disruptions-2", 1), start(2, "sha256:x"), nil)
 		if r, err = Verify(ctx, b); err != nil || len(r.Seals[0].Waiting) != 0 {
 			t.Fatalf("after the start: %+v %v", r.Seals, err)
 		}
@@ -260,4 +280,13 @@ func TestVerifyWalksASeal(t *testing.T) {
 			t.Fatalf("an entry after the seal: %v", err)
 		}
 	})
+}
+
+func mustList(t *testing.T, b Backend, prefix string) []ObjectInfo {
+	t.Helper()
+	objs, err := b.List(context.Background(), prefix, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return objs
 }

@@ -183,6 +183,25 @@ func (l *Log) LoadCode(storeKind string) uint32 {
 	return 0
 }
 
+// SeqPin answers Seq and the hash of that entry as stored. cap-log stores
+// each entry in its canonical bytes, so the hash is the entry's canonical
+// hash.
+func (ls *Logs) SeqPin(storeKind string) (int64, string, error) {
+	seq := ls.Seq(storeKind)
+	if seq == 0 {
+		return 0, "", nil
+	}
+	l := ls.Of(storeKind)
+	entries, err := ls.store.Entries(l.fold.name, seq-1, seq)
+	if err != nil {
+		return 0, "", err
+	}
+	if len(entries) != 1 {
+		return 0, "", fmt.Errorf("the %s log has no entry %d", l.fold.name, seq)
+	}
+	return seq, store.HashOf([]byte(entries[0].Text)), nil
+}
+
 func (ls *Logs) Seq(storeKind string) int64 {
 	l := ls.Of(storeKind)
 	if l == nil {
