@@ -44,3 +44,56 @@ export function headAnswer(
     why: "the server's store is not answering",
   };
 }
+
+// For a head with no hash to pin it, such as GET edits. `get` is the
+// host's fetch of the path.
+export async function readHead(
+  get: (init: RequestInit) => Promise<Response>,
+  signal: AbortSignal,
+  absent: number[] = [],
+): Promise<Answered<string> | null> {
+  let resp: Response;
+  try {
+    resp = await get({ signal, cache: "no-cache" });
+  } catch {
+    throw new ReadFailed(signal.aborted ? "no answer in time" : "no answer");
+  }
+  const text = resp.ok ? await resp.text() : "";
+  return headAnswer(
+    { status: resp.status, header: (name) => resp.headers.get(name), text },
+    absent,
+    Date.now(),
+  );
+}
+
+// Where a host keeps its copy of a head: IndexedDB in the browser, the
+// working copy on disk for caps-run.
+export type HeadStore = {
+  get: () => Promise<{ text: string; atMs: number } | undefined>;
+  set: (copy: { text: string; atMs: number }) => Promise<void>;
+};
+
+// The host keeps the copy so it answers while the upstream does not. It
+// throws only when it keeps no copy either.
+export async function readHeadKept(
+  store: HeadStore,
+  read: () => Promise<Answered<string> | null>,
+): Promise<Answered<string> | null> {
+  try {
+    const got = await read();
+    if (got)
+      void store
+        .set({ text: got.value, atMs: got.asOfMs ?? Date.now() })
+        .catch(() => {});
+    return got;
+  } catch (e) {
+    const held = await store.get().catch(() => undefined);
+    if (!held) throw e;
+    return {
+      value: held.text,
+      key: held.text,
+      asOfMs: held.atMs,
+      why: "the server is not answering",
+    };
+  }
+}

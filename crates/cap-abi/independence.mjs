@@ -9,18 +9,16 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-
-const OP_LOAD_FEED = 266;
-const OP_LOAD_RT = 267;
-const OP_ABOUT = 268;
+import { open, OP_ABOUT } from "../../web/src/core/module.ts";
 
 function setup(manifest, fixtures) {
   const steps = [];
+  const code = (kind) => manifest.kernel_ops.find((k) => k.kind === kind).code;
   for (const op of manifest.kernel_ops ?? []) {
     if (op.name.startsWith("load_") && op.example?.request) steps.push({ kind: op.name.slice(5), json: op.example.request });
   }
-  if (fixtures.feed) steps.push({ kind: "feed", op: OP_LOAD_FEED, bytes: fixtures.feed });
-  if (fixtures.rt) steps.push({ kind: "rt", op: OP_LOAD_RT, bytes: fixtures.rt });
+  if (fixtures.feed) steps.push({ kind: "feed", op: code("feed"), bytes: fixtures.feed });
+  if (fixtures.rt) steps.push({ kind: "rt", op: code("rt"), bytes: fixtures.rt });
   return steps;
 }
 
@@ -78,20 +76,10 @@ export function independence({ manifest, fixtures = {}, instantiate }) {
 }
 
 export function shell(bytes) {
-  const ex = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
-  const call = (payload, enter) => {
-    const ptr = ex.transit_alloc(payload.length);
-    new Uint8Array(ex.memory.buffer, ptr, payload.length).set(payload);
-    const out = enter(ptr, payload.length);
-    ex.transit_free(ptr, payload.length);
-    const len = new DataView(ex.memory.buffer).getUint32(out, true);
-    const text = Buffer.from(ex.memory.buffer, out + 4, len).toString("utf8");
-    ex.transit_free(out, len + 4);
-    return text;
-  };
+  const instance = open(bytes);
   return {
-    invoke: (request) => call(Buffer.from(JSON.stringify(request)), (p, l) => ex.transit_invoke(p, l)),
-    invokeBytes: (op, payload) => call(payload, (p, l) => ex.transit_invoke_bytes(op, p, l)),
+    invoke: (request) => instance.text(JSON.stringify(request)),
+    invokeBytes: (op, payload) => instance.bytes(op, payload),
   };
 }
 

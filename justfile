@@ -3,7 +3,7 @@
 #
 #   Rust  — the transit-* libraries and cap-* capability modules (cargo)
 #   Go    — server/ (the sync server: wazero host over cap-sync, proxy)
-#   Node  — crates/cap-abi/caps-smoke.mjs (runs the modules directly)
+#   Node  — crates/cap-abi/caps-smoke.ts (runs the modules directly)
 #   Web   — web/ (Svelte + Vite) and Playwright e2e
 #
 # There is no monolith artifact: each host links the capabilities it
@@ -87,7 +87,7 @@ registry:
     set -e
     export TS_RS_EXPORT_DIR="$PWD/web/src/types"
     cargo test
-    node crates/cap-abi/caps-smoke.mjs
+    node crates/cap-abi/caps-smoke.ts
     CAPS_PUBLISH_GATED=1 just caps
 
 # The modules' build (`just caps` runs it): release wasm for every
@@ -222,6 +222,13 @@ _host-tests:
     set -e
     trap 'echo "GATE FAIL: $BASH_COMMAND" >&2' ERR
     export TS_RS_EXPORT_DIR="$PWD/web/src/types"
+    # THE TYPED OPS (docs/architecture/hosts.md, "One TypeScript host"):
+    # caps-run on the engine core, the runner's sessions, and the module
+    # smoke, type-checked against the generated bindings before any
+    # module runs, so a renamed op or field fails here.
+    web/node_modules/.bin/tsc -p tools/tsconfig.json
+    web/node_modules/.bin/tsc -p tools/gates/tsconfig.json
+    web/node_modules/.bin/tsc -p crates/cap-abi/tsconfig.json
     # `cargo test` includes THE SCHEMAS DESCRIBE THE REAL BYTES
     # (gen-manifest's tests, generator::checks::real_output;
     # docs/FORMATS.md, "The schema lock"): every capability's worked
@@ -229,7 +236,7 @@ _host-tests:
     # dispatch over the fixtures, answer documents that match their
     # locked schemas. It reads the manifest `just caps` just wrote.
     cargo test
-    node crates/cap-abi/caps-smoke.mjs
+    node crates/cap-abi/caps-smoke.ts
     # ASSEMBLY INDEPENDENCE: every worked example answers alike
     # from the capability alone and inside each UI's linked assembly,
     # in either order of its capabilities — a shared derived entry is
@@ -259,10 +266,9 @@ _host-tests:
     # (web/src/uis/host-contract.json; docs/architecture/hosts.md): the
     # upstream does not answer, answers slowly, answers again, and moves
     # its head while the host holds a copy. The server runs the same
-    # scenarios (server/hostcontract_test.go, in `go test` below), and so
-    # does caps-run's upstream read (tools/upstream.test.mjs).
+    # scenarios (server/hostcontract_test.go, in `go test` below). The
+    # kept read that caps-run makes runs them here too.
     node --test web/src/uis/host-contract.test.mjs
-    node --test tools/upstream.test.mjs
     # FAILURE TABLES (tools/failure-tables.mjs): every input a UI
     # declares in its ui.json names rows that its failure table in
     # docs/architecture/generated-uis/<id>.md has. The broken fixtures run
@@ -302,16 +308,16 @@ _host-tests:
     # that exist. The broken fixtures run first.
     node --test tools/kind-trace.test.mjs
     node tools/caps-run.mjs kind > /dev/null
-    # THE JOURNAL (tools/journal.mjs; docs/architecture/registry.md,
+    # THE JOURNAL (tools/caps-run/journal.ts; docs/architecture/registry.md,
     # "The journal"): the replay's broken fixtures.
-    node --test tools/journal.test.mjs
-    # THE RUNNER'S SESSIONS (tools/gates/sessions.mjs): each question a
+    node --test tools/caps-run/journal.test.mjs
+    # THE RUNNER'S SESSIONS (tools/gates/sessions.ts): each question a
     # host asks, through caps-run over the fixtures, chained by result
     # references, with the answer it must give. It includes the registry's
     # source digest (QAF-77), the agency's clock, a session across
     # commands, and its journal's replay. The broken fixtures run first.
     node --test tools/gates/sessions.test.mjs
-    node tools/gates/sessions.mjs
+    node tools/gates/sessions.ts
     # ARCHITECTURE GATES — the laws as assertions (spelled out in
     # crates/AGENTS.md), because prose does
     # not enforce:

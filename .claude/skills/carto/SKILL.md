@@ -149,6 +149,15 @@ find a gap fixed, delete its line. When you find a new gap, add it
 with the commit that you checked. `carto version` prints the commit.
 
 - Go: none found.
+- TypeScript: a call through a re-export has no edge, for both
+  `export * from` and `export { f } from`. `web/src/engine.ts`
+  re-exports `src/core/engine.ts` with `export *`, so a page's `ask`,
+  `load`, and `keep` calls have no edge (353 unresolved sites in the
+  files that import it). Use grep for callers of anything in
+  `web/src/core/`.
+- Rust: a call through a glob re-export (`pub use m::*`) has no edge,
+  even by full path (`fixtures::ctran_2022_work_rules()`). A named
+  re-export (`pub use m::f`) and a glob import (`use m::*`) resolve.
 - Rust: a call in a `proptest!` parameter strategy (`a in lat()`) has
   no edge, and is not counted in `unresolved_sites`.
 - Rust: a call to a local closure (`let record = |..| ..; record(..)`)

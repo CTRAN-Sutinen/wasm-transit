@@ -21,9 +21,12 @@ when the registry was published from another tree, once for each
 registry in a session. `just test` gates the agreement.
 
 Agents and people pull sandboxed compute from the registry.
-`tools/caps-run.mjs` verifies blob bytes against the pinned hash. It
-runs ops behind a wall-clock guard that terminates the worker
-(`--timeout`).
+`tools/caps-run.mjs` is a front end on the one TypeScript host
+([hosts.md](hosts.md), "One TypeScript host"). Its code is in
+`tools/caps-run/`, and Node runs it as it is. The engine core verifies
+blob bytes against the pinned hash, and runs each module in a bus
+worker behind a wall-clock guard that terminates it (`--timeout`). The
+bus never resets an instance during a session.
 
 A session runs its steps in command-line order. It may span
 capabilities: `--cap` switches the capability. Each module is verified
@@ -62,7 +65,9 @@ again.
   its documents and their hashes, and the zone it states.
 
 **The journal.** A session records every module call in its journal.
-The format and replay are in `tools/journal.mjs`.
+The engine core writes the lines (`web/src/core/journal.ts`), the same
+format as a page's, and `tools/caps-run/journal.ts` stores them and
+replays them.
 
 - `journal.jsonl` has one line for each call: the run (one command),
   the module instance, the capability, the hash of the module bytes,
@@ -148,6 +153,11 @@ The session keeps every answer whole, so references still reach it.
 - `--op NAME field=string field:=json …` spells a request as HTTPie
   does, so a request needs no shell-quoted JSON:
   `--op stop_board network_hash='$net.network_hash' stop_id=A date='$TODAY' from_secs:=0 limit:=5`.
+- A request that names a field its op does not have is refused before
+  any module runs. The refusal names the field and the op's fields
+  (`tools/caps-run/fields.ts`), which it reads from the capability's
+  generated request type (`web/src/types/cap_<id>/Request.ts`), because
+  a module ignores a field that it does not know. The command exits 2.
 - A step that answers an error still prints its line, with a `hint`:
   the op's fields and the command that prints it in full, or what to
   do about a document that no one holds. The command then exits 1.
@@ -176,8 +186,10 @@ names the next command. `--full` prints the registry's JSON.
   printed handler or op does not exist.
 
 **The upstream.** `--upstream URL|DIR` names the server or an export
-folder. caps-run reads them as a page does, on the same paths
-(`tools/upstream.mjs`; [hosts.md](hosts.md)).
+folder. caps-run reads them as a page does, on the same paths, through
+the same code: the engine core's blob read and the kept head read
+(`web/src/uis/heads.ts`), with its working copy passed in
+(`tools/caps-run/store.ts`; [hosts.md](hosts.md)).
 
 - The runner reads the heads that the pages read (each UI's `ui.json`,
   `inputs`), once for each command: `manifest` always, and `edits` (the
@@ -187,9 +199,7 @@ folder. caps-run reads them as a page does, on the same paths
   `timezone` is the clock's zone when `--tz` and the session name none.
 - A head that the upstream does not have (404, or no file in an export
   folder) is absent, and a reference to it fails and says so. An export
-  has no `edits`. A head whose ETag the working copy holds is asked
-  with `If-None-Match`, so an unchanged `network` (9.6 MB on C-TRAN)
-  comes back as a 304.
+  has no `edits`.
 - When an op names a document by a hash that the session does not
   hold, the runner reads `blobs/<hash>.gz`, keeps it, and registers it.
   The line lists it in `registered`, as `<kind> <hash> from the
@@ -198,7 +208,7 @@ folder. caps-run reads them as a page does, on the same paths
   asks about the deployment's network, and no document passes through
   the command.
 - The working copy is `.upstreams/<upstream>/` in the session store:
-  each head's last answer with the time the upstream gave it
+  each head's last answer with the time the upstream confirmed it
   (`heads/<name>.json`), and each blob by hash.
 - A head that the upstream does not answer within 10 s comes from the
   working copy, and so does every head of an export folder that does
@@ -234,9 +244,10 @@ docs site renders the lists. An op that takes a tagged union of edits
 (`apply` in author) gives one item for each edit, with its arguments and
 its rule, not one long paragraph.
 
-`just test` gates the runner itself (`tools/gates/sessions.mjs`). The
+`just test` gates the runner itself (`tools/gates/sessions.ts`). The
 fixture feed hash is stable, so registry or fixture drift fails the
-gate.
+gate. Each session spells its requests through the bindings' types, so
+a renamed op or field fails the type check before any module runs.
 
 ## The docs site
 

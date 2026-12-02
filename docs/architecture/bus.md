@@ -211,8 +211,10 @@ module that holds nothing.
 arch-gates checks the dependency graph and the source of every
 capability crate ("Bus rules", below). Two Node checks also run:
 
-- `caps-smoke.mjs` is the Node smoke test of the module interface. It
-  checks three properties:
+- `caps-smoke.ts` is the Node smoke test of the module interface. It
+  loads each module through the module core (`web/src/core/module.ts`),
+  and spells each request through the bindings' types. It checks three
+  properties:
   - every advertised op is documented, so the agent context cannot
     drift (an undocumented op fails the build);
   - every module's `about` matches its manifest entry;

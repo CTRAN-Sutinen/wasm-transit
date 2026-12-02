@@ -12,7 +12,8 @@
     "types": ["vite/client"],
     "useUnknownInCatchVariables": false,
     "resolveJsonModule": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   },
   "include": ["src"]
 }

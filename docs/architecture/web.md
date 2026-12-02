@@ -44,8 +44,10 @@ The web gates in `just test` enforce parity:
 - No host code reads raw rt `stop_updates`.
 - Nothing clones a document to mutate it. Every change is a
   NetworkEdit through cap-author.
-- Only `src/engine.ts` imports the bus (`src/bus.ts`). Only the bus
-  spawns the bus worker. Only the worker loads or calls a module.
+- Only the engine (`src/engine.ts` and the engine core,
+  `src/core/`) imports the bus (`src/bus.ts`). Only the bus spawns the
+  bus worker. Only the module core (`src/core/module.ts`) loads or
+  calls a module, anywhere in the tree.
 
 Each gate's allowlist only shrinks, and all are empty. The determinism
 gate also holds the modules pure. No crate's library code uses a clock,
@@ -61,7 +63,9 @@ File ownership:
 - Components are render-only. No component imports the bus or a UI's
   host layer (the web gates and the generated UIs gates in `just test`).
 - `src/engine.ts` is the one caller of a module's ops ("The engine",
-  below).
+  below). It is the engine core (`src/core/engine.ts`), which caps-run
+  runs too, connected to the page's bus worker and deployment
+  ([hosts.md](hosts.md), "One TypeScript host").
 - `src/bus.ts` is the page's side of the bus worker. Only the engine
   imports it. It holds the one Worker, spawned on first use, and its
   calls as promises. It carries messages and decides nothing.
@@ -118,6 +122,11 @@ File ownership:
   `framed`. RideMap reports a frame it gave as `onframed` (D-90).
 
 ### The engine (`src/engine.ts`)
+
+The engine is the engine core (`src/core/engine.ts`), which the browser
+and caps-run both run, connected to the page's bus (`src/bus.ts`) and to
+the page's base URL. `src/engine.ts` adds what only a page has: the
+`window.__bus` hook and the journal as one base64 file.
 
 A host asks `ask(capability, op, args)`. The request types are
 generated, and so is the map from each capability to its request and
@@ -221,9 +230,9 @@ capability, past the answer cache.
 
 ### The journal
 
-A page can journal every module call in the runner's format
-([registry.md](registry.md), "The journal"; `tools/journal.mjs`), so a
-page's session replays through `caps-run`.
+A page journals every module call through the same code as the runner
+([registry.md](registry.md), "The journal"; `src/core/journal.ts`), so
+a page's session replays through `caps-run`.
 
 - `?journal` in the page's URL turns it on (`src/uis/kit.ts`). It is off
   by default, because it keeps the bytes of every request: each document
@@ -249,9 +258,11 @@ on the fixture.
 
 ## The bus worker
 
-`src/bus.worker.ts` is the only wasm loader. Every module that a page
-assembles lives in one module Worker, off the thread that renders the
-page.
+`src/bus.worker.ts` is the page's adapter over the bus
+(`src/core/bus.ts`), which caps-run's Node worker runs too. The module
+core (`src/core/module.ts`) is the only wasm loader. Every module that a
+page assembles lives in one module Worker, off the thread that renders
+the page.
 
 A generated UI's page runs one module instance: its linked assembly (the
 manifest's `assemblies`). The assembly holds every capability that the

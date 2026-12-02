@@ -1,9 +1,6 @@
-// The journal records what a session asked of its modules, as hashes.
-// Replay proves that the same modules answer it again
-// (docs/architecture/registry.md, "The journal").
-//
-// A journal lives in a session's directory in the runner's session
-// store (`.caps-sessions/NAME/`):
+// A journal on disk, and its replay (docs/architecture/registry.md, "The
+// journal"). The engine core writes the lines (web/src/core/journal.ts),
+// and this file stores them in a session's directory:
 //
 // - `journal.jsonl` has one line for each module call:
 //   {run, instance, cap, module, call, op, request, output}
@@ -19,65 +16,45 @@
 // - `blobs/<hex>.gz` holds each request's bytes once, gzipped, by
 //   their hash. A journal line holds no document, only hashes.
 
-import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
+import { sha256 } from "../../web/src/core/sha256.ts";
+import type { JournalLine } from "../../web/src/core/journal.ts";
+import { unknownDocument, moduleError } from "../../web/src/refusals.ts";
 
-// A module refuses a document that it does not hold with the unknown_document
-// code and its kind, hash, and load op (docs/architecture/bus.md, "Answers").
-export function unknownDocument(outcome) {
-  if (!outcome.startsWith('{"error"')) return null;
-  try {
-    const error = JSON.parse(outcome).error;
-    return error?.code === "unknown_document" ? error : null;
-  } catch {
-    return null;
+const blobFile = (dir: string, hash: string) => join(dir, "blobs", `${hash.slice("sha256:".length)}.gz`);
+
+// Blobs first, so a line never names a blob that is not there.
+export function writeJournal(
+  dir: string,
+  taken: { journal: string; blobs: Record<string, Uint8Array> },
+): void {
+  if (taken.journal === "") return;
+  mkdirSync(join(dir, "blobs"), { recursive: true });
+  for (const [hash, bytes] of Object.entries(taken.blobs)) {
+    const file = blobFile(dir, hash);
+    if (!existsSync(file)) writeFileSync(file, gzipSync(bytes));
   }
+  appendFileSync(join(dir, "journal.jsonl"), taken.journal);
 }
 
-export function sha256(bytes) {
-  return "sha256:" + createHash("sha256").update(bytes).digest("hex");
-}
-
-const blobFile = (dir, hash) => join(dir, "blobs", `${hash.slice("sha256:".length)}.gz`);
-
-export function journalWriter(dir, run) {
-  const lines = [];
-  const blobs = new Map();
-  return {
-    record({ instance, cap, module, call, op, payload, outcome }) {
-      if (unknownDocument(outcome)) return;
-      const request = sha256(payload);
-      blobs.set(request, payload);
-      lines.push(JSON.stringify({ run, instance, cap, module, call, op, request, output: sha256(outcome) }));
-    },
-    flush() {
-      if (lines.length === 0) return;
-      mkdirSync(join(dir, "blobs"), { recursive: true });
-      for (const [hash, bytes] of blobs) {
-        const file = blobFile(dir, hash);
-        if (!existsSync(file)) writeFileSync(file, gzipSync(bytes));
-      }
-      // Blobs first, so a line never names a blob that is not there.
-      appendFileSync(join(dir, "journal.jsonl"), lines.join("\n") + "\n");
-    },
-  };
-}
-
-/// The engine's `readJournal()` returns
-/// `{journal: "<the lines>", blobs: {"sha256:…": "<base64 bytes>"}}`.
-export function unpackJournal(dir, bundle) {
+// The browser engine's `readJournal()` returns
+// `{journal: "<the lines>", blobs: {"sha256:…": "<base64 bytes>"}}`.
+export async function unpackJournal(
+  dir: string,
+  bundle: { journal?: string; blobs?: Record<string, string> },
+): Promise<void> {
   mkdirSync(join(dir, "blobs"), { recursive: true });
   for (const [hash, base64] of Object.entries(bundle.blobs ?? {})) {
     const bytes = Buffer.from(base64, "base64");
-    if (sha256(bytes) !== hash) throw new Error(`journal blob ${hash} does not hash to its name`);
+    if ((await sha256(bytes)) !== hash) throw new Error(`journal blob ${hash} does not hash to its name`);
     writeFileSync(blobFile(dir, hash), gzipSync(bytes));
   }
   writeFileSync(join(dir, "journal.jsonl"), bundle.journal ?? "");
 }
 
-export function readJournal(dir) {
+export function readJournal(dir: string): JournalLine[] {
   const file = join(dir, "journal.jsonl");
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8")
@@ -86,29 +63,8 @@ export function readJournal(dir) {
     .map((line) => JSON.parse(line));
 }
 
-function carried(ok) {
-  if (!ok || typeof ok !== "object") return [];
-  return Object.entries(ok).filter(
-    ([field, value]) =>
-      value !== null &&
-      typeof value === "object" &&
-      typeof value.kind === "string" &&
-      typeof value.schema_version === "number" &&
-      typeof ok[`${field}_hash`] === "string",
-  );
-}
-
-/// Replay semantics are in docs/architecture/registry.md, "The journal".
-///
-/// - `place(cap, module)` returns `{linked, open()}`, and `open()` returns
-///   `{module, invokeRaw(bytes) -> text, invokeBytes(code, bytes) -> text}`.
-///   A `linked: false` instance loses the `cap` field of a request and the
-///   capability index in the high 16 bits of a bulk op.
-/// - `stateOps` maps `evict` and `held` to their codes. Replay compares
-///   their answers only on the recorded module, because an instance split
-///   from a page's assembly holds less. It counts the rest as `unchecked`.
 // A call's request bytes, or null when the store does not hold them.
-export function requestBytes(dir, entry) {
+export function requestBytes(dir: string, entry: JournalLine): Buffer | null {
   const file = blobFile(dir, entry.request);
   return existsSync(file) ? gunzipSync(readFileSync(file)) : null;
 }
@@ -117,12 +73,11 @@ export function requestBytes(dir, entry) {
 // the size of a bulk request's other bytes (a feed, an rt snapshot). A
 // page's linked assembly is asked with a `cap` field, which the entry
 // already names, so it is dropped.
-export function calls(dir) {
+export function calls(dir: string): { index: number; cap: string; op: string | null; request: unknown }[] {
   return readJournal(dir).map((entry, index) => {
-    const file = blobFile(dir, entry.request);
+    const bytes = requestBytes(dir, entry);
     const call = { index, cap: entry.cap, op: entry.op };
-    if (!existsSync(file)) return { ...call, request: null };
-    const bytes = gunzipSync(readFileSync(file));
+    if (!bytes) return { ...call, request: null };
     try {
       const request = JSON.parse(bytes.toString("utf8"));
       if (request && typeof request === "object" && !Array.isArray(request)) delete request.cap;
@@ -133,27 +88,71 @@ export function calls(dir) {
   });
 }
 
-export function replay({ dir, place, kernelLoads, stateOps = {} }) {
+function carried(ok: Record<string, unknown>): [string, { kind: string }][] {
+  return Object.entries(ok).filter(
+    (e): e is [string, { kind: string }] =>
+      e[1] !== null &&
+      typeof e[1] === "object" &&
+      typeof (e[1] as { kind?: unknown }).kind === "string" &&
+      typeof (e[1] as { schema_version?: unknown }).schema_version === "number" &&
+      typeof ok[`${e[0]}_hash`] === "string",
+  );
+}
+
+export type Replayable = {
+  module: string;
+  invokeRaw: (bytes: Uint8Array) => string;
+  invokeBytes: (code: number, bytes: Uint8Array) => string;
+};
+
+export type ReplayReport = {
+  entries: number;
+  same: number;
+  unchecked: number;
+  differ: { index: number; run: string; cap: string; op: string | null; answered: string }[];
+  cannot: { index: number; run: string; cap: string; op: string | null; why: string }[];
+  modules: Record<string, { recorded: string[]; replayed: string[] }>;
+};
+
+// Replay semantics are in docs/architecture/registry.md, "The journal".
+//
+// - `place(cap, module)` returns `{linked, open()}`. A `linked: false`
+//   instance loses the `cap` field of a request and the capability index
+//   in the high 16 bits of a bulk op.
+// - `stateOps` maps `evict` and `held` to their codes. Replay compares
+//   their answers only on the recorded module, because an instance split
+//   from a page's assembly holds less. It counts the rest as `unchecked`.
+export async function replay({
+  dir,
+  place,
+  kernelLoads,
+  stateOps = {},
+}: {
+  dir: string;
+  place: (cap: string, module: string) => { linked: boolean; open: () => Replayable | Promise<Replayable> };
+  kernelLoads: Record<string, number>;
+  stateOps?: Record<string, number>;
+}): Promise<ReplayReport> {
   const entries = readJournal(dir);
-  const instances = new Map();
-  const documents = new Map();
+  const instances = new Map<string, Replayable>();
+  const documents = new Map<string, { call: "json" | number; payload: Uint8Array }>();
   const loadCodes = new Set(Object.values(kernelLoads));
-  const report = { entries: entries.length, same: 0, unchecked: 0, differ: [], cannot: [], modules: {} };
+  const report: ReplayReport = { entries: entries.length, same: 0, unchecked: 0, differ: [], cannot: [], modules: {} };
   const stateNames = new Set(Object.keys(stateOps));
   const stateCodes = new Set(Object.values(stateOps));
 
-  entries.forEach((entry, index) => {
+  for (const [index, entry] of entries.entries()) {
     const where = { index, run: entry.run, cap: entry.cap, op: entry.op };
-    const file = blobFile(dir, entry.request);
-    if (!existsSync(file)) {
+    const bytes = requestBytes(dir, entry);
+    if (!bytes) {
       report.cannot.push({ ...where, why: "the request's bytes are not in the store" });
-      return;
+      continue;
     }
-    let payload = gunzipSync(readFileSync(file));
+    let payload: Uint8Array = bytes;
     const placed = place(entry.cap, entry.module);
     const key = `${entry.instance}\n${placed.linked ? "" : entry.cap}`;
-    if (!instances.has(key)) instances.set(key, placed.open());
-    const instance = instances.get(key);
+    if (!instances.has(key)) instances.set(key, await placed.open());
+    const instance = instances.get(key)!;
     const modules = (report.modules[entry.cap] ??= { recorded: [], replayed: [] });
     if (!modules.recorded.includes(entry.module)) modules.recorded.push(entry.module);
     if (!modules.replayed.includes(instance.module)) modules.replayed.push(instance.module);
@@ -161,7 +160,7 @@ export function replay({ dir, place, kernelLoads, stateOps = {} }) {
     let code = entry.call;
     if (!placed.linked) {
       if (entry.call === "json") {
-        const request = JSON.parse(payload.toString("utf8"));
+        const request = JSON.parse(bytes.toString("utf8"));
         if ("cap" in request) {
           delete request.cap;
           payload = Buffer.from(JSON.stringify(request));
@@ -173,28 +172,28 @@ export function replay({ dir, place, kernelLoads, stateOps = {} }) {
     const ask = () => (code === "json" ? instance.invokeRaw(payload) : instance.invokeBytes(code, payload));
     let text = ask();
     for (let tries = 0; tries < 8; tries++) {
-      const missing = unknownDocument(text);
-      const source = missing && documents.get(missing.hash);
+      const hash = unknownDocument(text);
+      const source = hash && documents.get(hash);
       if (!source) break;
       const loaded = source.call === "json" ? instance.invokeRaw(source.payload) : instance.invokeBytes(source.call, source.payload);
-      if (!loaded.includes(missing.hash)) break;
+      if (!loaded.includes(hash)) break;
       text = ask();
     }
-    const missing = unknownDocument(text);
-    if (missing) {
+    if (unknownDocument(text)) {
+      const missing = moduleError(text) as { kind: string; hash: string };
       report.cannot.push({ ...where, why: `${missing.kind} ${missing.hash} never crossed to the journal's host` });
-      return;
+      continue;
     }
-    const aboutInstance = code === "json" ? stateNames.has(entry.op) : stateCodes.has(code & 0xffff);
+    const aboutInstance = code === "json" ? stateNames.has(entry.op ?? "") : stateCodes.has(code & 0xffff);
     if (aboutInstance && instance.module !== entry.module) report.unchecked += 1;
-    else if (sha256(text) === entry.output) report.same += 1;
+    else if ((await sha256(text)) === entry.output) report.same += 1;
     else report.differ.push({ ...where, answered: text.length > 300 ? `${text.slice(0, 297)}…` : text });
 
     // The documents that this call registered or created, for the instances after it.
-    const isLoad = code === "json" ? kernelLoads[entry.op] !== undefined : loadCodes.has(code & 0xffff);
-    if (!text.includes('_hash"')) return;
+    const isLoad = code === "json" ? kernelLoads[entry.op ?? ""] !== undefined : loadCodes.has(code & 0xffff);
+    if (!text.includes('_hash"')) continue;
     const ok = JSON.parse(text).ok;
-    if (!ok || typeof ok !== "object") return;
+    if (!ok || typeof ok !== "object") continue;
     if (isLoad) {
       for (const [field, value] of Object.entries(ok)) {
         if (field.endsWith("_hash") && typeof value === "string" && !documents.has(value)) {
@@ -208,6 +207,6 @@ export function replay({ dir, place, kernelLoads, stateOps = {} }) {
         documents.set(ok[`${field}_hash`], { call: load, payload: Buffer.from(JSON.stringify(value)) });
       }
     }
-  });
+  }
   return report;
 }

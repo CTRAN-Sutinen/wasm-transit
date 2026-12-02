@@ -1,6 +1,6 @@
 // The zone is the agency's (the manifest's `timezone`), never the
-// device's. The agent runner (`tools/caps-run.mjs`) reads `$TODAY` and
-// `$NOW_SECS` through this file too. It has no imports, so
+// device's. The agent runner (`tools/caps-run.mjs`) reads `$TODAY`,
+// `$NOW_SECS`, and the zone of a network it sees through this file too. It has no imports, so
 // `node --test web/src/clock.test.mjs` runs it bare.
 //
 // Seconds count from noon minus 12 h on the date (the GTFS anchor), which
@@ -41,6 +41,26 @@ export function previousClock(nowMs: number, zone?: string): PreviousClock {
     from_secs: Math.floor((nowMs - start) / 1000),
     length_secs: Math.round((anchor(y, m, d, tz) - start) / 1000),
   };
+}
+
+// The agency's zone as an answer states it: an import's or a document
+// answer's `timezone`, or a network's one operators' zone. Null when it
+// names none, or more than one.
+export function zoneOf(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.timezone === "string") return v.timezone;
+  if (v.kind === "network" && v.operators && typeof v.operators === "object") {
+    const zones = new Set<string>();
+    for (const o of Object.values(v.operators as Record<string, { timezone?: unknown }>))
+      if (typeof o?.timezone === "string" && o.timezone) zones.add(o.timezone);
+    return zones.size === 1 ? [...zones][0] : null;
+  }
+  for (const field of ["network", "document"]) {
+    const inner = v[field] as { kind?: unknown } | undefined;
+    if (inner?.kind === "network") return zoneOf(inner);
+  }
+  return null;
 }
 
 function anchor(y: number, m: number, d: number, tz?: string): number {

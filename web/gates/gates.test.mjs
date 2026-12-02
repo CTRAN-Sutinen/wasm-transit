@@ -19,7 +19,9 @@ const UI = JSON.stringify({
 const CLEAN = {
   "web/src/engine.ts": 'import { bus } from "./bus";',
   "web/src/bus.ts": "const w = new Worker(url);",
-  "web/src/bus.worker.ts": "WebAssembly.instantiate(b); transit_invoke();",
+  "web/src/bus.worker.ts": 'import { bus } from "./core/bus.ts";',
+  "web/src/core/module.ts": "WebAssembly.instantiate(b); transit_invoke();",
+  "tools/caps-run/session.ts": 'import { send } from "../../web/src/core/engine.ts";',
   "web/src/types/Rt.ts": "stop_updates: X; WebAssembly.Memory;",
   "web/src/components/Board.svelte":
     "<script>let { rows } = $props();</script>",
@@ -61,8 +63,8 @@ const BROKEN = {
     "web/src/documents.svelte.ts": 'import { bus } from "./bus";',
   },
   "worker-outside-bus": { "web/src/engine.ts": "new Worker(u);" },
-  "abi-outside-worker": {
-    "web/src/engine.ts": "await WebAssembly.compile(b);",
+  "abi-outside-core": {
+    "tools/caps-run/load.ts": "const out = ex.transit_invoke(ptr, len);",
   },
   "status-test-in-host": {
     "web/src/uis/board/host.svelte.ts":

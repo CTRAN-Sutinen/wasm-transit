@@ -101,7 +101,8 @@ work; a group is only a way to find them.
 
 | unit | what it is |
 |---|---|
-| [one-ts-host.md](one-ts-host.md) | the browser and caps-run as one TypeScript host: one module core, one engine core, caps-run in TypeScript on it, typed ops in the runner and its gates |
+| [one-ts-host.md](one-ts-host.md) | caps-run's `--op` field check read from the registry's request schemas, once go-typed-ops step 1 writes them |
+| [go-typed-ops.md](go-typed-ops.md) | every op the Go server calls typed, from schemas of the Rust types: a generated client, strict answers, and a startup check of the module |
 
 ### The code the agency owns
 
@@ -122,7 +123,8 @@ Ideas with a direction but no unit yet. Scope one into a file
 before starting it.
 
 - **The HTTP contract, generated** — each answer type derives
-  `JsonSchema`, and `server/openapi.json` is generated from the mux,
+  `JsonSchema` (the op schemas come from
+  [go-typed-ops.md](go-typed-ops.md), step 1), and `server/openapi.json` is generated from the mux,
   the kind table, those schemas, and one hand-written overlay for the
   prose and the answers Go composes (D-249). A gate fails a hand edit.
   Start it when an outside system first calls the HTTP API, or when

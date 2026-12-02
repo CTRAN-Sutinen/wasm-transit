@@ -1,10 +1,10 @@
-// The broken fixtures of tools/gates/sessions.mjs: a wrong answer, a
+// The broken fixtures of tools/gates/sessions.ts: a wrong answer, a
 // failed command, and a missing named result each fail the session, and
 // the failure names the session and the script.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caps, has, must, runSessions, SESSIONS } from "./sessions.mjs";
+import { caps, has, must, runSessions, SESSIONS } from "./sessions.ts";
 
 async function failures(sessions) {
   const lines = [];
@@ -17,7 +17,7 @@ test("a wrong answer fails, named", async () => {
     ["gtfs: the wrong feed version", () => has(caps(["gtfs", "--load", "feed:web/public/caps/sample-gtfs.zip", "--op", '{"op":"feed_info","feed_hash":"$load.feed_hash"}']).stdout, '"feed_version":"1999.1.1"')],
   ]);
   assert.equal(failed, 1);
-  assert.match(lines[0], /^SESSION GATE FAIL \(tools\/gates\/sessions\.mjs\): gtfs: the wrong feed version: the answer lacks/);
+  assert.match(lines[0], /^SESSION GATE FAIL \(tools\/gates\/sessions\.ts\): gtfs: the wrong feed version: the answer lacks/);
 });
 
 test("a command that fails, fails the session", async () => {

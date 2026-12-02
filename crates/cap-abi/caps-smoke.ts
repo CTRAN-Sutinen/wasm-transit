@@ -3,13 +3,15 @@
 // contract and that the same bytes give the same hashes across modules.
 // It also checks that every capability the manifest advertises is present,
 // that its bytes hash to the pinned hash, and that the bulk op loads the
-// fixture. Run `node crates/cap-abi/caps-smoke.mjs` (`just test`).
+// fixture. Run `node crates/cap-abi/caps-smoke.ts` (`just test`).
 
-import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { compile, exportsInvoke, Instance } from "../../web/src/core/module.ts";
+import { sha256 } from "../../web/src/core/sha256.ts";
+import type { CapId, Spelled } from "../../web/src/core/engine.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, "../../web/public/caps");
@@ -27,58 +29,47 @@ const assert = (cond, msg) => {
   console.log("ok - " + msg);
 };
 
-function loadModule(cap) {
+// A request is spelled by its op and field names, so a renamed op or field
+// fails the type check (`just test`). The values and the answers are the
+// assertions' business.
+// The kernel's JSON loads, which every module answers.
+type KernelLoad = { op: `load_${string}`; [field: string]: unknown };
+
+// Every module's bytes match their pin before any of them runs.
+const bytesOf = new Map<string, Buffer>();
+for (const cap of manifest.capabilities) {
   const bytes = readFileSync(path.join(DIST, "..", cap.url));
-  const hash = "sha256:" + createHash("sha256").update(bytes).digest("hex");
-  assert(hash === cap.hash, `capability ${cap.id} bytes match the pinned hash`);
-  const mod = new WebAssembly.Module(bytes);
-  assert(
-    WebAssembly.Module.imports(mod).length === 0,
-    `capability ${cap.id} has zero imports`,
-  );
-  assert(
-    WebAssembly.Module.exports(mod).some((e) => e.name === "transit_invoke"),
-    `capability ${cap.id} exports transit_invoke`,
-  );
-  return new WebAssembly.Instance(mod, {}).exports;
+  assert((await sha256(bytes)) === cap.hash, `capability ${cap.id} bytes match the pinned hash`);
+  bytesOf.set(cap.id, bytes);
 }
 
-function shell(exports) {
-  const raw = (request) => {
-    const payload = Buffer.from(JSON.stringify(request));
-    const ptr = exports.transit_alloc(payload.length);
-    new Uint8Array(exports.memory.buffer, ptr, payload.length).set(payload);
-    const outPtr = exports.transit_invoke(ptr, payload.length);
-    exports.transit_free(ptr, payload.length);
-    const len = new DataView(exports.memory.buffer).getUint32(outPtr, true);
-    const outcome = JSON.parse(
-      Buffer.from(exports.memory.buffer, outPtr + 4, len).toString("utf8"),
-    );
-    exports.transit_free(outPtr, len + 4);
-    return outcome;
-  };
-  const read = (outPtr) => {
-    const len = new DataView(exports.memory.buffer).getUint32(outPtr, true);
-    const outcome = JSON.parse(
-      Buffer.from(exports.memory.buffer, outPtr + 4, len).toString("utf8"),
-    );
-    exports.transit_free(outPtr, len + 4);
+// `compile` refuses a module with imports.
+function loadModule(cap: { id: string }): Instance {
+  const mod = compile(bytesOf.get(cap.id)!, cap.id);
+  assert(exportsInvoke(mod), `capability ${cap.id} exports the JSON op entry`);
+  return new Instance(mod);
+}
+
+function shell<C extends CapId = CapId>(instance: Instance) {
+  const raw = (request: object): any => JSON.parse(instance.text(JSON.stringify(request)));
+  const ok = (outcome: any): any => {
     if (outcome.error) throw new Error("op error: " + outcome.error.message);
     return outcome.ok;
   };
-  const invoke = (request) => {
-    const outcome = raw(request);
-    if (outcome.error) throw new Error("op error: " + outcome.error.message);
-    return outcome.ok;
+  return {
+    invoke: (request: Spelled<C>): any => ok(raw(request)),
+    kernel: (request: KernelLoad): any => ok(raw(request)),
+    invokeBytes: (op: number, bytes: Uint8Array): any => ok(JSON.parse(instance.bytes(op, bytes))),
+    raw,
   };
-  const invokeBytes = (op, bytes) => {
-    const ptr = exports.transit_alloc(bytes.length);
-    new Uint8Array(exports.memory.buffer, ptr, bytes.length).set(bytes);
-    const outPtr = exports.transit_invoke_bytes(op, ptr, bytes.length);
-    exports.transit_free(ptr, bytes.length);
-    return read(outPtr);
-  };
-  return { invoke, invokeBytes, raw };
+}
+
+const capShell = <C extends CapId>(id: C) => shell<C>(loadModule({ id }));
+
+// A linked assembly's requests name their capability.
+function linkedShell(instance: Instance) {
+  const any = shell(instance) as unknown as { [call: string]: (...args: any[]) => any };
+  return any as { invoke: (request: { cap: string; op: string; [field: string]: unknown }) => any } & typeof any;
 }
 
 const byId = Object.fromEntries(manifest.capabilities.map((c) => [c.id, c]));
@@ -113,7 +104,7 @@ for (const kind of ["network", "operator_edits", "watchlist"]) {
 }
 
 // The retired ops must answer as request errors, never silently serve.
-const gtfs = shell(loadModule(byId.gtfs));
+const gtfs = capShell("gtfs");
 
 const loadedGtfs = gtfs.invokeBytes(OP_LOAD_FEED, feed);
 assert(loadedGtfs.op === "load_feed" && loadedGtfs.summary.stops === 6, "the kernel's load_feed answers the feed's summary on its bulk op");
@@ -147,7 +138,7 @@ const missing = gtfs.raw({
 });
 assert(missing.error && missing.error.message.includes("unknown feed"), "unknown hashes error, never panic");
 
-const analysis = shell(loadModule(byId.analysis));
+const analysis = capShell("analysis");
 // A consumer refuses a pre-trip, untagged document (network v1) at the
 // load, naming both versions. Only after the migration capability brings
 // it forward does it register.
@@ -196,7 +187,7 @@ assert(
   refusedV1.error && refusedV1.error.message.includes("network v1") && refusedV1.error.message.includes("reads v2"),
   `a consumer refuses an older network at the load, naming both versions: ${JSON.stringify(refusedV1)}`,
 );
-const migrate = shell(loadModule(byId.migrate));
+const migrate = capShell("migrate");
 const NETWORK = migrate.invoke({ op: "migrate", kind: "network", document: NETWORK_V1 }).document;
 assert(NETWORK.kind === "network" && NETWORK.schema_version === 2, "the migrated network names its kind and version");
 const newer = analysis.raw({ op: "load_network", network: { ...NETWORK, schema_version: 3 } });
@@ -204,7 +195,7 @@ assert(
   newer.error && newer.error.message.includes("network v3") && newer.error.message.includes("reads v2"),
   "a consumer refuses a newer network at the load, naming both versions",
 );
-const loadedNet = analysis.invoke({ op: "load_network", network: NETWORK });
+const loadedNet = analysis.kernel({ op: "load_network", network: NETWORK });
 assert(loadedNet.network_hash.startsWith("sha256:"), "analysis registers the network by content hash");
 const stats = analysis.invoke({
   op: "network_stats",
@@ -345,7 +336,7 @@ assert(
 const unknownNet = analysis.raw({ op: "network_stats", network_hash: "sha256:missing", date: "2026-01-05" });
 assert(unknownNet.error && unknownNet.error.message.includes("unknown network"), "unknown hashes error, never panic");
 
-const network = shell(loadModule(byId.network));
+const network = capShell("network");
 const loadedNetCap = network.invokeBytes(OP_LOAD_FEED, feed);
 assert(loadedNetCap.op === "load_feed", "network answers the kernel's load_feed");
 assert(
@@ -367,7 +358,7 @@ assert(
 );
 const validated = network.invoke({ op: "validate", network_hash: imported.network_hash });
 assert(validated.issues.length === 0, "the derived document validates clean");
-const loadedDoc = network.invoke({ op: "load_network", network: imported.network });
+const loadedDoc = network.kernel({ op: "load_network", network: imported.network });
 assert(
   loadedDoc.network_hash === imported.network_hash,
   "load_network is idempotent by content hash",
@@ -376,7 +367,7 @@ assert(imported.boundary_hash?.startsWith("sha256:"), "import registers the boun
 const exported = network.invoke({ op: "export", network_hash: imported.network_hash, boundary_hash: imported.boundary_hash });
 const zip = Buffer.from(exported.zip_b64, "base64");
 assert(
-  "sha256:" + createHash("sha256").update(zip).digest("hex") === exported.feed_hash,
+  (await sha256(zip)) === exported.feed_hash,
   "the export's hash is the content hash of the decoded bytes",
 );
 assert(
@@ -390,7 +381,7 @@ assert(
 );
 const broken = JSON.parse(JSON.stringify(imported.network));
 broken.patterns[Object.keys(broken.patterns)[0]].stops[1].stop = "ghost";
-const brokenHash = network.invoke({ op: "load_network", network: broken }).network_hash;
+const brokenHash = network.kernel({ op: "load_network", network: broken }).network_hash;
 const brokenIssues = network.invoke({ op: "validate", network_hash: brokenHash });
 assert(brokenIssues.issues.length > 0, "a referential break is reported");
 const refused = network.raw({ op: "export", network_hash: brokenHash });
@@ -398,7 +389,7 @@ assert(refused.error && refused.error.message.includes("invalid network"), "expo
 const unknownFeed = network.raw({ op: "import", feed_hash: "sha256:missing" });
 assert(unknownFeed.error && unknownFeed.error.message.includes("unknown feed"), "unknown hashes error, never panic");
 
-const rt = shell(loadModule(byId.rt));
+const rt = capShell("rt");
 const rtPayload = readFileSync(path.join(here, "../../web/e2e/fixtures/sample-rt.pb"));
 const decoded = rt.invokeBytes(0, rtPayload);
 assert(decoded.op === "decode", "rt decode answers on the bulk-bytes seam");
@@ -412,12 +403,12 @@ assert(vehicle.label === "4201", "the vehicle label (the bus number) survives de
 const garbage = rt.raw({ op: "decode", bytes: [0xff, 0xff] });
 assert(garbage.error && /decode/.test(garbage.error.message), "garbage bytes are an error outcome, never a trap");
 
-const loadedRt = rt.invoke({ op: "load_network", network: imported.network });
+const loadedRt = rt.kernel({ op: "load_network", network: imported.network });
 assert(
   loadedRt.network_hash === imported.network_hash,
   "cap-rt agrees with the network capability on the document's identity",
 );
-const loadedBoundary = rt.invoke({ op: "load_boundary", boundary: imported.boundary });
+const loadedBoundary = rt.kernel({ op: "load_boundary", boundary: imported.boundary });
 assert(loadedBoundary.boundary_hash.startsWith("sha256:"), "the boundary registers under its content hash");
 const snapshot = rt.invokeBytes(0, readFileSync(path.join(here, "../../web/e2e/fixtures/sample-rt.pb")));
 assert(snapshot.rt_hash.startsWith("sha256:"), "decode registers the snapshot under its content hash");
@@ -458,12 +449,12 @@ assert(
   byId.calendar.consumes.network === "network",
   "calendar declares its registry edge: it consumes network documents",
 );
-const board = shell(loadModule(byId.board));
-const runcut = shell(loadModule(byId.runcut));
-const calendar = shell(loadModule(byId.calendar));
-const loadedBoardNet = board.invoke({ op: "load_network", network: imported.network });
-const loadedRuncutNet = runcut.invoke({ op: "load_network", network: imported.network });
-const loadedCalendarNet = calendar.invoke({ op: "load_network", network: imported.network });
+const board = capShell("board");
+const runcut = capShell("runcut");
+const calendar = capShell("calendar");
+const loadedBoardNet = board.kernel({ op: "load_network", network: imported.network });
+const loadedRuncutNet = runcut.kernel({ op: "load_network", network: imported.network });
+const loadedCalendarNet = calendar.kernel({ op: "load_network", network: imported.network });
 assert(
   loadedBoardNet.network_hash === loadedRuncutNet.network_hash &&
     loadedRuncutNet.network_hash === loadedCalendarNet.network_hash &&
@@ -471,8 +462,8 @@ assert(
   "board, runcut, and calendar agree with the network capability on the document identity",
 );
 
-const router = shell(loadModule(byId.router));
-const loadedRouterNet = router.invoke({ op: "load_network", network: imported.network });
+const router = capShell("router");
+const loadedRouterNet = router.kernel({ op: "load_network", network: imported.network });
 assert(
   loadedRouterNet.network_hash === imported.network_hash,
   "router agrees with the network capability on the document identity",
@@ -512,7 +503,7 @@ assert(
 );
 /// An edit document in the version the modules read.
 const editDoc = (records) => ({ kind: "edit_records", schema_version: 2, records });
-const routerEdits = router.invoke({
+const routerEdits = router.kernel({
   op: "load_edits", edits: editDoc([
     {
       id: "e1",
@@ -585,7 +576,7 @@ assert(
 const badRouter = router.raw({ op: "nope" });
 assert(badRouter.error && badRouter.error.message.includes("invalid request"), "unknown ops error, never panic");
 
-const stopBoard = (stop_id, from_secs, live_hash) =>
+const stopBoard = (stop_id: string, from_secs: number, live_hash?: string) =>
   board.invoke({
     op: "stop_board",
     network_hash: loadedBoardNet.network_hash,
@@ -626,7 +617,7 @@ assert(
   live.summary.counts.late === 1 && live.summary.late[0].label === "4201" && live.summary.late[0].delay_secs === 180,
   "the summary names the late bus (+180 s is late under the default window)",
 );
-const loadedLive = board.invoke({ op: "load_live", live: live.live });
+const loadedLive = board.kernel({ op: "load_live", live: live.live });
 assert(loadedLive.live_hash === live.live_hash, "board and rt agree on the live document's identity");
 // 08:01 at A: t10 left the schedule at 08:00 but is +120 s, so it is still
 // to come.
@@ -666,7 +657,7 @@ assert(
   watchlistV1.error && watchlistV1.error.message.includes("watchlist v1") && watchlistV1.error.message.includes("migrate"),
   "the board refuses v1 at the load, naming the migration",
 );
-const loadedWatch = board.invoke({ op: "load_watchlist", document: migrated.document });
+const loadedWatch = board.kernel({ op: "load_watchlist", document: migrated.document });
 const watch = board.invoke({
   op: "watchlist_board",
   watchlist_hash: loadedWatch.watchlist_hash,
@@ -690,8 +681,8 @@ assert(
 const parkedDay = runcut.raw({ op: "blocks", network_hash: loadedRuncutNet.network_hash, date: "2026-10-24" });
 assert(parkedDay.ok && parkedDay.ok.blocks.length === 0, "a no-service day has no blocks out");
 // 600 s against the constraints' 900 s is 300 s short.
-const rulesA = runcut.invoke({ op: "load_scheduling_constraints", scheduling_constraints: { recovery: [{ min_secs: 900 }], interline: [{ a: "20", b: "10" }, { a: "10", b: "40" }] } });
-const rulesB = runcut.invoke({ op: "load_scheduling_constraints", scheduling_constraints: { interline: [{ a: "10", b: "40" }, { a: "10", b: "20" }], recovery: [{ min_secs: 900 }] } });
+const rulesA = runcut.kernel({ op: "load_scheduling_constraints", scheduling_constraints: { recovery: [{ min_secs: 900 }], interline: [{ a: "20", b: "10" }, { a: "10", b: "40" }] } });
+const rulesB = runcut.kernel({ op: "load_scheduling_constraints", scheduling_constraints: { interline: [{ a: "10", b: "40" }, { a: "10", b: "20" }], recovery: [{ min_secs: 900 }] } });
 assert(rulesA.scheduling_constraints_hash === rulesB.scheduling_constraints_hash && rulesA.version === 1, "scheduling constraints: one document, one identity, however ordered");
 const refusedRules = runcut.raw({ op: "load_scheduling_constraints", scheduling_constraints: { recovery: [{}] } });
 assert(refusedRules.error && refusedRules.error.message.includes("requires nothing"), "a recovery rule that requires nothing is refused at the load");
@@ -717,7 +708,7 @@ const runcutChain = runcut.invoke({
 assert(runcutChain.trips.length === 2, "the authored chain answers");
 assert(runcutChain.trips[0].layover_after_secs === 600, "the layover is model state (600 s)");
 assert(runcutChain.trips[0].layover_remaining_secs === 600, "no edits: the layover stands");
-const runcutEdits = runcut.invoke({
+const runcutEdits = runcut.kernel({
   op: "load_edits", edits: editDoc([
     {
       id: "e1",
@@ -763,7 +754,7 @@ assert(
   rippedChain.trips[0].layover_health === "ok" && tightChain.trips[0].layover_health === "tight",
   "the module classifies the connection under the caller's tight threshold",
 );
-const runcutLive = runcut.invoke({ op: "load_live", live: live.live });
+const runcutLive = runcut.kernel({ op: "load_live", live: live.live });
 assert(runcutLive.live_hash === live.live_hash, "runcut and rt agree on the live document's identity");
 const liveChain = runcut.invoke({
   op: "block_trips",
@@ -848,7 +839,7 @@ const brokenRecords = [
       updated_at: 1,
     },
 ];
-const brokenEdit = runcut.invoke({ op: "load_edits", edits: editDoc(brokenRecords) });
+const brokenEdit = runcut.kernel({ op: "load_edits", edits: editDoc(brokenRecords) });
 assert(brokenEdit.edits_hash.startsWith("sha256:"), "an edit against an unknown route registers (never rejected)");
 const brokenDay = runcut.invoke({ op: "blocks", network_hash: loadedRuncutNet.network_hash, edits_hash: brokenEdit.edits_hash, date: DATE });
 const plainDay = runcut.invoke({ op: "blocks", network_hash: loadedRuncutNet.network_hash, date: DATE });
@@ -905,8 +896,8 @@ assert(
   byId.directory.consumes.network === "network",
   "directory declares its registry edge: it consumes network documents",
 );
-const dir = shell(loadModule(byId.directory));
-const loadedDirNet = dir.invoke({ op: "load_network", network: imported.network });
+const dir = capShell("directory");
+const loadedDirNet = dir.kernel({ op: "load_network", network: imported.network });
 assert(
   loadedDirNet.network_hash === imported.network_hash,
   "directory agrees with the network capability on the document identity",
@@ -959,7 +950,7 @@ assert(ghostRoute.patterns.length === 0, "an unknown route answers empty, never 
 const routeFocus = dir.invoke({ op: "focus", network_hash: loadedDirNet.network_hash, kind: "route", id: "10" }).focus;
 assert(routeFocus.lines.length === 3 && routeFocus.points.length === 7, "a route frames every pattern it runs");
 assert(dir.invoke({ op: "focus", network_hash: loadedDirNet.network_hash, kind: "stop", id: "missing" }).focus === null, "an unknown entity frames nothing");
-const entities = (kind, query) => dir.invoke({ op: "entities", network_hash: loadedDirNet.network_hash, kind, query }).rows;
+const entities = (kind: string, query?: string) => dir.invoke({ op: "entities", network_hash: loadedDirNet.network_hash, kind, query }).rows;
 assert(entities("stop").length === 6, "the planner's stop list is every stop");
 assert(entities("stop", "MAIN 2nd").map((r) => r.id).join(",") === "B", "every term narrows, case-insensitive");
 assert(entities("pattern", "pat-10").every((r) => r.context === "10"), "a pattern is placed by its route");
@@ -1006,7 +997,7 @@ const unknownBoard = board.raw({ op: "stop_board", network_hash: "sha256:missing
 assert(unknownBoard.error && unknownBoard.error.message.includes("unknown network"), "unknown hashes error, never panic");
 
 assert(byId.streets, "manifest advertises the streets capability");
-const streets = shell(loadModule(byId.streets));
+const streets = capShell("streets");
 const streetsBytes = readFileSync(path.join(here, "../../web/e2e/fixtures/streets.geojson"));
 const loadedStreets = streets.invokeBytes(0, streetsBytes);
 assert(loadedStreets.op === "import", "streets import answers on the bulk-bytes seam");
@@ -1051,13 +1042,13 @@ assert(garbageStreets.error && /street layer/.test(garbageStreets.error.message)
 // The fixture has a residential street through the station's bays and a
 // motorway that no rider walks.
 const walkStreets = streets.invokeBytes(0, readFileSync(path.join(here, "../../web/e2e/fixtures/walk-streets.geojson")));
-const streetsNet = streets.invoke({ op: "load_network", network: imported.network });
+const streetsNet = streets.kernel({ op: "load_network", network: imported.network });
 assert(streetsNet.network_hash === imported.network_hash, "streets agrees with the network capability on the document identity");
 const walked = streets.invoke({ op: "walks", streets_hash: walkStreets.streets_hash, network_hash: streetsNet.network_hash });
 const walkPairs = walked.walks.walks.map((w) => `${w.from}>${w.to}`).join(" ");
 assert(walkPairs === "SA>SB SA>STN SB>SA SB>STN STN>SA STN>SB", `the bays and their station walk Station Rd (${walkPairs})`);
 assert(walked.walks.max_walk_secs === 600 && walked.walks.speed_mps === 1.3, "the walk defaults: ten minutes at 1.3 m/s");
-const routerWalks = router.invoke({ op: "load_walks", walks: walked.walks });
+const routerWalks = router.kernel({ op: "load_walks", walks: walked.walks });
 assert(routerWalks.walks_hash === walked.walks_hash, "router agrees with streets on the walk table's identity");
 const bayWalk = router.invoke({
   op: "plan",
@@ -1101,7 +1092,7 @@ assert(
 // document (LWW union, rev bumped, host clock stamped), whatever the pair
 // order. Validation is divert's.
 assert(byId.sync, "manifest advertises the sync capability");
-const sync = shell(loadModule(byId.sync));
+const sync = capShell("sync");
 const draft = {
   id: "e1",
   diversion: {
@@ -1132,7 +1123,7 @@ assert(garbageSync.error && garbageSync.error.message.includes("invalid request"
 // (docs/FORMATS.md).
 assert(
   typeof converged.document === "string" &&
-    converged.document_hash === "sha256:" + createHash("sha256").update(converged.document).digest("hex"),
+    converged.document_hash === (await sha256(converged.document)),
   "document_hash is sha256 of the canonical document bytes",
 );
 
@@ -1146,7 +1137,7 @@ const reclamped = sync.invoke({ op: "sync_edits", client: [clamped.records[0]], 
 assert(reclamped.records[0].updated_at === 2000, "an already-clamped stamp is untouched (idempotent)");
 
 assert(byId.authz, "manifest advertises the authz capability");
-const authz = shell(loadModule(byId.authz));
+const authz = capShell("authz");
 const policy = {
   schema_version: 1,
   rules: [
@@ -1193,7 +1184,7 @@ assert(
 );
 
 assert(byId.plans, "manifest advertises the plans capability");
-const plans = shell(loadModule(byId.plans));
+const plans = capShell("plans");
 const PLAN_SET = [
   { id: "spring", name: "Spring 2026", effective_from: "2026-03-01" },
   { id: "fall", name: "Fall 2026", effective_from: "2026-09-07" },
@@ -1225,8 +1216,8 @@ const garbagePlans = plans.raw({ op: "resolve", plans: [], date: "not a date" })
 assert(garbagePlans.error && garbagePlans.error.message.includes("invalid date"), "garbage dates are an error outcome, never a trap");
 
 assert(byId.author, "manifest advertises the author capability");
-const author = shell(loadModule(byId.author));
-const authorNet = author.invoke({ op: "load_network", network: imported.network });
+const author = capShell("author");
+const authorNet = author.kernel({ op: "load_network", network: imported.network });
 assert(authorNet.network_hash === imported.network_hash, "author agrees on the imported document's identity");
 const changed = author.invoke({
   op: "apply",
@@ -1239,10 +1230,10 @@ const changed = author.invoke({
 assert(changed.network_hash !== authorNet.network_hash, "a change is a new document");
 assert(changed.network.plan.id === "fall" && changed.network.name === "Fall pick", "the edits applied in order");
 assert(changed.issues.length === 0, "the stamped pick stays valid");
-const recount = network.invoke({ op: "load_network", network: changed.network });
+const recount = network.kernel({ op: "load_network", network: changed.network });
 assert(recount.network_hash === changed.network_hash, "the codec module agrees on the authored identity (one document, one truth)");
 const firstStop = Object.keys(imported.network.stops).find((id) =>
-  Object.values(imported.network.patterns).some((p) => p.stops.some((s) => s.stop === id)),
+  Object.values(imported.network.patterns).some((p: any) => p.stops.some((s) => s.stop === id)),
 );
 const refusedEdit = author.raw({ op: "apply", network_hash: authorNet.network_hash, edits: [{ edit: "remove_stop", id: firstStop }] });
 assert(refusedEdit.error && refusedEdit.error.message.includes("edit 0"), "a referenced stop is never hard-deleted out from under a pattern");
@@ -1257,7 +1248,7 @@ assert(
   gestured.created.map((c) => `${c.kind}:${c.id}`).join() === "stop:s1,route:r1",
   "creation mints the first free ids and reports them",
 );
-const [patternId, pattern] = Object.entries(gestured.network.patterns)[0];
+const [patternId, pattern] = Object.entries(gestured.network.patterns)[0] as [string, any];
 const inserted = pattern.stops.length - 1; // where the new visit lands
 const toggled = author.invoke({
   op: "apply",
@@ -1279,7 +1270,7 @@ const frequent = author.invoke({
   edits: [{ edit: "set_headway", route: "10", direction: "0", service_type: "WK", from_secs: 28800, to_secs: 32400, headway_secs: 1200 }],
 });
 assert(frequent.issues.length === 0, "a higher frequency keeps the runcut valid");
-const frequentDir = dir.invoke({ op: "load_network", network: frequent.network });
+const frequentDir = dir.kernel({ op: "load_network", network: frequent.network });
 const frequentTable = dir.invoke({ op: "timetable", network_hash: frequentDir.network_hash, route_id: "10", direction: "0", members: ["WK"] }).timetable;
 assert(
   frequentTable.trips.map((t) => `${t.start_secs}:${t.pattern}`).join() === "28800:pat-10-0-1,30000:pat-10-0-1,31200:pat-10-0-2",
@@ -1290,8 +1281,8 @@ assert(
   marked.trips.map((t) => t.added).join() === "false,true,false" && marked.removed.length === 0,
   "against its baseline, the timetable marks the added trip",
 );
-analysis.invoke({ op: "load_network", network: imported.network });
-const analysisFrequent = analysis.invoke({ op: "load_network", network: frequent.network });
+analysis.kernel({ op: "load_network", network: imported.network });
+const analysisFrequent = analysis.kernel({ op: "load_network", network: frequent.network });
 const compared = analysis.invoke({ op: "service_type_compare", base_hash: imported.network_hash, network_hash: analysisFrequent.network_hash, members: ["WK"] }).comparison;
 assert(
   compared.proposal.trips === compared.base.trips + 1 && compared.routes.length === 1 && compared.routes[0].route_id === "10",
@@ -1299,8 +1290,8 @@ assert(
 );
 
 assert(byId.divert, "manifest advertises the divert capability");
-const divert = shell(loadModule(byId.divert));
-const divertNet = divert.invoke({ op: "load_network", network: imported.network });
+const divert = capShell("divert");
+const divertNet = divert.kernel({ op: "load_network", network: imported.network });
 assert(divertNet.network_hash === imported.network_hash, "divert agrees on the imported document's identity");
 const divertDraft = { route_id: "10", served_stops: [], slices: [], added_mins: 5, start_date: DATE, end_date: DATE };
 const reported = divert.invoke({ op: "reports", network_hash: divertNet.network_hash, edits: editDoc(brokenRecords) }).reports;
@@ -1346,7 +1337,7 @@ const listed = divert.invoke({ op: "list", network_hash: divertNet.network_hash,
 assert(listed.rows.length === 1 && listed.cancels.length === 1 && listed.cancels[0].start_secs === 28800, "the list names a cancel apart");
 const notRunning = divert.raw({ op: "cancel", network_hash: divertNet.network_hash, edits: editDoc([]), record_id: "c", trip_id: "t10", date: "2026-10-25", now_ms: 1 });
 assert(notRunning.error && notRunning.error.message.includes("does not run"), "a cancel of a trip that does not run that day is refused");
-const cancelEdits = board.invoke({ op: "load_edits", edits: editDoc([cancelled[1]]) });
+const cancelEdits = board.kernel({ op: "load_edits", edits: editDoc([cancelled[1]]) });
 const cancelledBoard = board.invoke({
   op: "stop_board", network_hash: loadedBoardNet.network_hash, edits_hash: cancelEdits.edits_hash,
   stop_id: "A", date: DATE, from_secs: 25200, limit: 10,
@@ -1364,14 +1355,14 @@ for (const id of ["network", "analysis", "board", "runcut", "calendar", "router"
   assert(viaBytes.network_hash === imported.network_hash, `${id} answers the kernel's load_network bulk op with the import's identity`);
   const zipped = shell(loadModule(byId[id])).invokeBytes(OP_LOAD_NETWORK, networkGzip);
   assert(zipped.network_hash === imported.network_hash, `${id} registers the gzipped document under the same identity`);
-  let cut = null;
+  let cut: string | null = null;
   try {
     fresh.invokeBytes(OP_LOAD_NETWORK, networkGzip.subarray(0, networkGzip.length >> 1));
   } catch (error) {
     cut = String(error);
   }
   assert(cut?.includes("invalid document"), `${id} refuses a truncated gzip on the bulk op`);
-  let refused = null;
+  let refused: string | null = null;
   try {
     fresh.invokeBytes(OP_LOAD_NETWORK, Buffer.from("{not a network"));
   } catch (error) {
@@ -1391,7 +1382,7 @@ for (const cap of manifest.capabilities) {
   assert(Array.isArray(empty.held) && empty.held.length === 0, `${cap.id} answers held: a fresh instance holds nothing`);
   const none = fresh.invokeBytes(OP_EVICT, Buffer.from(JSON.stringify({ keep: [] })));
   assert(none.dropped.length === 0 && none.held.length === 0, `${cap.id} answers evict`);
-  let refused = null;
+  let refused: string | null = null;
   try {
     fresh.invokeBytes(OP_EVICT, Buffer.from("{not a keep-set"));
   } catch (error) {
@@ -1400,7 +1391,7 @@ for (const cap of manifest.capabilities) {
   assert(refused?.includes("invalid request"), `${cap.id} refuses a garbage keep-set`);
 }
 {
-  const board = shell(loadModule(byId.board));
+  const board = capShell("board");
   const net = board.invokeBytes(OP_LOAD_NETWORK, networkBytes).network_hash;
   const held = board.invokeBytes(OP_HELD, Buffer.alloc(0)).held;
   assert(held.length === 1 && held[0].kind === "network" && held[0].key === net, "board holds the network it registered");
@@ -1425,10 +1416,8 @@ for (const cap of manifest.capabilities) {
 assert(manifest.assemblies?.length >= 3, "the manifest records a linked assembly per generated UI");
 for (const asm of manifest.assemblies) {
   const bytes = readFileSync(path.join(DIST, "..", asm.url));
-  assert("sha256:" + createHash("sha256").update(bytes).digest("hex") === asm.hash, `assembly ${asm.ui} bytes match the pinned hash`);
-  const mod = new WebAssembly.Module(bytes);
-  assert(WebAssembly.Module.imports(mod).length === 0, `assembly ${asm.ui} has zero imports`);
-  const linked = shell(new WebAssembly.Instance(mod, {}).exports);
+  assert((await sha256(bytes)) === asm.hash, `assembly ${asm.ui} bytes match the pinned hash`);
+  const linked = linkedShell(new Instance(compile(bytes, asm.ui)));
   const about = linked.invokeBytes(OP_ABOUT, Buffer.alloc(0));
   assert(
     JSON.stringify(about.capabilities.map((c) => c.id)) === JSON.stringify(asm.capabilities),
@@ -1440,7 +1429,7 @@ for (const asm of manifest.assemblies) {
     const net = linked.invokeBytes(OP_LOAD_NETWORK, networkGzip).network_hash;
     assert(net === imported.network_hash, `assembly ${asm.ui} registers the network under the import's identity`);
     const routesLinked = linked.invoke({ cap: "directory", op: "routes", network_hash: net });
-    const alone = shell(loadModule(byId.directory));
+    const alone = capShell("directory");
     alone.invokeBytes(OP_LOAD_NETWORK, networkGzip);
     const routesAlone = alone.invoke({ op: "routes", network_hash: net });
     assert(JSON.stringify(routesLinked) === JSON.stringify(routesAlone), `directory answers alike in ${asm.ui} and alone`);
@@ -1469,12 +1458,12 @@ for (const asm of manifest.assemblies) {
     plans: [{ id: "fall-2026", name: "Fall 2026", effective_from: "2026-09-07", network_hash: "sha256:x", status: "published" },
             { id: "holiday", name: "Holiday", effective_from: "2026-11-30", network_hash: "sha256:x", status: "retired" }],
   };
-  const stopsAlone = shell(loadModule(byId.stops));
-  const netHash = stopsAlone.invoke({ op: "load_network", network: pick }).network_hash;
+  const stopsAlone = capShell("stops");
+  const netHash = stopsAlone.kernel({ op: "load_network", network: pick }).network_hash;
   const seeded = stopsAlone.invoke({ op: "seed", network_hash: netHash }).stops;
   seeded.stops.A.push({ on: "2026-09-01", event: "changed", name: "A Street Station" });
   seeded.stops.B.push({ on: "2026-10-15", event: "retired" });
-  const stopsHash = stopsAlone.invoke({ op: "load_stops", stops: seeded }).stops_hash;
+  const stopsHash = stopsAlone.kernel({ op: "load_stops", stops: seeded }).stops_hash;
   const read = stopsAlone.invoke({ op: "read_pick", network_hash: netHash, stops_hash: stopsHash, published });
   assert(read.period.from === "2026-09-07" && read.period.until === undefined, "a pick with only a retired pick after it is open-ended");
   assert(
@@ -1490,11 +1479,11 @@ for (const asm of manifest.assemblies) {
   const later = { ...published, plans: [...published.plans, { id: "winter", name: "Winter", effective_from: "2026-12-14", network_hash: "sha256:x", status: "published" }] };
   const bounded = stopsAlone.invoke({ op: "read_pick", network_hash: netHash, stops_hash: stopsHash, published: later });
   assert(bounded.period.until === "2026-12-14", "the next published pick bounds the period; the retired one does not");
-  const unversioned = stopsAlone.invoke({ op: "read_pick", network_hash: stopsAlone.invoke({ op: "load_network", network: NETWORK }).network_hash, stops_hash: stopsHash });
+  const unversioned = stopsAlone.invoke({ op: "read_pick", network_hash: stopsAlone.kernel({ op: "load_network", network: NETWORK }).network_hash, stops_hash: stopsHash });
   assert(unversioned.period === undefined && unversioned.warnings.length === 0, "a network with no plan id is no pick: nothing read");
   const asm = manifest.assemblies.find((a) => a.capabilities.includes("stops") && a.capabilities.includes("network"));
   if (asm) {
-    const linked = shell(new WebAssembly.Instance(new WebAssembly.Module(readFileSync(path.join(DIST, "..", asm.url))), {}).exports);
+    const linked = linkedShell(new Instance(compile(readFileSync(path.join(DIST, "..", asm.url)), asm.ui)));
     const linkedNet = linked.invoke({ cap: "network", op: "load_network", network: pick }).network_hash;
     const linkedStops = linked.invoke({ cap: "stops", op: "load_stops", stops: seeded }).stops_hash;
     const alike = linked.invoke({ cap: "stops", op: "read_pick", network_hash: linkedNet, stops_hash: linkedStops, published });

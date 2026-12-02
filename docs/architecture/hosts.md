@@ -12,8 +12,48 @@ do: I/O, storage, and the clock. There are three hosts:
   context: an answer prints small, and each part left out names the
   reference that prints it.
 
-The hosts share only the modules, so this file states the rules that
-every host keeps. Each host's own file holds its detail.
+The browser and caps-run are one TypeScript host with two front ends
+("One TypeScript host", below). The Go server shares only the modules
+with them, so this file states the rules that every host keeps. Each
+host's own file holds its detail.
+
+## One TypeScript host
+
+The browser and caps-run run the same host code, in `web/src/core/`.
+Node runs it as it is, with no build, so it uses only the TypeScript
+that Node strips (`erasableSyntaxOnly` in the type checks).
+
+- **The module core** (`core/module.ts`) is the only code that drives
+  the module ABI: the pinned hash, the refusal of a module with
+  imports, the kernel op codes, and the calls into a module.
+  `core/sha256.ts` is the hosts' one SHA-256. The module gates
+  (`caps-smoke.ts`, `independence.mjs`) load modules through it too.
+  The parity gate's `abi-outside-core` rule fails a copy anywhere in
+  the tree.
+- **The bus** (`core/bus.ts`) holds the instances, places each
+  capability in its module, resets an instance past its memory ceiling,
+  and writes the journal (`core/journal.ts`). The browser's bus worker
+  (`src/bus.worker.ts`) and caps-run's Node worker
+  (`tools/caps-run/worker.ts`) are thin adapters over it. Each passes
+  in where the manifest and the module bytes come from: the page's
+  deployment, or the registry.
+- **The engine core** (`core/engine.ts`) is the one op caller:
+  documents registered by hash, the typed `ask`, the answer cache,
+  `keep`, refusals, and the deployment's reads over `fetch`. The host
+  connects it to its bus and its upstream, and passes in its storage:
+  IndexedDB in the browser, the working copy on disk for caps-run.
+  The head reads (`src/uis/heads.ts`), the clock and the agency's zone
+  (`src/clock.ts`), and the refusal codes (`src/refusals.ts`) are
+  shared the same way.
+- **The front ends** keep what a person or an agent needs: the
+  browser keeps its pages, the service worker, and IndexedDB; caps-run
+  keeps its arguments, its printing, its sessions, and its discovery
+  commands (`tools/caps-run/`).
+
+A gate that writes requests as JSON spells each through the bindings'
+`Spelled` type (`core/engine.ts`), so a renamed op or field fails the
+type check in `just test`. caps-run checks a request that an agent
+types against the op's fields before the module runs.
 
 ## The parts of a host
 
@@ -30,7 +70,7 @@ Each host has four parts:
 |---|---|---|---|
 | Upstream | the bucket | the server, or the export's files | the server or an export's files (`--upstream`), a page's journal (`--journal`), and the files and URLs its user names |
 | Working copy | heads and blobs in memory; with `-store-cache`, the same on disk | IndexedDB (documents, plans, the outbox, and the disruptions page's last copy of the edit document) and the service worker's caches (the pages, the modules, the last copy of a rider page's reads) | the upstream's last heads and its blobs by hash (`.caps-sessions/.upstreams/`), and the session folder (`.caps-sessions/NAME/`) |
-| Modules | its linked assembly in wazero: a long-lived instance, authz's own, and a fresh one for each import or publish | the page's linked assembly in its bus worker | any module, or a page's assembly for a replay |
+| Modules | its linked assembly in wazero: a long-lived instance, authz's own, and a fresh one for each import or publish | the page's linked assembly in its bus worker | any module, in its bus worker, or a page's assembly for a replay |
 | Clock | the server's clock | the device's clock, in the agency's zone (`web/src/clock.ts`) | the machine's clock, in the zone of `--tz` or the session's network |
 
 ## The chain
@@ -112,16 +152,16 @@ The hosts differ in three ways. Each difference is a design decision.
 
 ## Where a host does not keep these rules
 
-- The rules are written here, and implemented three times: in Go, in
-  the browser's TypeScript, and in caps-run's JavaScript. The host
-  contract suite runs the same scenarios against each
-  (`web/src/uis/host-contract.json`): the upstream does not answer,
-  answers slowly, answers again, and moves its head while the host
-  holds a copy. The server runs them over its bucket
-  (`server/hostcontract_test.go`), the browser over the server
-  (`web/src/uis/host-contract.test.mjs`), and caps-run over its
-  upstream (`tools/upstream.test.mjs`). Each must give the same state:
-  current, stale with the upstream's age, or failed.
+- The rules are written here, and implemented twice: in Go, and in the
+  TypeScript host. The host contract suite runs the same scenarios
+  against each (`web/src/uis/host-contract.json`): the upstream does
+  not answer, answers slowly, answers again, and moves its head while
+  the host holds a copy. The server runs them over its bucket
+  (`server/hostcontract_test.go`). The TypeScript host runs them
+  against a page's polled input and against the kept read that
+  caps-run and a staff page make (`web/src/uis/host-contract.test.mjs`).
+  Each must give the same state: current, stale with the upstream's
+  age, or failed.
 - caps-run reads the heads that the pages read: `manifest`, `edits`,
   and `network`. It does not read a pointer's head or a log, and no
   page reads one.
@@ -146,8 +186,18 @@ The hosts differ in three ways. Each difference is a design decision.
   above. Their differences are the three listed.
 - **Because:** a rule that each host's file states for itself drifts,
   and an unnamed difference looks like a defect or hides one.
-- **Rejected:** shared host code. The server is Go and the browser is
-  TypeScript, and the modules are the only code that every host runs.
+- **Rejected:** host code shared with the Go server. The server is Go,
+  so the modules are the only code that it shares with the TypeScript
+  host, and the host contract suite holds the two to the rules.
+
+### One TypeScript host (this file, "One TypeScript host")
+- **Holds:** the browser and caps-run run one host core
+  (`web/src/core/`), with a front end each.
+- **Because:** two copies of a host drift, and a contract file between
+  them tests only what it names. A rule in one copy is an answer that
+  only that host gives.
+- **Rejected:** a build step for caps-run. Node runs the core's
+  TypeScript as it is, so an agent runs the tree that it reads.
 
 ### A host routes, and applies no rule (this file, "What a host does")
 - **Holds:** a host passes values between ops unchanged. Every rule

@@ -253,9 +253,10 @@ common failures on a first change are these:
   app's module.** Fix the example or the op.
 - **A capability uses another capability.** Capabilities never call
   each other. Move the shared logic into a library.
-- **Code in `web/` calls a module directly.** Only the engine does.
-  Ask through `ask()` (`web/gates/parity.mjs`).
-- **A session in `tools/gates/sessions.mjs` gets a different answer.**
+- **Code calls a module directly.** Only the engine does, through the
+  module core (`web/src/core/module.ts`). Ask through `ask()`
+  (`web/gates/parity.mjs`).
+- **A session in `tools/gates/sessions.ts` gets a different answer.**
   The message names the session. Run its command by hand with
   `node tools/caps-run.mjs` to see the whole answer.
 

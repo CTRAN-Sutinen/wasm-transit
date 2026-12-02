@@ -9,6 +9,12 @@ import { files, matching, report } from "../../tools/gates/files.mjs";
 
 const source = (root) =>
   files(root, "web/src").filter((p) => /\.(ts|svelte)$/.test(p));
+// Every JS and TS file in the tree that is not built output or a package.
+const SKIP = /(^|\/)(node_modules|target|dist[^/]*|pkg|public|test-results|\.carto)\//;
+const tree = (root) =>
+  ["web", "tools", "crates", "server", "qa", "LRP"]
+    .flatMap((dir) => files(root, dir))
+    .filter((p) => /\.(ts|mts|mjs|js|svelte)$/.test(p) && !SKIP.test(p));
 const notTypes = (p) => !p.startsWith("web/src/types/");
 const hosts = (root) =>
   source(root).filter((p) =>
@@ -41,7 +47,10 @@ export const RULES = [
     name: "bus-outside-engine",
     files: (root) =>
       source(root).filter(
-        (p) => p !== "web/src/engine.ts" && p !== "web/src/bus.worker.ts",
+        (p) =>
+          p !== "web/src/engine.ts" &&
+          p !== "web/src/bus.worker.ts" &&
+          !p.startsWith("web/src/core/"),
       ),
     pattern: /from "\.\/bus"|from "(\.\.\/)+bus"/,
     fix: "imports the bus; ask through the engine (src/engine.ts)",
@@ -53,11 +62,20 @@ export const RULES = [
     fix: "spawns the bus worker; ask through the engine (src/engine.ts)",
   },
   {
-    name: "abi-outside-worker",
+    // docs/architecture/hosts.md: one module core. The docs site names
+    // the exports in its prose, and this gate in its patterns and
+    // fixtures.
+    name: "abi-outside-core",
     files: (root) =>
-      source(root).filter((p) => p !== "web/src/bus.worker.ts" && notTypes(p)),
-    pattern: /WebAssembly\.|transit_invoke/,
-    fix: "loads or calls a module outside the bus worker; ask through the engine (src/engine.ts)",
+      tree(root).filter(
+        (p) =>
+          p !== "web/src/core/module.ts" &&
+          notTypes(p) &&
+          !p.startsWith("web/gates/") &&
+          p !== "tools/docs-site.mjs",
+      ),
+    pattern: /WebAssembly\.|transit_(alloc|free|invoke)/,
+    fix: "loads or calls a module outside the module core; load it through web/src/core/module.ts, or ask through the engine",
   },
   {
     // docs/architecture/hosts.md: the ops answer which plan is published and

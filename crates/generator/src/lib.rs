@@ -38,7 +38,7 @@ use sha2::{Digest as _, Sha256};
 /// record says so. The recipe is the authority.
 const PUBLISH_GATES: &[&str] = &[
     "cargo test (workspace, includes the capability law suites)",
-    "node crates/cap-abi/caps-smoke.mjs (ABI + composition + context)",
+    "node crates/cap-abi/caps-smoke.ts (ABI + composition + context)",
     "just reproducible (two clean builds of the tree, byte for byte)",
 ];
 

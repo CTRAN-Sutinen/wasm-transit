@@ -1,14 +1,14 @@
 // Runs web/src/uis/host-contract.json (docs/architecture/hosts.md, "The
-// rules every host keeps"). The server runs the same scenarios in
-// server/hostcontract_test.go and caps-run in tools/upstream.test.mjs,
-// and every host must give the same state
-// for each step.
+// rules every host keeps") against the TypeScript host: a page's polled
+// input, and the kept read (readHeadKept) that caps-run and a staff page
+// make. The server runs the same scenarios in server/hostcontract_test.go,
+// and every host must give the same state for each step.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { inputs, labelOf } from "./inputs.ts";
-import { headAnswer } from "./heads.ts";
+import { inputs, labelOf, ReadFailed } from "./inputs.ts";
+import { headAnswer, readHeadKept } from "./heads.ts";
 
 const contract = JSON.parse(
   fs.readFileSync(new URL("./host-contract.json", import.meta.url), "utf8"),
@@ -143,6 +143,59 @@ for (const scenario of contract.scenarios) {
         );
       if (step.expect.state === "failed")
         assert.match(label, /^Detours could not be read/, where);
+    }
+  });
+}
+
+// caps-run reads a head once for each command, and a staff page once at
+// boot, each with its copy kept in a store: the working copy on disk, or
+// IndexedDB.
+for (const scenario of contract.scenarios) {
+  test(`the kept read: ${scenario.name}`, async (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, "now", () => now);
+    let copy;
+    const store = {
+      get: async () => copy,
+      set: async (c) => void (copy = c),
+    };
+    let lastAnswerAt = null;
+    for (const [i, step] of scenario.steps.entries()) {
+      now += EVERY_S * 1000;
+      const where = `${scenario.name}, step ${i + 1}`;
+      const read = async () => {
+        if (step.upstream === "answers") {
+          lastAnswerAt = now;
+          return headAnswer(
+            { status: 200, header: () => null, text: step.head },
+            [],
+            now,
+          );
+        }
+        // Silent never answers and slow answers after the limit: either
+        // way the read's signal ends it first.
+        throw new ReadFailed("no answer in time");
+      };
+      let seen;
+      try {
+        const got = await readHeadKept(store, read);
+        seen = {
+          state: got.asOfMs == null ? "current" : "stale",
+          head: got.value,
+          asOfMs: got.asOfMs,
+        };
+      } catch (e) {
+        assert.ok(e instanceof ReadFailed, where);
+        seen = { state: "failed" };
+      }
+      assert.equal(seen.state, step.expect.state, where);
+      if (step.expect.head) assert.equal(seen.head, step.expect.head, where);
+      if (step.expect.as_of === "last-answer")
+        assert.equal(
+          seen.asOfMs,
+          lastAnswerAt,
+          `${where}: the age is the upstream's last answer`,
+        );
     }
   });
 }

@@ -21,7 +21,11 @@ import {
   type Inputs,
   type Reader,
 } from "./inputs";
-import { headAnswer, retryAfterMs } from "./heads";
+import {
+  readHead as readHeadOf,
+  readHeadKept as readHeadKeptIn,
+  retryAfterMs,
+} from "./heads";
 
 // `?journal` starts the engine's journal before the host's first ask
 // (docs/architecture/web.md, "The journal").
@@ -147,50 +151,30 @@ export function inputLabel(state: InputState | undefined): string {
   return labelOf(state, clockLabelAt);
 }
 
-// For a head with no hash to pin it, such as GET edits. The age is the
-// server's (`X-Store-Stale`, `X-Store-As-Of`).
-export async function readHead(
+export function readHead(
   url: string,
   signal: AbortSignal,
   absent: number[] = [],
 ): Promise<Answered<string> | null> {
-  const resp = await fetchOrFail(url, signal);
-  const text = resp.ok ? await resp.text() : "";
-  return headAnswer(
-    { status: resp.status, header: (name) => resp.headers.get(name), text },
-    absent,
-    Date.now(),
-  );
+  return readHeadOf((init) => fetch(url, init), signal, absent);
 }
 
-// The device keeps the copy so a staff page boots offline. It
-// throws only when the device keeps no copy either.
-export async function readHeadKept(
+// The device keeps the copy so a staff page boots offline.
+export function readHeadKept(
   ui: string,
   url: string,
   signal: AbortSignal,
   absent: number[] = [],
 ): Promise<Answered<string> | null> {
   const key = `held/${ui}/${url}`;
-  try {
-    const got = await readHead(url, signal, absent);
-    if (got)
-      void idbSet(key, {
-        text: got.value,
-        atMs: got.asOfMs ?? Date.now(),
-      }).catch(() => {});
-    return got;
-  } catch (e) {
-    const held = (await idbGet(key).catch(() => undefined)) as
-      { text: string; atMs: number } | undefined;
-    if (!held) throw e;
-    return {
-      value: held.text,
-      key: held.text,
-      asOfMs: held.atMs,
-      why: "the server is not answering",
-    };
-  }
+  return readHeadKeptIn(
+    {
+      get: async () =>
+        (await idbGet(key)) as { text: string; atMs: number } | undefined,
+      set: (copy) => idbSet(key, copy),
+    },
+    () => readHead(url, signal, absent),
+  );
 }
 
 async function fetchOrFail(

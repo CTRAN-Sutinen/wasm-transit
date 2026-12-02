@@ -1,5 +1,5 @@
-// The page's journal replays to the same output hashes (src/bus.worker.ts;
-// tools/journal.mjs; docs/architecture/web.md, "The journal"). With --single,
+// The page's journal replays to the same output hashes (src/core/journal.ts;
+// tools/caps-run/journal.ts; docs/architecture/web.md, "The journal"). With --single,
 // the live document never left the page's assembly, so the board calls that
 // read it cannot repeat (QAF-49).
 

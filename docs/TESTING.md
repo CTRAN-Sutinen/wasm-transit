@@ -180,8 +180,10 @@ and before a release.
      peak it named.
 2. **A dispatch test if a new op exists** (native, JSON round-trip).
    Add it in the module's `tests/dispatch_test.rs`. Add a flow in
-   `crates/cap-abi/caps-smoke.mjs` and a chained session in
-   `tools/gates/sessions.mjs`. `just test` runs both. `just test` and `just e2e` build
+   `crates/cap-abi/caps-smoke.ts` and a chained session in
+   `tools/gates/sessions.ts`. Both spell each request through the
+   bindings' types, so `just test` type-checks them before it runs
+   them. `just test` and `just e2e` build
    `caps` first. The manifest records each op's worked example as the
    module answers it: add the example to the capability's
    `src/examples.rs` (its `examples` feature), the documents to load and
@@ -252,7 +254,8 @@ and before a release.
      time limit on every read, the three outcomes of a read, and the
      spread of reads after a failure. The host contract suite
      (`web/src/uis/host-contract.json`) runs the same scenarios against
-     the server (`server/hostcontract_test.go`) and the browser
+     the server (`server/hostcontract_test.go`) and the TypeScript host:
+     a page's polled input and the kept read that caps-run makes
      (`web/src/uis/host-contract.test.mjs`). A change to the rules in
      `docs/architecture/hosts.md` changes the scenarios first.
    - `web/e2e/published-network.spec.mjs` pins that a document is
