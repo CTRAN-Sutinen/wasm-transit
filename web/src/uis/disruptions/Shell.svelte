@@ -143,6 +143,7 @@
           templates={dz.templates}
           routes={dz.routes}
           stops={dz.formStops}
+          stopRoutes={dz.stopRoutes}
           refusals={dz.refusals}
           flags={dz.flags}
           zone={dz.zone}

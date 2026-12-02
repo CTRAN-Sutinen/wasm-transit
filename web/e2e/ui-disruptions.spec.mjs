@@ -383,7 +383,8 @@ test("dispatch: the gaps first, trips and a block cancelled, and notes on a rout
   await expect(form).toContainText("No trip of this block still runs today");
   await expect(board.getByTestId("cancel-row")).toHaveCount(3);
 
-  // A cancel made by mistake is restored: its record is retired.
+  // A cancel made by mistake is restored: its record is retired. The
+  // server stamps the cancel on its own clock, later than the page's.
   const restored = page.waitForRequest(
     (r) => r.url().endsWith("/edits") && r.method() === "POST",
   );
@@ -433,4 +434,42 @@ test("dispatch: the gaps first, trips and a block cancelled, and notes on a rout
   expect(await write("Shelter glass broken.")).toContain(
     '"target":{"kind":"stop","stop":"C"}',
   );
+});
+
+// Main & 2nd (B) is served by routes 10 and 20. A stop with a route is that
+// route at that stop only (GTFS-rt joins an entity's fields with AND).
+test("an alert at a stop narrowed to the routes that serve it", async ({
+  page,
+  request,
+}) => {
+  await seedEdits(request);
+  await open(page, "#view=alerts");
+  await expect(
+    page.getByTestId("gaps").getByTestId("start-alert").first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("new-alert").click();
+  const editor = page.getByTestId("alert-editor");
+  await editor.getByLabel("Search routes and stops").fill("2nd");
+  await editor
+    .getByRole("listbox")
+    .getByRole("button", { name: /Main & 2nd/ })
+    .click();
+  const chips = editor.getByTestId("stop-routes");
+  await expect(chips).toContainText("Routes at Main & 2nd");
+  await expect(
+    chips.getByRole("button", { name: "Every route" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await chips.getByRole("button", { name: "20", exact: true }).click();
+  const applies = editor.getByTestId("applies-to");
+  await expect(applies.locator("li")).toHaveCount(1);
+  await expect(applies).toContainText("Route 20 at Main & 2nd");
+  await expect(page.getByTestId("reach-card")).toContainText(
+    'route_id: "20", stop_id: "B"',
+  );
+  await chips.getByRole("button", { name: "10", exact: true }).click();
+  await expect(applies.locator("li")).toHaveCount(2);
+  await chips.getByRole("button", { name: "Every route" }).click();
+  await expect(applies.locator("li")).toHaveCount(1);
+  await expect(applies).toContainText("Main & 2nd");
+  await expect(applies).not.toContainText("Route");
 });

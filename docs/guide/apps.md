@@ -131,14 +131,21 @@ stops that are closed, and the stops a detour misses.
 - **Alerts** lists what riders have not been told about yet, each with
   "Start alert", and the agency's alerts: in force, upcoming, drafts,
   and ended. Edit one, or end it now.
-- **Dispatch** lists the buses late now, worst first, with where each
-  bus is, then the detours, the cancelled trips, and today's notes.
-  Pick a late bus to see it on the map.
+- **Dispatch** lists first what riders have not been told about yet,
+  each with "Add note" and "Start alert". Below it, cancel trips that
+  the CAD feed does not carry yet: pick a block, then tick its trips,
+  or cancel the block from a time on, and say why. The reason is kept
+  as a note on each cancel. "Restore" undoes one of dispatch's
+  cancels. Then come the cancelled trips, from the CAD feed and from
+  dispatch, the detours, and today's notes. Add a note about the day, a
+  route, a block, or a stop. Each bus's lateness is in Status.
 
 Writing an alert starts with what is known: a cancelled trip's alert
 already names the trip, the day, and what it explains. Pick a template
 to fill in the wording, the route, and the date. Add routes or stops
-by searching, or click stops on the map. Write the text in English and
+by searching, or click stops on the map. Under each stop, pick the
+routes it applies to: "Every route" is every route that stops there,
+and picking routes makes a line for each route at that stop. Write the text in English and
 in any other language your riders read.
 
 Beside the form, "What riders see" shows what each line under

@@ -18,12 +18,15 @@
   import Field from "../../system/primitives/Field.svelte";
   import FieldRow from "../../system/primitives/FieldRow.svelte";
   import Notice from "../../system/primitives/Notice.svelte";
+  import Chips from "../../system/primitives/Chips.svelte";
+  import Chip from "../../system/primitives/Chip.svelte";
 
   let {
     form,
     templates,
     routes,
     stops,
+    stopRoutes,
     refusals,
     flags,
     zone,
@@ -51,6 +54,7 @@
     templates: TemplateRow[];
     routes: DirectoryRoute[];
     stops: { stop_id: string; name: string }[];
+    stopRoutes: Record<string, string[]>;
     refusals: AlertRefusal[];
     flags: AlertFlag[];
     zone: string | undefined;
@@ -125,6 +129,37 @@
   const addEntity = (e: AlertEntity) => set({ informed: [...a.informed, e] });
   const dropEntity = (i: number) =>
     set({ informed: a.informed.filter((_, j) => j !== i) });
+
+  // GTFS-rt joins one entity's fields with AND, so a stop with a route is that
+  // route at that stop only. A stop alone is every route that stops there.
+  const atStop = (e: AlertEntity) =>
+    !!e.stop && !e.trip && !e.direction && e.route_type == null;
+  const atStops = $derived([
+    ...new Set(a.informed.filter(atStop).map((e) => e.stop!)),
+  ]);
+  const everyAt = (stop: string) =>
+    a.informed.some((e) => atStop(e) && e.stop === stop && !e.route);
+  const routesAt = (stop: string) =>
+    a.informed
+      .filter((e) => atStop(e) && e.stop === stop && e.route)
+      .map((e) => e.route!);
+  const others = (stop: string) =>
+    a.informed.filter((e) => !(atStop(e) && e.stop === stop));
+  function setEvery(stop: string) {
+    set({ informed: [...others(stop), { stop }] });
+  }
+  function toggleRoute(stop: string, route: string) {
+    const held = routesAt(stop);
+    const next = held.includes(route)
+      ? held.filter((r) => r !== route)
+      : [...held, route];
+    set({
+      informed: [
+        ...others(stop),
+        ...(next.length ? next.map((r) => ({ stop, route: r })) : [{ stop }]),
+      ],
+    });
+  }
 
   const period = $derived(a.communication?.[0] ?? { start: null, end: null });
   const startParts = $derived(
@@ -280,6 +315,26 @@
         </li>
       {/each}
     </ul>
+    {#each atStops as stop (stop)}
+      {#if stopRoutes[stop]?.length}
+        <div class="at" data-testid="stop-routes">
+          <span class="lbl">Routes at {stopName(stop)}</span>
+          <Chips>
+            <Chip pressed={everyAt(stop)} onclick={() => setEvery(stop)}>
+              Every route
+            </Chip>
+            {#each stopRoutes[stop] as r (r)}
+              <Chip
+                pressed={routesAt(stop).includes(r)}
+                onclick={() => toggleRoute(stop, r)}
+              >
+                {routeName(r)}
+              </Chip>
+            {/each}
+          </Chips>
+        </div>
+      {/if}
+    {/each}
     <div class="add">
       <RouteStopSearch
         {query}
@@ -613,5 +668,10 @@
     background: var(--surface);
     padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
+  }
+  .at {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0;
   }
 </style>

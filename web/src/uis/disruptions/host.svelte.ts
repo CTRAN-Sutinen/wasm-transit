@@ -165,6 +165,8 @@ export const dz = $state({
   routes: [] as DirectoryRoute[],
   form: null as AlertForm | null,
   formStops: [] as { stop_id: string; name: string }[],
+  // The routes that serve each of the form's stops on the day, by stop id.
+  stopRoutes: {} as Record<string, string[]>,
   reach: null as { entities: EntityReach[]; reach: Reach } | null,
   allStops: [] as DirectoryStop[],
   previewOpen: false,
@@ -373,16 +375,7 @@ const request = declaredGraph(
     previewText: () => dz.previewQuery.trim() || null,
     formId: () => dz.form?.id ?? null,
     formAlert: () => (dz.form ? stamped(dz.form) : null),
-    formStopIds: () => {
-      const ids = [
-        ...new Set(
-          (dz.form?.alert.informed ?? [])
-            .map((e) => e.stop)
-            .filter((x): x is string => !!x),
-        ),
-      ];
-      return ids.length ? ids : null;
-    },
+    formStopIds,
     previewAlert: () =>
       dz.form ? { ...stamped(dz.form), status: "published" } : null,
     previewStop: () => dz.previewStop,
@@ -393,6 +386,17 @@ const request = declaredGraph(
   dz.inputs,
   dz,
 );
+
+function formStopIds(): string[] | null {
+  const ids = [
+    ...new Set(
+      (dz.form?.alert.informed ?? [])
+        .map((e) => e.stop)
+        .filter((x): x is string => !!x),
+    ),
+  ];
+  return ids.length ? ids : null;
+}
 
 // A closed stop is listed on each route that serves it, so this takes the
 // first disruption with the open source.
@@ -788,10 +792,13 @@ export async function restoreCancel(recordId: string): Promise<boolean> {
   return cancelWith(
     "",
     async (doc, at) => {
+      // An undo is stamped after the record it undoes, so LWW keeps it on a
+      // device whose clock runs behind the server's.
+      const held = doc.records.find((r) => r.id === recordId)?.updated_at ?? 0;
       const answer = await ask("divert", "retire", {
         edits: doc,
         record_id: recordId,
-        now_ms: at,
+        now_ms: Math.max(at, held + 1),
       });
       return { doc: answer.edits, ids: [] };
     },
@@ -890,6 +897,7 @@ let formFrom: View = "alerts";
 async function openForm(form: AlertForm, stop: string | null): Promise<void> {
   if (!dz.form) formFrom = dz.view;
   dz.form = form;
+  void learnStopRoutes(form.alert);
   dz.writeError = "";
   dz.refusals = [];
   dz.open = null;
@@ -957,9 +965,35 @@ export async function cancelForm(): Promise<void> {
   if (formFrom !== dz.view) await setView(formFrom);
 }
 
+// The routes whose patterns visit each stop of the form, for the editor's
+// route chips. A stop at the end of a pattern has no departures, so the
+// reach would miss its routes.
+async function learnStopRoutes(alert: ServiceAlert): Promise<void> {
+  if (!network) return;
+  const missing = [
+    ...new Set(
+      alert.informed
+        .filter((e) => e.stop && !e.trip)
+        .map((e) => e.stop!)
+        .filter((stop) => !(stop in dz.stopRoutes)),
+    ),
+  ];
+  for (const stop_id of missing) {
+    const { detail } = await ask("directory", "stop_detail", {
+      network_hash: network,
+      stop_id,
+    });
+    dz.stopRoutes = {
+      ...dz.stopRoutes,
+      [stop_id]: detail?.routes.map((r) => r.id) ?? [],
+    };
+  }
+}
+
 export async function changeAlert(alert: ServiceAlert): Promise<void> {
   if (!dz.form) return;
   dz.form = { ...dz.form, alert };
+  await learnStopRoutes(alert);
   const stop = dz.previewStop ? null : alert.informed.find((e) => e.stop)?.stop;
   if (stop && network) {
     const [s] = (

@@ -22,7 +22,8 @@
     "alerts.end",
     "alerts.fill",
     "divert.cancel",
-    "divert.cancel_block"
+    "divert.cancel_block",
+    "directory.stop_detail"
   ],
   "components": [
     "DisruptionsMap",
