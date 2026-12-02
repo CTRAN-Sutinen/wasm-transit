@@ -550,26 +550,26 @@
   .view {
     flex: 1;
     overflow-y: auto;
-    padding: 1rem 1.2rem 2rem;
+    padding: var(--space-4) var(--space-4) 2rem;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   h1 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
   }
   h1 span {
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-weight: 400;
     color: var(--muted);
-    margin-left: 0.4rem;
+    margin-left: var(--space-2);
   }
   .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: flex-start;
   }
   .row > :global(*) {
@@ -579,12 +579,12 @@
   .col {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   .split {
     display: flex;
     flex-wrap: wrap;
-    margin: -1rem -1.2rem -2rem;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) -2rem;
     flex: 1 1 0;
     min-height: 30rem;
   }
@@ -597,8 +597,8 @@
     flex: 999 1 30rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.6rem;
+    gap: var(--space-2);
+    padding: var(--space-2);
     min-width: 0;
     max-height: 100%;
   }
@@ -606,7 +606,7 @@
     position: relative;
     flex: 1 1 0;
     min-height: 20rem;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     border: 1px solid var(--line);
   }
@@ -621,7 +621,7 @@
   .workbench {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: flex-start;
   }
   .center {
@@ -629,30 +629,30 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--space-3);
   }
   .side {
     flex: 1 1 17rem;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   .route-map {
     height: 18rem;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     border: 1px solid var(--line);
   }
   .dirs {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
+    gap: var(--space-3);
     flex-wrap: wrap;
   }
   .mode {
     margin-left: auto;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   @media (max-width: 720px) {

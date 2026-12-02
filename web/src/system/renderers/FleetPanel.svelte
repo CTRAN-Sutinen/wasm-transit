@@ -3,6 +3,8 @@
   import type { Suggestion } from "../../types/transit_runs/Suggestion";
   import type { BlockChainTrip } from "../../types/BlockChainTrip";
   import { clock, fixed, mins } from "./designFormat";
+  import Button from "../primitives/Button.svelte";
+  import Table from "../primitives/Table.svelte";
   const n = (k: number, one: string, many = `${one}s`) =>
     `${k} ${k === 1 ? one : many}`;
 
@@ -130,15 +132,16 @@
           </li>
         {/each}
       </ul>
-      <button
-        type="button"
-        class="adopt"
-        disabled={!framed}
-        onclick={onadopt}
-        data-testid="adopt-blocks"
-      >
-        Adopt the suggested blocks
-      </button>
+      <div class="adopt">
+        <Button
+          variant="primary"
+          disabled={!framed}
+          onclick={onadopt}
+          data-testid="adopt-blocks"
+        >
+          Adopt the suggested blocks
+        </Button>
+      </div>
     {/if}
   {/if}
   {#if spans.length}
@@ -208,39 +211,41 @@
               </p>
             {:else if !blockTrips}<p class="muted">Reading…</p>
             {:else}
-              <table>
-                <thead>
-                  <tr>
-                    <th>Route</th><th>Start</th><th>End</th><th>From</th><th>
-                      To
-                    </th><th>Layover after</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each blockTrips as t, i (`${t.trip}|${t.start_secs}|${i}`)}
-                    <tr class:off={!t.runs}>
-                      <td>
-                        <button
-                          type="button"
-                          class="chip"
-                          onclick={() => onroute(t.route)}
-                        >
-                          {t.route_name || t.route}
-                        </button>
-                      </td>
-                      <td>{clock(t.start_secs)}</td>
-                      <td>{t.runs ? clock(t.end_secs) : "does not run"}</td>
-                      <td title={t.first_stop}>{stopName(t.first_stop)}</td>
-                      <td title={t.last_stop}>{stopName(t.last_stop)}</td>
-                      <td>
-                        {t.layover_after_secs != null
-                          ? `${mins(t.layover_after_secs)} min`
-                          : ""}
-                      </td>
+              <Table scroll={false}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Route</th><th>Start</th><th>End</th><th>From</th><th>
+                        To
+                      </th><th>Layover after</th>
                     </tr>
-                  {/each}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {#each blockTrips as t, i (`${t.trip}|${t.start_secs}|${i}`)}
+                      <tr class:off={!t.runs}>
+                        <td>
+                          <button
+                            type="button"
+                            class="chip"
+                            onclick={() => onroute(t.route)}
+                          >
+                            {t.route_name || t.route}
+                          </button>
+                        </td>
+                        <td>{clock(t.start_secs)}</td>
+                        <td>{t.runs ? clock(t.end_secs) : "does not run"}</td>
+                        <td title={t.first_stop}>{stopName(t.first_stop)}</td>
+                        <td title={t.last_stop}>{stopName(t.last_stop)}</td>
+                        <td>
+                          {t.layover_after_secs != null
+                            ? `${mins(t.layover_after_secs)} min`
+                            : ""}
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </Table>
             {/if}
           </div>
         {/if}
@@ -253,39 +258,39 @@
   .fleet {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    font-size: 0.85rem;
+    gap: var(--space-2);
+    font-size: var(--type-sm);
   }
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
   }
   .cards div {
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-right: 1px solid var(--line);
     display: flex;
     flex-direction: column;
   }
   small {
     color: var(--muted);
-    font-size: 0.68rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   b {
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
     font-variant-numeric: tabular-nums;
   }
   span {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
   }
   h3 {
-    margin: 0.4rem 0 0;
-    font-size: 0.85rem;
+    margin: var(--space-2) 0 0;
+    font-size: var(--type-sm);
   }
   p {
     margin: 0;
@@ -296,41 +301,29 @@
     padding: 0;
   }
   .blocks li {
-    padding: 0.2rem 0;
+    padding: var(--space-1) 0;
     border-bottom: 1px solid var(--line);
   }
   .chip {
     font: inherit;
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
     border: 1px solid var(--accent);
     color: var(--accent);
     background: none;
-    border-radius: 4px;
-    margin-left: 0.25rem;
-    padding: 0 0.3rem;
+    border-radius: var(--radius-sm);
+    margin-left: var(--space-1);
+    padding: 0 var(--space-1);
     cursor: pointer;
   }
   .adopt {
     align-self: flex-start;
-    font: inherit;
-    padding: 0.4rem 0.9rem;
-    border-radius: 6px;
-    border: 0;
-    background: var(--accent);
-    color: var(--surface);
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .adopt:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   .muted {
     color: var(--muted);
   }
   h3 .muted {
     font-weight: 400;
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .bad {
     color: var(--bad);
@@ -338,22 +331,22 @@
   }
   .blockhead {
     display: flex;
-    gap: 1rem;
+    gap: var(--space-4);
     align-items: baseline;
     justify-content: space-between;
   }
   .blockhead input {
     font: inherit;
-    font-size: 0.8rem;
-    padding: 0.2rem 0.4rem;
+    font-size: var(--type-sm);
+    padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
   .gantt {
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     max-height: 60vh;
     overflow: auto;
@@ -362,7 +355,7 @@
   .brow {
     display: grid;
     grid-template-columns: 7rem 1fr 15rem;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .brow {
@@ -383,21 +376,21 @@
   }
   .ticks i {
     position: absolute;
-    top: 0.2rem;
+    top: var(--space-1);
     transform: translateX(-50%);
     font-style: normal;
-    font-size: 0.65rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .brow {
     width: 100%;
     font: inherit;
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     border: 0;
     border-bottom: 1px solid var(--line);
     background: none;
     color: var(--text);
-    padding: 0.15rem 0.6rem;
+    padding: var(--space-1) var(--space-2);
     height: 1.6rem;
     cursor: pointer;
     text-align: left;
@@ -425,7 +418,7 @@
     top: 0;
     bottom: 0;
     background: var(--accent);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .gap {
     position: absolute;
@@ -435,23 +428,13 @@
     opacity: 0.75;
   }
   .chain {
-    padding: 0.4rem 0.6rem 0.6rem 7.6rem;
+    padding: var(--space-2) var(--space-2) var(--space-2) 7.6rem;
     border-bottom: 1px solid var(--line);
-  }
-  .chain table {
-    border-collapse: collapse;
-    font-size: 0.78rem;
   }
   .chain th,
   .chain td {
     text-align: left;
-    padding: 0.15rem 0.9rem 0.15rem 0;
-    border-bottom: 1px solid var(--line);
     font-variant-numeric: tabular-nums;
-  }
-  .chain th {
-    color: var(--muted);
-    font-weight: 500;
   }
   tr.off td {
     color: var(--muted);

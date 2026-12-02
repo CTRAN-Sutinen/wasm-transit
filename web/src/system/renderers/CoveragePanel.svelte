@@ -4,6 +4,8 @@
   import type { CombinationCoverage } from "../../types/CombinationCoverage";
   import type { UnservedPoint } from "../../types/UnservedPoint";
   import { count, spansText } from "./designFormat";
+  import Field from "../primitives/Field.svelte";
+  import Table from "../primitives/Table.svelte";
 
   type Params = {
     radius_m: number;
@@ -57,8 +59,7 @@
         {count(layer.points)} points · {count(layer.polygons)} polygons
       </p>
       {#if layer.fields.length}
-        <label>
-          Weight
+        <Field label="Weight">
           <select
             value={layer.field}
             onchange={(e) =>
@@ -74,15 +75,15 @@
                 {f.name} ({count(Math.round(f.total))})
               </option>{/each}
           </select>
-        </label>
-        <label>
-          Means<input
+        </Field>
+        <Field label="Means">
+          <input
             type="text"
             value={layer.label}
             onchange={(e) => onreading(layer.field, e.currentTarget.value)}
             data-testid="layer-label"
           />
-        </label>
+        </Field>
       {:else}
         <p class="muted">The layer has no numeric property to weigh by.</p>
       {/if}
@@ -115,32 +116,32 @@
   </section>
   <section>
     <h2>Parameters</h2>
-    <label>
-      Walk radius (m)<input
+    <Field label="Walk radius (m)">
+      <input
         type="number"
         min="50"
         step="50"
         value={params.radius_m}
         onchange={(e) => set({ radius_m: Number(e.currentTarget.value) })}
       />
-    </label>
-    <label>
-      Frequent: a bus every (min)<input
+    </Field>
+    <Field label="Frequent: a bus every (min)">
+      <input
         type="number"
         min="1"
         value={params.frequent_secs / 60}
         onchange={(e) =>
           set({ frequent_secs: Number(e.currentTarget.value) * 60 })}
       />
-    </label>
-    <label>
-      Min departures<input
+    </Field>
+    <Field label="Min departures">
+      <input
         type="number"
         min="1"
         value={params.min_departures}
         onchange={(e) => set({ min_departures: Number(e.currentTarget.value) })}
       />
-    </label>
+    </Field>
     <p class="muted">
       {window
         ? `Frequency judged ${window.from}:00–${window.to}:00 (the hours on the bar).`
@@ -153,35 +154,37 @@
       <p class="muted" data-testid="coverage-dates">
         {spansText(coverage.spans)}
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th></th><th class="n">{reading?.label ?? "Weight"}</th><th
-              class="n"
-            >
-              Share
-            </th><th class="n">Stops</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Served</td>
-            <td class="n">{count(Math.round(coverage.served))}</td>
-            <td class="n" data-testid="served-pct">
-              {coverage.served_pct.toFixed(1)}%
-            </td>
-            <td class="n">{count(coverage.served_stops)}</td>
-          </tr>
-          <tr>
-            <td>Frequent</td>
-            <td class="n">{count(Math.round(coverage.frequent))}</td>
-            <td class="n" data-testid="frequent-pct">
-              {coverage.frequent_pct.toFixed(1)}%
-            </td>
-            <td class="n">{count(coverage.frequent_stops)}</td>
-          </tr>
-        </tbody>
-      </table>
+      <Table scroll={false}>
+        <table>
+          <thead>
+            <tr>
+              <th></th><th class="num">{reading?.label ?? "Weight"}</th><th
+                class="num"
+              >
+                Share
+              </th><th class="num">Stops</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Served</td>
+              <td class="num">{count(Math.round(coverage.served))}</td>
+              <td class="num" data-testid="served-pct">
+                {coverage.served_pct.toFixed(1)}%
+              </td>
+              <td class="num">{count(coverage.served_stops)}</td>
+            </tr>
+            <tr>
+              <td>Frequent</td>
+              <td class="num">{count(Math.round(coverage.frequent))}</td>
+              <td class="num" data-testid="frequent-pct">
+                {coverage.frequent_pct.toFixed(1)}%
+              </td>
+              <td class="num">{count(coverage.frequent_stops)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </Table>
     </section>
   {/if}
   {#if unserved}
@@ -216,73 +219,50 @@
     background: var(--surface);
     border-right: 1px solid var(--line);
     overflow-y: auto;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   section {
-    padding: 0.75rem 1rem;
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--line);
   }
   h2 {
-    margin: 0 0 0.4rem;
-    font-size: 0.72rem;
+    margin: 0 0 var(--space-2);
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--muted);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
-    margin: 0.3rem 0;
-  }
-  label {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.2rem 0;
+    font-size: var(--type-sm);
+    margin: var(--space-1) 0;
   }
   select,
   input[type="text"] {
     width: 9rem;
     font: inherit;
-    padding: 0.15rem 0.35rem;
+    padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
   input[type="number"] {
     width: 5.5rem;
     font: inherit;
-    padding: 0.15rem 0.35rem;
+    padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
   table {
-    width: 100%;
-    border-collapse: collapse;
     font-variant-numeric: tabular-nums;
-  }
-  th {
-    text-align: left;
-    font-size: 0.68rem;
-    color: var(--muted);
-    font-weight: 500;
-    padding: 0.2rem 0;
-  }
-  td {
-    padding: 0.2rem 0;
-    border-top: 1px solid var(--line);
-  }
-  .n {
-    text-align: right;
   }
   .row {
     display: grid;
     grid-template-columns: 1.6rem 1fr;
-    gap: 0.4rem;
+    gap: var(--space-2);
     width: 100%;
     text-align: left;
     font: inherit;
@@ -290,7 +270,7 @@
     border-bottom: 1px solid var(--line);
     background: var(--surface);
     color: var(--text);
-    padding: 0.4rem 0.2rem;
+    padding: var(--space-2) var(--space-1);
     cursor: pointer;
   }
   .row:hover {
@@ -302,7 +282,7 @@
   .row b {
     font-family: ui-monospace, monospace;
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
   }
   .row small {
     color: var(--muted);

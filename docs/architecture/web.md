@@ -268,8 +268,9 @@ src/system/tokens.css     the tokens (colors in light and dark, the chrome
                           bar's, and the scales), the agency's face, and the
                           page base
 src/system/profiles.css   each profile's values for the scales
-src/system/primitives/    controls with no domain: combobox, toggle, tab list,
-                          the panel (TaskFrame), forms.css, roving.ts
+src/system/primitives/    controls with no domain: button, field, chips, choices,
+                          table, badge, notice, dialog, combobox, tab list, the
+                          panel (TaskFrame), roving.ts
 src/system/renderers/     one answer type each (a type in src/types/), and the
                           helpers that format answers for display
 src/system/frame/         the host's own state that shells share: sync status,

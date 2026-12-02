@@ -1,10 +1,18 @@
 <script lang="ts">
-  import "../../system/primitives/forms.css";
   import type { Details } from "../../types/Details";
   import type { Event } from "../../types/Event";
   import type { Refusal } from "../../types/Refusal";
   import type { StopOn } from "../../types/StopOn";
   import TaskFrame from "../../system/primitives/TaskFrame.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Field from "../../system/primitives/Field.svelte";
+  import FieldRow from "../../system/primitives/FieldRow.svelte";
+  import Chips from "../../system/primitives/Chips.svelte";
+  import Chip from "../../system/primitives/Chip.svelte";
+  import Choices from "../../system/primitives/Choices.svelte";
+  import Choice from "../../system/primitives/Choice.svelte";
+  import Notice from "../../system/primitives/Notice.svelte";
+  import FormSection from "../../system/primitives/FormSection.svelte";
   import PointFields from "./PointFields.svelte";
   import {
     EVENT_WORDS,
@@ -236,176 +244,149 @@
     ...(error ? [error] : []),
   ]}
 >
-  {#if line}<p class="f-hint lead">{line}</p>{/if}
+  {#if line}<p class="lead">{line}</p>{/if}
   {#if chosen === ""}
-    <ul class="f-choices" role="list" data-testid="change-choices">
+    <Choices data-testid="change-choices">
       {#each choices as c (c)}
         {@const [label, sub] = changeWords(c, stop?.status)}
-        <li>
-          <button
-            type="button"
-            onclick={() => (chosen = c)}
-            data-testid="choose-{c}"
-          >
-            <strong>{label}</strong><span>{sub}</span>
-          </button>
-        </li>
+        <Choice
+          title={label}
+          detail={sub}
+          onclick={() => (chosen = c)}
+          data-testid="choose-{c}"
+        />
       {/each}
-    </ul>
+    </Choices>
   {:else}
     {#if chosen === "move"}
-      <div class="f-field">
+      <div class="point">
         <PointFields {point} {onpoint} {onlocate} testid="move-point" />
       </div>
     {/if}
 
-    <div class="f-pair">
+    <FieldRow>
       {#if !fixing || fixing.on || fix > 0}
-        <label class="f-field">
-          <span class="f-label">
-            {chosen === "suspended" ? "Start date" : "Effective date"}
-          </span>
+        <Field label={chosen === "suspended" ? "Start date" : "Effective date"}>
           <input type="date" bind:value={on} required data-testid="form-on" />
-        </label>
+        </Field>
       {/if}
       {#if canUntil}
-        <div class="f-field" role="group" aria-label="How long">
-          <span class="f-label">Duration</span>
-          <div class="f-chips">
-            <button
-              type="button"
-              aria-pressed={!temporary}
+        <Field group label="Duration">
+          <Chips>
+            <Chip
+              pressed={!temporary}
               onclick={() => (temporary = false)}
               data-testid="form-open-ended"
             >
               {chosen === "suspended" || fixing?.event === "suspended"
                 ? "Open-ended"
                 : "Permanent"}
-            </button>
-            <button
-              type="button"
-              aria-pressed={temporary}
+            </Chip>
+            <Chip
+              pressed={temporary}
               onclick={() => (temporary = true)}
               data-testid="form-temporary"
             >
               Temporary
-            </button>
-          </div>
-        </div>
+            </Chip>
+          </Chips>
+        </Field>
       {/if}
-    </div>
+    </FieldRow>
     {#if canUntil && temporary}
-      <label class="f-field">
-        <span class="f-label">End date</span>
+      <Field label="End date">
         <input type="date" bind:value={until} data-testid="form-until" />
-      </label>
+      </Field>
     {/if}
 
     {#if chosen === "details"}
-      <div class="f-pair">
-        <label class="f-field">
-          <span class="f-label">Name</span><input
-            type="text"
-            bind:value={dName}
-            data-testid="form-name"
-          />
-        </label>
-        <label class="f-field">
-          <span class="f-label">Code</span><input
-            type="text"
-            bind:value={dCode}
-            data-testid="form-code"
-          />
-        </label>
-      </div>
-      <div class="f-field" role="group" aria-label="Wheelchair boarding">
-        <span class="f-label">Wheelchair boarding</span>
-        <div class="f-chips">
-          <button
-            type="button"
-            aria-pressed={dWheelchair === "yes"}
+      <FieldRow>
+        <Field label="Name">
+          <input type="text" bind:value={dName} data-testid="form-name" />
+        </Field>
+        <Field label="Code">
+          <input type="text" bind:value={dCode} data-testid="form-code" />
+        </Field>
+      </FieldRow>
+      <Field group label="Wheelchair boarding">
+        <Chips>
+          <Chip
+            pressed={dWheelchair === "yes"}
             onclick={() => (dWheelchair = dWheelchair === "yes" ? "" : "yes")}
             data-testid="form-wheelchair-yes"
           >
             Yes
-          </button>
-          <button
-            type="button"
-            aria-pressed={dWheelchair === "no"}
+          </Chip>
+          <Chip
+            pressed={dWheelchair === "no"}
             onclick={() => (dWheelchair = dWheelchair === "no" ? "" : "no")}
             data-testid="form-wheelchair-no"
           >
             No
-          </button>
-        </div>
-      </div>
-      <div class="f-section">
-        <h3>Amenities</h3>
+          </Chip>
+        </Chips>
+      </Field>
+      <FormSection title="Amenities">
         {#each amenityNames as k (k)}
           <div class="amenity" data-testid="form-amenity-{k}">
             <span>{amenityWords(k)}</span>
-            <div class="f-chips">
-              <button
-                type="button"
-                aria-pressed={dAmenities[k] === "yes"}
+            <Chips>
+              <Chip
+                pressed={dAmenities[k] === "yes"}
                 onclick={() =>
                   (dAmenities[k] = dAmenities[k] === "yes" ? "" : "yes")}
                 data-testid="form-amenity-{k}-yes"
               >
                 There
-              </button>
-              <button
-                type="button"
-                aria-pressed={dAmenities[k] === "no"}
+              </Chip>
+              <Chip
+                pressed={dAmenities[k] === "no"}
                 onclick={() =>
                   (dAmenities[k] = dAmenities[k] === "no" ? "" : "no")}
                 data-testid="form-amenity-{k}-no"
               >
                 Not there
-              </button>
-            </div>
+              </Chip>
+            </Chips>
           </div>
         {/each}
-      </div>
+      </FormSection>
     {/if}
 
     {#if requests.length && !fixing}
-      <label class="f-field">
-        <span class="f-label">Related request</span>
+      <Field label="Related request">
         <select bind:value={request} data-testid="form-request">
           <option value="">None</option>
           {#each requests as r (r.id)}<option value={r.id}>
               {r.id} · {r.job}
             </option>{/each}
         </select>
-      </label>
+      </Field>
     {/if}
-    <label class="f-field">
-      <span class="f-label">Notes</span>
+    <Field label="Notes">
       <input
         type="text"
         bind:value={note}
         placeholder="Optional"
         data-testid="form-note"
       />
-    </label>
+    </Field>
 
-    <div class="f-summary" data-testid="change-summary">
+    <Notice data-testid="change-summary">
       <p><strong>{summary}</strong></p>
       {#if scheduleNote}<p class="muted">{scheduleNote}</p>{/if}
-    </div>
-    {#if unchanged}<p class="f-hint" data-testid="form-unchanged">
+    </Notice>
+    {#if unchanged}<p class="muted" data-testid="form-unchanged">
         No changes to save.
       </p>{/if}
     {#if fixing && removing}
-      <div class="f-summary confirm" data-testid="fix-confirm">
+      <Notice tone="bad" data-testid="fix-confirm">
         <p>
           <strong>Delete this event?</strong> Only for an event entered by mistake.
         </p>
         <div class="row">
-          <button
-            type="button"
-            class="danger"
+          <Button
+            variant="danger"
             disabled={busy}
             onclick={() =>
               oncorrect(
@@ -416,61 +397,56 @@
             data-testid="fix-remove-yes"
           >
             Delete
-          </button>
-          <button type="button" onclick={() => (removing = false)}>Back</button>
+          </Button>
+          <Button onclick={() => (removing = false)}>Back</Button>
         </div>
-      </div>
+      </Notice>
     {/if}
   {/if}
 
   {#snippet actions()}
     {#if fixing}
-      <button
-        type="button"
+      <Button
         disabled={busy || removing}
         onclick={() => (removing = true)}
         data-testid="fix-remove"
       >
         Delete event
-      </button>
+      </Button>
     {/if}
     <span class="grow"></span>
-    <button type="button" onclick={onclose}>Cancel</button>
-    {#if chosen !== ""}<button
-        type="button"
-        class="primary"
+    <Button onclick={onclose}>Cancel</Button>
+    {#if chosen !== ""}<Button
+        variant="primary"
         disabled={!ready}
         onclick={save}
         data-testid="form-save"
       >
         Save
-      </button>{/if}
+      </Button>{/if}
   {/snippet}
 </TaskFrame>
 
 <style>
   .lead {
-    margin-bottom: 1rem;
+    color: var(--muted);
+    margin: 0 0 var(--space-4);
+  }
+  .point {
+    margin: 0 0 var(--space-4);
   }
   .amenity {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--space-2);
     flex-wrap: wrap;
-    padding: 0.25rem 0;
+    padding: var(--space-1) 0;
     border-bottom: 1px solid var(--line);
-  }
-  .confirm {
-    border: 1px solid var(--bad);
   }
   .row {
     display: flex;
-    gap: 0.4rem;
-    margin-top: 0.4rem;
-  }
-  .danger {
-    color: var(--bad);
-    border-color: var(--bad);
+    gap: var(--space-1);
+    margin-top: var(--space-1);
   }
 </style>

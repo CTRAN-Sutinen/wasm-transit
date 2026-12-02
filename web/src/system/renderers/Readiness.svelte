@@ -3,6 +3,7 @@
   import type { NetworkError } from "../../types/NetworkError";
   import type { NetworkWarning } from "../../types/NetworkWarning";
   import { clock, issueWords } from "./designFormat";
+  import Button from "../primitives/Button.svelte";
 
   let {
     issues,
@@ -54,23 +55,24 @@
 <section class="panel" aria-label="Ready to publish?" data-testid="readiness">
   <header>
     <h2>Ready to publish?</h2>
-    <button
-      type="button"
-      class="quiet"
-      onclick={onexport}
-      disabled={!framed}
-      data-testid="export"
-    >
-      Export GTFS
-    </button>
-    <button
-      type="button"
-      onclick={onpublish}
-      disabled={!framed}
-      data-testid="publish"
-    >
-      Publish
-    </button>
+    <span class="actions">
+      <Button
+        variant="quiet"
+        onclick={onexport}
+        disabled={!framed}
+        data-testid="export"
+      >
+        Export GTFS
+      </Button>
+      <Button
+        variant="primary"
+        onclick={onpublish}
+        disabled={!framed}
+        data-testid="publish"
+      >
+        Publish
+      </Button>
+    </span>
     {@render signin?.()}
   </header>
   {#if issues.length}
@@ -101,23 +103,22 @@
           <strong>{w.kind}</strong>
           <div class="muted">{w.detail}</div>
           {#if onblock && blockOf(issue)}
-            <button
-              type="button"
-              class="fix"
-              onclick={() => onblock?.(blockOf(issue)!)}
-            >
-              Open block {blockOf(issue)}
-            </button>
+            <div class="fix">
+              <Button size="sm" onclick={() => onblock?.(blockOf(issue)!)}>
+                Open block {blockOf(issue)}
+              </Button>
+            </div>
           {/if}
           {#if h}
-            <button
-              type="button"
-              class="fix"
-              onclick={() => onhold?.(h.trip, h.until)}
-              title="Moves trip {h.trip} alone; it keeps its running time and its block. Later trips of the block may then need the same."
-            >
-              Hold trip {h.trip} until {clock(h.until)}
-            </button>
+            <div class="fix">
+              <Button
+                size="sm"
+                onclick={() => onhold?.(h.trip, h.until)}
+                title="Moves trip {h.trip} alone; it keeps its running time and its block. Later trips of the block may then need the same."
+              >
+                Hold trip {h.trip} until {clock(h.until)}
+              </Button>
+            </div>
           {/if}
         </div>
       </li>
@@ -187,40 +188,24 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: center;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
-  header button:first-of-type {
+  .actions {
     margin-left: auto;
-  }
-  header button.quiet {
-    background: transparent;
-    color: var(--text);
-  }
-  header button {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.3rem 0.8rem;
-    border-radius: 6px;
-    border: 1px solid var(--text);
-    background: var(--text);
-    color: var(--surface);
-    cursor: pointer;
-  }
-  header button:disabled {
-    opacity: 0.4;
-    cursor: default;
+    display: flex;
+    gap: var(--space-2);
   }
   ul {
     list-style: none;
@@ -232,10 +217,10 @@
   li {
     display: grid;
     grid-template-columns: 1.4rem 1fr;
-    gap: 0.6rem;
-    padding: 0.55rem 0.9rem;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   li strong {
     display: inline-block;
@@ -250,7 +235,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     font-weight: 700;
     color: #fff;
   }
@@ -265,38 +250,26 @@
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .pad {
     margin: 0;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
   }
   .gate {
     margin: 0;
-    padding: 0.55rem 0.9rem;
-    font-size: 0.82rem;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--type-sm);
     border-bottom: 1px solid var(--line);
     color: var(--bad);
     background: color-mix(in srgb, var(--bad) 7%, var(--surface));
   }
   .fix {
-    margin-top: 0.35rem;
-    font: inherit;
-    font-size: 0.78rem;
-    padding: 0.15rem 0.55rem;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
-  }
-  .fix:hover {
-    border-color: var(--accent);
-    color: var(--accent);
+    margin-top: var(--space-1);
   }
   .refused {
     color: var(--bad);
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
   }
   .gate.soft {
     color: var(--warn);

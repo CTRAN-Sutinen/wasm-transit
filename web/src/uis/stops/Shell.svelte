@@ -54,6 +54,7 @@
   import SignInControl from "../../system/frame/SignInControl.svelte";
   import { signin, signIn, signOut } from "../../signin.svelte";
   import Combobox from "../../system/primitives/Combobox.svelte";
+  import Button from "../../system/primitives/Button.svelte";
   import Unavailable from "../../system/renderers/Unavailable.svelte";
   import {
     STATUS_COLORS,
@@ -206,9 +207,7 @@
         }}
       />
     </div>
-    <button
-      type="button"
-      class="new"
+    <Button
       disabled={st.busy || task === "new"}
       onclick={() => {
         void openStop("").then(() => startTask("new"));
@@ -216,7 +215,7 @@
       data-testid="new-stop-start"
     >
       New stop
-    </button>
+    </Button>
     <SignInControl
       available={signin.available}
       name={signin.name}
@@ -271,27 +270,25 @@
             {/each}
           </div>
           {#if st.nearby}
-            <button type="button" onclick={clearNear} data-testid="near-clear">
+            <Button onclick={clearNear} data-testid="near-clear">
               All stops
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={st.locating}
               onclick={nearMe}
               data-testid="near-again"
             >
               Refresh
-            </button>
+            </Button>
           {:else}
-            <button
-              type="button"
+            <Button
               class="near-me"
               disabled={st.locating}
               onclick={nearMe}
               data-testid="near-me"
             >
               {st.locating ? "Locating…" : "Nearby stops"}
-            </button>
+            </Button>
           {/if}
           <div class="mode" role="group" aria-label="Show as">
             <button
@@ -382,13 +379,9 @@
             "The stop's requests",
           )}{:else}<p class="pad muted">
             Reading request {st.request}…
-            <button
-              type="button"
-              class="f-link"
-              onclick={() => openRequest("")}
-            >
+            <Button variant="link" onclick={() => openRequest("")}>
               Back to the stop
-            </button>
+            </Button>
           </p>{/if}
       {:else}
         {#key screen + st.request + task}
@@ -662,11 +655,11 @@
     background: transparent;
     border-color: var(--muted);
   }
-  .tools > button {
+  .tools > :global(.btn) {
     min-height: 2rem;
     padding: 0 0.8rem;
   }
-  .near-me {
+  .tools > :global(.near-me) {
     font-weight: 600;
   }
   .mode {
@@ -726,7 +719,7 @@
       border-top: 1px solid var(--line);
       overflow: visible;
     }
-    .near-me {
+    .tools > :global(.near-me) {
       flex: 1;
       min-height: 2.9rem !important;
     }

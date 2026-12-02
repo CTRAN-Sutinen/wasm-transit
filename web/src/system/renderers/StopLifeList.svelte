@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { StopOn } from "../../types/StopOn";
   import { STATUS_COLORS, STATUS_WORDS } from "./stopWords";
+  import Button from "../primitives/Button.svelte";
 
   let {
     stops,
@@ -57,7 +58,7 @@
     {/each}
   </ul>
   {#if stops.length > limit}
-    <button type="button" onclick={() => (limit += 200)}>Show more</button>
+    <Button onclick={() => (limit += 200)}>Show more</Button>
   {/if}
 </section>
 
@@ -101,7 +102,7 @@
   .far {
     font-variant-numeric: tabular-nums;
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .line {
     flex-basis: 100%;
@@ -111,7 +112,7 @@
     padding-left: 1.1rem;
   }
   .status {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .status.suspended,
   .status.retired {
@@ -119,7 +120,7 @@
   }
   .note {
     flex-basis: 100%;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     padding-left: 1.1rem;
   }
   @media (pointer: coarse) {

@@ -128,29 +128,29 @@
   .groups {
     min-height: 0;
     overflow: auto;
-    padding: 0.4rem 1rem;
+    padding: var(--space-2) var(--space-4);
   }
   .alerts {
-    padding: 0.6rem 1rem;
+    padding: var(--space-2) var(--space-4);
     border-top: 1px solid var(--line);
     max-height: 28vh;
     overflow: auto;
   }
   .feed {
     display: grid;
-    gap: 0.6rem;
+    gap: var(--space-2);
     max-width: 40rem;
-    margin: 2rem auto;
-    padding: 0 1rem;
+    margin: var(--space-4) auto;
+    padding: 0 var(--space-4);
     color: var(--muted);
   }
   .note {
-    margin: 0 0 0.4rem;
+    margin: 0 0 var(--space-2);
     color: var(--muted);
     font-size: clamp(0.8rem, 2vh, 1.2rem);
   }
   .status {
-    padding: 1rem;
+    padding: var(--space-4);
     color: var(--muted);
     font-size: clamp(1rem, 3vh, 2rem);
   }
@@ -171,14 +171,14 @@
   .route .groups {
     display: grid;
     grid-auto-rows: minmax(10rem, 1fr);
-    gap: 1.5rem;
-    padding: 1rem 2rem;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-4);
   }
   .routes .groups {
     display: grid;
     grid-auto-rows: minmax(8rem, 1fr);
-    gap: 0.8rem;
-    padding: 0.8rem 1rem;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
   }
   .route .slot,
   .routes .slot {

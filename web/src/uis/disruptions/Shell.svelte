@@ -51,6 +51,7 @@
   import RouteStopSearch from "../../system/renderers/RouteStopSearch.svelte";
   import DispatchBoard from "../../system/renderers/DispatchBoard.svelte";
   import DisruptionDetail from "../../system/renderers/DisruptionDetail.svelte";
+  import CloseButton from "../../system/primitives/CloseButton.svelte";
   import SignInControl from "../../system/frame/SignInControl.svelte";
   import Unavailable from "../../system/renderers/Unavailable.svelte";
   import { dateText } from "../../system/renderers/disruptionsFormat";
@@ -316,14 +317,9 @@
           aria-label="Preview"
           data-testid="preview-dialog"
         >
-          <button
-            type="button"
-            class="close"
-            aria-label="Close"
-            onclick={() => openPreview(false)}
-          >
-            ×
-          </button>
+          <div class="close">
+            <CloseButton label="Close" onclick={() => openPreview(false)} />
+          </div>
           <AlertPreview
             stop={dz.previewStop}
             board={dz.preview}
@@ -354,26 +350,26 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.5rem 1rem;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
     border-bottom: 1px solid var(--line);
   }
   .name {
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
   }
   .when {
     color: var(--muted);
   }
   .views {
     display: flex;
-    gap: 0.25rem;
-    margin-left: 1rem;
+    gap: var(--space-1);
+    margin-left: var(--space-4);
   }
   .views button {
     border: 0;
     background: none;
-    padding: 0.4rem 0.8rem;
-    border-radius: 6px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     cursor: pointer;
     font: inherit;
     color: var(--muted);
@@ -385,7 +381,7 @@
   }
   .live {
     margin-left: auto;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     color: var(--ok);
   }
   .live.off {
@@ -396,8 +392,8 @@
   }
   .status {
     margin: 0;
-    padding: 0.35rem 1rem;
-    font-size: 0.85rem;
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--type-sm);
     background: var(--hover);
   }
   .status.alert {
@@ -428,31 +424,26 @@
     max-height: 85vh;
     overflow: auto;
     background: var(--surface);
-    border-radius: 10px;
-    padding: 2.2rem 1.2rem 1.2rem;
+    border-radius: var(--radius-lg);
+    padding: 2.2rem var(--space-4) var(--space-4);
   }
   .close {
     position: absolute;
-    top: 0.5rem;
-    right: 0.6rem;
-    border: 0;
-    background: none;
-    font-size: 1.3rem;
-    cursor: pointer;
-    color: var(--muted);
+    top: var(--space-2);
+    right: var(--space-2);
   }
   .side {
     overflow: auto;
-    padding: 1rem;
+    padding: var(--space-4);
     border-left: 1px solid var(--line);
   }
   .panel {
     overflow: auto;
-    padding: 1rem;
+    padding: var(--space-4);
     border-right: 1px solid var(--line);
   }
   .gap {
-    height: 0.9rem;
+    height: var(--space-3);
   }
   .map {
     position: relative;

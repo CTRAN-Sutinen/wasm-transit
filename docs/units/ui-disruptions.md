@@ -12,6 +12,37 @@ them. The page stays one workspace for dispatch,
 communications, and customer service until it is clearly overloaded
 (D-209).
 
+## Dispatch
+
+Dispatch works in CAD/AVL, which produces the live feed, so a tab that
+repeats the feed gives them nothing. The tab answers what dispatch
+needs to tell the rest of the agency and riders, and what dispatch
+knows that the feed does not carry yet (D-213, 2026-12-02).
+
+- **Without an alert** comes first: the gap list (disruptions
+  `gaps`), the same list the Alerts tab shows. Each row has Start
+  alert and Add note.
+- **Cancel trips.** One trip, several trips, or a block from a time
+  on. Each is an ordinary trip cancel in the edit document (divert
+  `cancel`, which the page does not link yet). A block cancel is a new
+  divert op that writes one trip cancel for each trip of the block
+  that starts at or after the time, in one log entry. The reason is a
+  note, not a new field. The library op and its law tests come first.
+- The feed's cancels and dispatch's cancels stay listed by source,
+  with no merge rule. The page keeps nothing of a feed cancel after the
+  feed drops it.
+- **Notes about more things.** `NoteTarget` gains a route, a block,
+  and the day, with the notes kind's version and schema lock moved
+  (`docs/FORMATS.md`).
+- **Late now leaves Dispatch.** The route view in Status keeps each
+  bus's adherence. QAF-127 goes with it.
+- Detours stay as below.
+
+The block-cancel op and the note targets do not touch `web/`. The page
+work changes `system/renderers/DispatchBoard.svelte`, so it waits
+until the UI system work (`docs/units/ui-system.md`) leaves
+`web/src/system/`.
+
 ## Questions left
 
 4. Where does this detour go: which stops does it skip, and what
@@ -72,6 +103,9 @@ server does not answer.
 
 ## Done when
 
+- Dispatch is the tab above: the gap list first, trip and block
+  cancels written to the edit document, notes on a route, a block, and
+  the day, and no late list.
 - The failure table is written, and the page meets each row.
 - Questions 4, 5, and 8 are answered on the page, or 8 is decided
   out of scope.
@@ -79,6 +113,6 @@ server does not answer.
   log's "Created" and "Last edited".
 - `e2e/ui-disruptions.spec.mjs` covers each, and a dogfood session on
   C-TRAN walks every control: a dispatcher draws a detour, writes its
-  alert, and notes a cancelled trip; a communications writer writes an
+  alert, cancels a block for the afternoon, and notes a cancelled trip; a communications writer writes an
   alert from a template; customer service reads all three without
   signing in.

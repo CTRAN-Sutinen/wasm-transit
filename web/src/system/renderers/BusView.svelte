@@ -3,7 +3,9 @@
   import type { TripProgress } from "../../types/TripProgress";
   import type { DirectoryStop } from "../../types/cap_directory/DirectoryStop";
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
+  import Button from "../primitives/Button.svelte";
   import { clock, routeColor, statusText, statusTone } from "./rideFormat";
+  import RouteBadge from "./RouteBadge.svelte";
 
   let {
     vehicle,
@@ -57,7 +59,7 @@
   <header>
     <button class="back" onclick={onback} aria-label="back">‹</button>
     {#if vehicle?.route_name}<span class="badge">
-        {vehicle.route_name}
+        <RouteBadge name={vehicle.route_name} color={route?.color ?? null} />
       </span>{/if}
     <div class="title">
       <h2>
@@ -88,12 +90,12 @@
       </label>
     </div>
     {#if vehicle.route}
-      <button
-        class="link"
+      <Button
+        variant="link"
         onclick={() => vehicle?.route && onroute(vehicle.route)}
       >
         See this route’s stops ›
-      </button>
+      </Button>
     {/if}
 
     {#if !vehicle.trip}
@@ -150,17 +152,17 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .back {
     border: 0;
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     width: 2.25rem;
     height: 2.25rem;
-    font-size: 1.6rem;
+    font-size: var(--type-xl);
     line-height: 1;
     flex: none;
   }
@@ -168,20 +170,13 @@
     background: var(--hover);
   }
   .badge {
-    min-width: 2.8rem;
-    padding: 0.2rem 0.45rem;
-    border-radius: 8px;
-    text-align: center;
-    font-weight: 750;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
     flex: none;
   }
   .title {
     min-width: 0;
   }
   h2 {
-    font-size: 1.1rem;
+    font-size: var(--type-lg);
     margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -189,18 +184,18 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .state {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0.7rem 0 0.2rem;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 var(--space-1);
   }
   .status {
     font-weight: 750;
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
   }
   .ok {
     color: var(--ok);
@@ -215,26 +210,16 @@
     color: var(--muted);
   }
   .follow {
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     display: flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     align-items: center;
-    cursor: pointer;
-  }
-  .link {
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    padding: 0;
     cursor: pointer;
   }
   .line {
     list-style: none;
-    margin: 0.8rem 0 0;
+    margin: var(--space-3) 0 0;
     padding: 0;
     position: relative;
   }
@@ -282,16 +267,16 @@
     width: 100%;
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--space-2);
     border: 0;
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 0.88rem;
-    padding: 0.32rem 0.3rem;
+    font-size: var(--type-md);
+    padding: var(--space-1);
     cursor: pointer;
     text-align: left;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
   }
   .line button:hover {
     background: var(--hover);
@@ -315,24 +300,24 @@
   .t s {
     color: var(--muted);
     font-weight: 400;
-    margin-left: 0.35rem;
-    font-size: 0.8rem;
+    margin-left: var(--space-1);
+    font-size: var(--type-sm);
   }
   .quiet {
     color: var(--muted);
-    margin: 0.8rem 0;
+    margin: var(--space-3) 0;
   }
   .off {
     color: var(--bad);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .skeleton {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
   }
   .skeleton span {
     height: 2rem;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 </style>

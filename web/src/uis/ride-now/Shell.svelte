@@ -44,6 +44,8 @@
   import RouteList from "../../system/renderers/RouteList.svelte";
   import RouteView from "../../system/renderers/RouteView.svelte";
   import BusView from "../../system/renderers/BusView.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Field from "../../system/primitives/Field.svelte";
 
   const FOUND = 25;
   const alerts = $derived(ride.live?.live.alerts ?? []);
@@ -246,22 +248,23 @@
         </header>
 
         {#if !ride.feed && !ride.busy}
-          <label class="feed">
-            <span>Load the agency’s GTFS feed to begin</span>
-            <input
-              type="file"
-              accept=".zip"
-              aria-label="Agency GTFS zip"
-              onchange={async (e) => {
-                const f = e.currentTarget.files?.[0];
-                if (f)
-                  await loadFeedBytes(
-                    new Uint8Array(await f.arrayBuffer()),
-                    f.name,
-                  );
-              }}
-            />
-          </label>
+          <div class="feed">
+            <Field label="Load the agency’s GTFS feed to begin">
+              <input
+                type="file"
+                accept=".zip"
+                aria-label="Agency GTFS zip"
+                onchange={async (e) => {
+                  const f = e.currentTarget.files?.[0];
+                  if (f)
+                    await loadFeedBytes(
+                      new Uint8Array(await f.arrayBuffer()),
+                      f.name,
+                    );
+                }}
+              />
+            </Field>
+          </div>
         {:else if ride.busy && !ride.feed}
           <div class="loading"><span></span> Loading the network…</div>
         {:else}
@@ -279,7 +282,7 @@
             onclose={clearFound}
           />
           <div class="actions">
-            <button class="cta" onclick={() => show("trip")}>
+            <Button variant="primary" onclick={() => show("trip")}>
               <svg
                 viewBox="0 0 24 24"
                 width="18"
@@ -302,8 +305,8 @@
                 />
               </svg>
               Get directions
-            </button>
-            <button class="cta second" onclick={showRoutes}>
+            </Button>
+            <Button onclick={showRoutes}>
               <svg
                 viewBox="0 0 24 24"
                 width="18"
@@ -333,7 +336,7 @@
                 />
               </svg>
               Routes
-            </button>
+            </Button>
           </div>
           <p class="tip">Tap any bus on the map to see where it’s going.</p>
 
@@ -346,21 +349,25 @@
               </h2>
               <span class="links">
                 {#if ride.walking && ride.near && !ride.near.mine}
-                  <button
-                    class="link"
+                  <Button
+                    variant="link"
                     onclick={directionsToSpot}
                     data-testid="directions-here"
                   >
                     Directions here
-                  </button>
+                  </Button>
                 {/if}
-                <button class="link" onclick={locate} disabled={ride.locating}>
+                <Button
+                  variant="link"
+                  onclick={locate}
+                  disabled={ride.locating}
+                >
                   {ride.locating
                     ? "Locating…"
                     : ride.near?.mine
                       ? "Update"
                       : "Use my location"}
-                </button>
+                </Button>
               </span>
             </div>
             {#if ride.nearby}
@@ -597,7 +604,7 @@
     top: 0.9rem;
     right: 0.9rem;
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: flex-start;
     z-index: 3;
   }
@@ -605,9 +612,9 @@
     border: 0;
     cursor: pointer;
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-weight: 700;
-    padding: 0.4rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
     border-radius: 999px;
     background: var(--warn);
     color: var(--on-accent);
@@ -634,15 +641,15 @@
   .body {
     flex: 1;
     overflow-y: auto;
-    padding: 1.1rem 1.1rem 1.4rem;
+    padding: var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .brand h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: var(--type-xl);
     letter-spacing: -0.01em;
   }
   .brand p {
@@ -651,7 +658,7 @@
   }
   .group {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .group-head {
     display: flex;
@@ -659,7 +666,7 @@
     justify-content: space-between;
   }
   .group h2 {
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--muted);
@@ -667,39 +674,26 @@
   }
   .links {
     display: flex;
-    gap: 0.9rem;
-  }
-  .link {
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 0;
-    min-height: 1.5rem;
-    display: inline-flex;
-    align-items: center;
+    gap: var(--space-3);
   }
   .quiet {
     color: var(--muted);
-    font-size: 0.88rem;
+    font-size: var(--type-md);
     margin: 0;
     line-height: 1.45;
   }
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   .chip-btn {
     border: 1px solid var(--line);
     background: var(--surface);
     color: var(--text);
     font: inherit;
-    font-size: 0.82rem;
-    padding: 0.3rem 0.7rem;
+    font-size: var(--type-sm);
+    padding: var(--space-1) var(--space-3);
     border-radius: 999px;
     cursor: pointer;
     max-width: 100%;
@@ -711,52 +705,20 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  .cta {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    border: 0;
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
-    font-weight: 700;
-    padding: 0.65rem 0.9rem;
-    border-radius: 12px;
-    cursor: pointer;
-    margin-top: -0.4rem;
-  }
-  .cta:hover {
-    filter: brightness(1.08);
-  }
   .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin-top: -0.4rem;
-  }
-  .actions .cta {
-    margin-top: 0;
-    justify-content: center;
-  }
-  .cta.second {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--line);
-  }
-  .cta.second:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    filter: none;
   }
   .tip {
     margin: -0.4rem 0 0;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .feed {
     display: grid;
-    gap: 0.4rem;
-    padding: 1rem;
+    padding: var(--space-4);
     border: 2px dashed var(--line);
     border-radius: 14px;
     color: var(--muted);
@@ -764,7 +726,7 @@
   .loading {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--space-2);
     color: var(--muted);
   }
   .loading span {
@@ -787,21 +749,21 @@
   .sub-head {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   .sub-head h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
   }
   .back {
     border: 0;
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     width: 2.25rem;
     height: 2.25rem;
-    font-size: 1.6rem;
+    font-size: var(--type-xl);
     line-height: 1;
   }
   .back:hover {
@@ -809,11 +771,11 @@
   }
   .status {
     margin: 0;
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     color: var(--muted);
-    padding: 0.5rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
     background: var(--hover);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 
   @media (max-width: 760px) {
@@ -839,7 +801,7 @@
       place-items: center;
       border: 0;
       background: none;
-      padding: 0.5rem 0 0.1rem;
+      padding: var(--space-2) 0 0.1rem;
       min-height: 1.75rem;
       cursor: pointer;
     }
@@ -850,7 +812,7 @@
       background: var(--line);
     }
     .body {
-      padding-top: 0.4rem;
+      padding-top: var(--space-2);
     }
     .corner {
       top: 0.6rem;

@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Event } from "../../types/Event";
   import { EVENT_WORDS } from "./stopWords";
+  import Button from "../primitives/Button.svelte";
+  import Table from "../primitives/Table.svelte";
 
   let {
     feed,
@@ -53,28 +55,26 @@
         </span>
       </h2>
       {#if feed.recorded.length}
-        <table>
-          <thead><tr><th>Stop</th><th>Change</th><th>Effective</th></tr></thead>
-          <tbody>
-            {#each feed.recorded as a, i (i)}
-              <tr>
-                <td>
-                  <button
-                    type="button"
-                    class="link"
-                    onclick={() => onstop(a.stop)}
-                  >
-                    {a.stop}
-                  </button>
-                </td><td>{a.stop} {what(a.event)}, from {a.event.on}</td><td
-                  class="num"
-                >
-                  {a.event.on}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <Table>
+          <table>
+            <thead>
+              <tr><th>Stop</th><th>Change</th><th>Effective</th></tr>
+            </thead>
+            <tbody>
+              {#each feed.recorded as a, i (i)}
+                <tr>
+                  <td>
+                    <Button variant="link" onclick={() => onstop(a.stop)}>
+                      {a.stop}
+                    </Button>
+                  </td><td>{a.stop} {what(a.event)}, from {a.event.on}</td><td>
+                    {a.event.on}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </Table>
       {:else}<p class="muted">None.</p>{/if}
       <h2>
         In service, not in the feed <span class="n">
@@ -88,9 +88,9 @@
       {#if feed.unlisted.length}
         <ul class="stops">
           {#each feed.unlisted as s (s)}<li>
-              <button type="button" class="link" onclick={() => onstop(s)}>
+              <Button variant="link" onclick={() => onstop(s)}>
                 {s}
-              </button>
+              </Button>
             </li>{/each}
         </ul>
       {:else}<p class="muted">None.</p>{/if}
@@ -102,9 +102,9 @@
       {#if feed.unapplied.length}
         <ul class="stops">
           {#each feed.unapplied as s (s)}<li>
-              <button type="button" class="link" onclick={() => onstop(s)}>
+              <Button variant="link" onclick={() => onstop(s)}>
                 {s}
-              </button>
+              </Button>
             </li>{/each}
         </ul>
       {:else}<p class="muted">None.</p>{/if}
@@ -120,24 +120,24 @@
     min-height: 0;
   }
   .bar {
-    padding: 0.9rem 1.6rem;
+    padding: var(--space-3) 1.6rem;
     border-bottom: 1px solid var(--line);
   }
   h1 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: var(--type-xl);
   }
   .bar p {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
   }
   .scroll {
     overflow: auto;
-    padding: 1rem 1.6rem 2rem;
+    padding: var(--space-4) 1.6rem 2rem;
     max-width: 70rem;
   }
   h2 {
-    font-size: 1rem;
-    margin: 1.2rem 0 0.5rem;
+    font-size: var(--type-md);
+    margin: var(--space-4) 0 var(--space-2);
   }
   h2:first-child {
     margin-top: 0;
@@ -145,30 +145,18 @@
   .n {
     color: var(--muted);
     font-weight: 400;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .small {
-    font-size: 0.82rem;
-    margin: 0 0 0.5rem;
+    font-size: var(--type-sm);
+    margin: 0 0 var(--space-2);
   }
   table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.92rem;
   }
   th {
     text-align: left;
     color: var(--muted);
-    font-size: 0.82rem;
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid var(--line);
-  }
-  td {
-    padding: 0.45rem 0.6rem;
-    border-bottom: 1px solid var(--line);
-  }
-  .num {
-    font-variant-numeric: tabular-nums;
   }
   .stops {
     list-style: none;
@@ -176,15 +164,6 @@
     margin: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 0.9rem;
-  }
-  .link {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--accent);
-    cursor: pointer;
-    text-decoration: underline;
-    font: inherit;
+    gap: var(--space-1) var(--space-3);
   }
 </style>

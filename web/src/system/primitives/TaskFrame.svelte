@@ -98,7 +98,7 @@
   .task.card {
     height: auto;
     border: 1px solid var(--accent);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
   }
   .task.card .body {
@@ -107,8 +107,8 @@
   header {
     display: flex;
     align-items: flex-start;
-    gap: 0.6rem;
-    padding: 0.8rem 0.9rem 0.5rem;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-3) var(--space-2);
     border-bottom: 1px solid var(--line);
   }
   .titles {
@@ -117,16 +117,16 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
   }
   .sub {
-    margin: 0.15rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .tools {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   .close {
     flex: none;
@@ -134,9 +134,9 @@
   .steps {
     list-style: none;
     margin: 0;
-    padding: 0.45rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     display: flex;
-    gap: 0.25rem;
+    gap: var(--space-1);
     overflow-x: auto;
     border-bottom: 1px solid var(--line);
     scrollbar-width: none;
@@ -147,15 +147,15 @@
   .steps button {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--space-2);
     width: 100%;
-    padding: 0.25rem 0.4rem;
+    padding: var(--space-1) var(--space-2);
     border: 0;
     border-bottom: 3px solid var(--line);
     background: none;
     color: var(--muted);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     cursor: pointer;
     white-space: nowrap;
     border-radius: 0;
@@ -179,7 +179,7 @@
     height: 1.25rem;
     border-radius: 50%;
     background: var(--hover);
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
   }
   .now .n {
     background: var(--accent);
@@ -187,15 +187,15 @@
   }
   .body {
     overflow: auto;
-    padding: 0.9rem;
+    padding: var(--space-3);
     min-height: 0;
   }
   footer {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
@@ -204,23 +204,10 @@
   }
   .problems {
     flex-basis: 100%;
-    margin: 0 0 0.2rem;
+    margin: 0 0 var(--space-1);
     padding-left: 1.1rem;
     color: var(--bad);
-    font-size: 0.88rem;
-  }
-  footer :global(button) {
-    min-height: 2.4rem;
-    padding: 0 1rem;
-  }
-  footer :global(button.primary) {
-    background: var(--accent);
-    color: var(--surface);
-    border-color: var(--accent);
-    font-weight: 600;
-  }
-  footer :global(button.primary:disabled) {
-    opacity: 0.5;
+    font-size: var(--type-md);
   }
   .steps.many li:not(.now) .label {
     display: none;
@@ -239,7 +226,6 @@
       flex: 0 0 auto;
     }
     footer :global(button) {
-      min-height: 2.9rem;
       flex: 1;
     }
   }

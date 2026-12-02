@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { StopWait } from "../../types/StopWait";
   import { clock } from "./designFormat";
+  import Button from "../primitives/Button.svelte";
+  import Table from "../primitives/Table.svelte";
 
   let {
     waits,
@@ -28,35 +30,33 @@
     <p class="muted pad">No stop has a wait to read.</p>
   {:else}
     <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Stop</th><th>Longest wait</th><th>From</th><th>Departures</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each waits as w (w.stop_id)}
+      <Table scroll={false}>
+        <table>
+          <thead>
             <tr>
-              <td>
-                <button
-                  type="button"
-                  class="link"
-                  onclick={() => onstop(w.stop_id)}
-                >
-                  {w.name || w.stop_id}
-                </button>
-              </td>
-              <td>{m(w.longest_wait_secs)} min</td>
-              <td>
-                {clock(w.wait_from_secs)}–{clock(
-                  w.wait_from_secs + w.longest_wait_secs,
-                )}
-              </td>
-              <td>{w.departures}</td>
+              <th>Stop</th><th>Longest wait</th><th>From</th><th>Departures</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each waits as w (w.stop_id)}
+              <tr>
+                <td>
+                  <Button variant="link" onclick={() => onstop(w.stop_id)}>
+                    {w.name || w.stop_id}
+                  </Button>
+                </td>
+                <td>{m(w.longest_wait_secs)} min</td>
+                <td>
+                  {clock(w.wait_from_secs)}–{clock(
+                    w.wait_from_secs + w.longest_wait_secs,
+                  )}
+                </td>
+                <td>{w.departures}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </Table>
     </div>
   {/if}
 </section>
@@ -65,58 +65,32 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   header {
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: var(--space-1);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
   }
   .pad {
     margin: 0;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
   }
   .scroll {
     max-height: 16rem;
     overflow: auto;
   }
   table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
-  }
-  th,
-  td {
-    text-align: left;
-    padding: 0.3rem 0.9rem;
-    border-bottom: 1px solid var(--line);
-  }
-  th {
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 0.7rem;
-    position: sticky;
-    top: 0;
-    background: var(--surface);
-  }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    cursor: pointer;
-    font: inherit;
-    text-align: left;
   }
 </style>

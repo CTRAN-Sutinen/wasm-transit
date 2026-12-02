@@ -2,6 +2,8 @@
   import type { BusTrip } from "../../types/BusTrip";
   import { timeText } from "./disruptionsFormat";
   import { delayText, statusText, statusTone } from "./rideFormat";
+  import Table from "../primitives/Table.svelte";
+  import RouteBadge from "./RouteBadge.svelte";
 
   let {
     trip,
@@ -26,13 +28,7 @@
       ‹
     </button>
     {#if trip}
-      <span
-        class="badge"
-        style:--route={color}
-        style:--route-text={color ? "#fff" : null}
-      >
-        {trip.route_name ?? trip.route}
-      </span>
+      <RouteBadge name={trip.route_name ?? trip.route} {color} />
       <div class="title">
         <strong>
           {trip.vehicle
@@ -56,50 +52,52 @@
   {:else if !trip}
     <p class="muted">Reading the trip…</p>
   {:else}
-    <table data-testid="bus-stops">
-      <thead>
-        <tr>
-          <th>Stop</th>
-          <th>Scheduled</th>
-          <th>Expected</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each trip.stops as s, i (i)}
-          <tr
-            class:passed={next >= 0 && i < next}
-            class:next={i === next}
-            class:skipped={s.skipped}
-            data-next={i === next ? "" : undefined}
-          >
-            <td>
-              <button
-                type="button"
-                class="stop"
-                onclick={() =>
-                  onstop({ id: s.stop.id, label: s.stop.name ?? s.stop.id })}
-              >
-                {s.stop.name ?? s.stop.id}
-              </button>
-              {#if s.skipped}<span class="tag">Skipped</span>{/if}
-            </td>
-            <td class="t" class:tp={s.timepoint}>
-              {timeText(s.scheduled_departure)}
-            </td>
-            <td class="t">
-              {#if s.expected_secs != null}
-                {timeText(s.expected_secs)}
-                {#if delayText(s.delay_secs)}<span class="d">
-                    {delayText(s.delay_secs)}
-                  </span>{/if}
-              {:else}
-                <span class="muted">—</span>
-              {/if}
-            </td>
+    <Table scroll={false}>
+      <table data-testid="bus-stops">
+        <thead>
+          <tr>
+            <th>Stop</th>
+            <th>Scheduled</th>
+            <th>Expected</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each trip.stops as s, i (i)}
+            <tr
+              class:passed={next >= 0 && i < next}
+              class:next={i === next}
+              class:skipped={s.skipped}
+              data-next={i === next ? "" : undefined}
+            >
+              <td>
+                <button
+                  type="button"
+                  class="stop"
+                  onclick={() =>
+                    onstop({ id: s.stop.id, label: s.stop.name ?? s.stop.id })}
+                >
+                  {s.stop.name ?? s.stop.id}
+                </button>
+                {#if s.skipped}<span class="tag">Skipped</span>{/if}
+              </td>
+              <td class="t" class:tp={s.timepoint}>
+                {timeText(s.scheduled_departure)}
+              </td>
+              <td class="t">
+                {#if s.expected_secs != null}
+                  {timeText(s.expected_secs)}
+                  {#if delayText(s.delay_secs)}<span class="d">
+                      {delayText(s.delay_secs)}
+                    </span>{/if}
+                {:else}
+                  <span class="muted">—</span>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </Table>
   {/if}
 </section>
 
@@ -107,31 +105,22 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
   }
   .back {
     border: 0;
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     width: 2rem;
     height: 2rem;
-    font-size: 1.5rem;
+    font-size: var(--type-xl);
     line-height: 1;
   }
   .back:hover {
     background: var(--hover);
-  }
-  .badge {
-    min-width: 3rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 6px;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
-    font-weight: 700;
-    text-align: center;
   }
   .title {
     display: grid;
@@ -140,10 +129,10 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .status {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     font-weight: 600;
   }
   .status.ok {
@@ -158,21 +147,7 @@
   .status.sched {
     color: var(--muted);
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.88rem;
-  }
-  th {
-    text-align: left;
-    font-weight: 600;
-    color: var(--muted);
-    border-bottom: 1px solid var(--line);
-    padding: 0.25rem 0.3rem;
-  }
   td {
-    padding: 0.3rem;
-    border-bottom: 1px solid var(--line);
     vertical-align: top;
   }
   .t {
@@ -183,7 +158,7 @@
   }
   .d {
     display: block;
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     color: var(--warn);
   }
   tr.passed {
@@ -209,8 +184,8 @@
     text-decoration: underline;
   }
   .tag {
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     color: var(--bad);
-    margin-left: 0.3rem;
+    margin-left: var(--space-1);
   }
 </style>

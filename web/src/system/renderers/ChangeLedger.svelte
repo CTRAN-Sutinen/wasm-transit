@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ServiceTypeComparison } from "../../types/ServiceTypeComparison";
   import { change, count, fixed, mins } from "./designFormat";
+  import Button from "../primitives/Button.svelte";
 
   let {
     comparison,
@@ -28,8 +29,8 @@
       {baselineName ? `vs ${baselineName}` : "no baseline"}
     </span>
     <span class="undo">
-      <button type="button" onclick={onundo} disabled={!canUndo}>Undo</button>
-      <button type="button" onclick={onredo} disabled={!canRedo}>Redo</button>
+      <Button size="sm" onclick={onundo} disabled={!canUndo}>Undo</Button>
+      <Button size="sm" onclick={onredo} disabled={!canRedo}>Redo</Button>
     </span>
   </header>
   {#if !comparison}
@@ -76,46 +77,32 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .pad {
-    padding: 0.7rem 0.9rem;
+    padding: var(--space-3) var(--space-3);
     margin: 0;
   }
   .undo {
     margin-left: auto;
     display: flex;
-    gap: 0.3rem;
-  }
-  .undo button {
-    font: inherit;
-    font-size: 0.78rem;
-    padding: 0.15rem 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
-  }
-  .undo button:disabled {
-    opacity: 0.4;
-    cursor: default;
+    gap: var(--space-1);
   }
   ul {
     list-style: none;
@@ -125,9 +112,9 @@
     overflow-y: auto;
   }
   li {
-    padding: 0.5rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   li > button {
     font: inherit;
@@ -140,17 +127,17 @@
     cursor: pointer;
   }
   .tag {
-    font-size: 0.7rem;
-    padding: 0 0.3rem;
+    font-size: var(--type-sm);
+    padding: 0 var(--space-1);
     border: 1px solid var(--line);
-    border-radius: 4px;
-    margin-left: 0.3rem;
+    border-radius: var(--radius-sm);
+    margin-left: var(--space-1);
   }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.1rem 0.6rem;
-    margin: 0.3rem 0 0;
+    gap: 0.1rem var(--space-2);
+    margin: var(--space-1) 0 0;
     font-variant-numeric: tabular-nums;
   }
   dt {

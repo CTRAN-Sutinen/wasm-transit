@@ -1,7 +1,10 @@
 <script lang="ts">
-  import "../../system/primitives/forms.css";
   import TaskFrame from "../../system/primitives/TaskFrame.svelte";
   import Combobox from "../../system/primitives/Combobox.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Field from "../../system/primitives/Field.svelte";
+  import FieldRow from "../../system/primitives/FieldRow.svelte";
+  import Table from "../../system/primitives/Table.svelte";
 
   type StopOpt = {
     value: string;
@@ -176,39 +179,39 @@
   testid="new-route"
 >
   {#if step === 0}
-    <div class="f-pair">
-      <label class="f-field">
-        <span class="f-label">Route ID</span><input
+    <FieldRow>
+      <Field label="Route ID">
+        <input
           type="text"
           bind:value={id}
           placeholder="e.g. 099"
           data-testid="new-route-id"
         />
-      </label>
-      <label class="f-field">
-        <span class="f-label">Short name</span><input
+      </Field>
+      <Field label="Short name">
+        <input
           type="text"
           bind:value={name}
           placeholder="e.g. 99"
           data-testid="new-route-name"
         />
-      </label>
-    </div>
-    <label class="f-field">
-      <span class="f-label">Long name</span><input
+      </Field>
+    </FieldRow>
+    <Field label="Long name">
+      <input
         type="text"
         bind:value={longName}
         placeholder="e.g. Washougal/Camas/East Fourth Plain"
         data-testid="new-route-long-name"
       />
-    </label>
-    {#if idTaken}<p class="f-hint warn" data-testid="new-route-taken">
+    </Field>
+    {#if idTaken}<p class="hint warn" data-testid="new-route-taken">
         The plan already has route {id.trim()}.
       </p>{/if}
   {:else if step === 1}
     {#each [0, 1] as i (i)}
-      <fieldset class="f-field way" data-testid="new-route-way-{i}">
-        <legend class="f-label">
+      <fieldset class="way" data-testid="new-route-way-{i}">
+        <legend>
           {#if i === 0}Direction 1{:else}<label class="check">
               <input
                 type="checkbox"
@@ -218,9 +221,9 @@
             </label>{/if}
         </legend>
         {#if ways[i].on}
-          <div class="f-pair">
-            <label class="f-field">
-              <span class="f-label">Name</span><input
+          <FieldRow>
+            <Field label="Name">
+              <input
                 type="text"
                 bind:value={ways[i].name}
                 placeholder={i === 0
@@ -228,17 +231,17 @@
                   : "e.g. To Washougal"}
                 data-testid="new-route-way-{i}-name"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">End to end (min)</span><input
+            </Field>
+            <Field label="End to end (min)">
+              <input
                 type="text"
                 inputmode="numeric"
                 bind:value={ways[i].runMin}
                 placeholder="e.g. 40"
                 data-testid="new-route-way-{i}-run"
               />
-            </label>
-          </div>
+            </Field>
+          </FieldRow>
           {#if i === 1}
             <label class="check">
               <input
@@ -265,32 +268,29 @@
                 </span>
                 {#if !(i === 1 && ways[1].reversed)}
                   <span class="acts">
-                    <button
-                      type="button"
-                      class="f-link"
+                    <Button
+                      variant="link"
                       disabled={j === 0}
                       onclick={() => moveStop(i, j, -1)}
                       aria-label="Move {stopName(s)} up"
                     >
                       ↑
-                    </button>
-                    <button
-                      type="button"
-                      class="f-link"
+                    </Button>
+                    <Button
+                      variant="link"
                       disabled={j === wayStops(i).length - 1}
                       onclick={() => moveStop(i, j, 1)}
                       aria-label="Move {stopName(s)} down"
                     >
                       ↓
-                    </button>
-                    <button
-                      type="button"
-                      class="f-link"
+                    </Button>
+                    <Button
+                      variant="link"
                       onclick={() => dropStop(i, j)}
                       aria-label="Remove {stopName(s)}"
                     >
                       Remove
-                    </button>
+                    </Button>
                   </span>
                 {/if}
               </li>
@@ -317,130 +317,144 @@
     {/each}
   {:else}
     {#each live as i (i)}
-      <fieldset class="f-field" data-testid="new-route-trips-{i}">
-        <legend class="f-label">{ways[i].name || `Direction ${i + 1}`}</legend>
-        <table class="trips">
-          <thead>
-            <tr>
-              <th>Service key</th><th>First</th><th>Last</th><th>
-                Every (min)
-              </th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows[i] as r, j (j)}
-              <tr data-testid="new-route-trip-row">
-                <td>
-                  <select bind:value={r.key} aria-label="Service key">
-                    {#each keys as k (k.id)}<option value={k.id}>
-                        {k.name || k.id}
-                      </option>{/each}
-                  </select>
-                </td>
-                <td>
-                  <input
-                    type="time"
-                    bind:value={r.first}
-                    aria-label="First departure"
-                  />
-                </td>
-                <td>
-                  <input
-                    type="time"
-                    bind:value={r.last}
-                    aria-label="Last departure"
-                  />
-                </td>
-                <td>
-                  <input
-                    type="text"
-                    inputmode="numeric"
-                    bind:value={r.every}
-                    aria-label="Minutes between trips"
-                  />
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    class="f-link"
-                    onclick={() =>
-                      (rows[i] = rows[i].filter((_, k) => k !== j))}
-                  >
-                    Remove
-                  </button>
-                </td>
+      <Field
+        group
+        label={ways[i].name || `Direction ${i + 1}`}
+        data-testid="new-route-trips-{i}"
+      >
+        <Table>
+          <table class="trips">
+            <thead>
+              <tr>
+                <th>Service key</th><th>First</th><th>Last</th><th>
+                  Every (min)
+                </th><th></th>
               </tr>
-            {/each}
-          </tbody>
-        </table>
-        <button
-          type="button"
-          class="f-link"
+            </thead>
+            <tbody>
+              {#each rows[i] as r, j (j)}
+                <tr data-testid="new-route-trip-row">
+                  <td>
+                    <select bind:value={r.key} aria-label="Service key">
+                      {#each keys as k (k.id)}<option value={k.id}>
+                          {k.name || k.id}
+                        </option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="time"
+                      bind:value={r.first}
+                      aria-label="First departure"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="time"
+                      bind:value={r.last}
+                      aria-label="Last departure"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      bind:value={r.every}
+                      aria-label="Minutes between trips"
+                    />
+                  </td>
+                  <td>
+                    <Button
+                      variant="link"
+                      onclick={() =>
+                        (rows[i] = rows[i].filter((_, k) => k !== j))}
+                    >
+                      Remove
+                    </Button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </Table>
+        <Button
+          variant="link"
           onclick={() => addRow(i)}
           data-testid="new-route-add-row-{i}"
         >
           Add a service key
-        </button>
-      </fieldset>
+        </Button>
+      </Field>
     {/each}
   {/if}
 
   {#snippet actions()}
-    <button type="button" disabled={step === 0} onclick={() => (step -= 1)}>
-      Back
-    </button>
+    <Button disabled={step === 0} onclick={() => (step -= 1)}>Back</Button>
     {#if step < 2}
-      <button
-        type="button"
-        class="primary"
+      <Button
+        variant="primary"
         disabled={step === 0 ? !routeReady : !waysReady}
         onclick={() => toStep(step + 1)}
         data-testid="new-route-next"
       >
         Next
-      </button>
+      </Button>
     {:else}
-      <button
-        type="button"
-        class="primary"
+      <Button
+        variant="primary"
         disabled={busy || !tripsReady}
         onclick={create}
         data-testid="new-route-create"
       >
         Create route
-      </button>
+      </Button>
     {/if}
   {/snippet}
 </TaskFrame>
 
 <style>
   .way {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    min-width: 0;
+    border: 0;
     border-top: 1px solid var(--line);
-    padding-top: 0.8rem;
+    padding: var(--space-3) 0 0;
+  }
+  .way legend {
+    font-weight: 600;
+    font-size: var(--type-md);
   }
   .check {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--space-2);
     align-items: center;
-    font-size: 0.9rem;
-    margin-bottom: 0.6rem;
+    font-size: var(--type-md);
+    margin-bottom: var(--space-2);
+  }
+  .hint {
+    color: var(--muted);
+    font-size: var(--type-sm);
+    margin: 0;
   }
   .stops {
     list-style: none;
     padding: 0;
-    margin: 0 0 0.6rem;
+    margin: 0 0 var(--space-2);
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: var(--space-1);
     max-width: 36rem;
   }
   .stops li {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: center;
-    padding: 0.3rem 0.4rem;
+    padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
   }
   .stops li.muted {
     border-style: dashed;
@@ -459,35 +473,24 @@
   }
   .name small {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
   }
   .acts {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .find {
     max-width: 36rem;
   }
   .trips {
-    border-collapse: collapse;
-    margin-bottom: 0.4rem;
-  }
-  .trips th {
-    text-align: left;
-    font-weight: 600;
-    font-size: 0.8rem;
-    color: var(--muted);
-    padding: 0.2rem 0.4rem;
-  }
-  .trips td {
-    padding: 0.2rem 0.4rem;
+    margin-bottom: var(--space-1);
   }
   .trips input,
   .trips select {
     font: inherit;
-    padding: 0.3rem;
+    padding: var(--space-1);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
@@ -497,7 +500,7 @@
   .warn {
     color: var(--warn);
   }
-  fieldset > .f-link {
+  fieldset > :global(.btn) {
     align-self: flex-start;
   }
 </style>

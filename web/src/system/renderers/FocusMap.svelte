@@ -136,10 +136,10 @@
     position: absolute;
     left: 8px;
     top: 8px;
-    padding: 2px 8px;
-    border-radius: 4px;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-sm);
     background: var(--surface);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   }
 </style>

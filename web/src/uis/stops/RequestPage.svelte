@@ -1,10 +1,17 @@
 <script lang="ts">
-  import "../../system/primitives/forms.css";
   import type { RequestRefusal } from "../../types/RequestRefusal";
   import type { StopRequest } from "../../types/StopRequest";
   import type { WorkOrder } from "../../types/WorkOrder";
   import Attachments from "./Attachments.svelte";
   import AttachmentThumbs from "../../system/primitives/AttachmentThumbs.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Chips from "../../system/primitives/Chips.svelte";
+  import Chip from "../../system/primitives/Chip.svelte";
+  import Choices from "../../system/primitives/Choices.svelte";
+  import Choice from "../../system/primitives/Choice.svelte";
+  import Field from "../../system/primitives/Field.svelte";
+  import FieldRow from "../../system/primitives/FieldRow.svelte";
+  import Notice from "../../system/primitives/Notice.svelte";
   import {
     JOB_WORDS,
     answerWords,
@@ -261,18 +268,17 @@
   set: (v: string) => void,
   testid: string,
 )}
-  <div class="f-chips">
+  <Chips>
     {#each options as o (o)}
-      <button
-        type="button"
-        aria-pressed={value === o}
+      <Chip
+        pressed={value === o}
         onclick={() => set(value === o ? "" : o)}
         data-testid="{testid}-{o}"
       >
         {answerWords(o)}
-      </button>
+      </Chip>
     {/each}
-  </div>
+  </Chips>
 {/snippet}
 
 {#snippet head(title: string, key: string)}
@@ -280,28 +286,25 @@
     <h2>{title}</h2>
     {#if !fresh && request?.status !== "cancelled"}
       {#if editing === key}
-        <button type="button" class="f-link" onclick={cancelSection}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="small primary"
+        <Button variant="link" onclick={cancelSection}>Cancel</Button>
+        <Button
+          variant="primary"
+          size="sm"
           disabled={busy}
           onclick={saveSection}
           data-testid="request-save-{key}"
         >
           Save
-        </button>
+        </Button>
       {:else if !editing}
-        <button
-          type="button"
-          class="f-link"
+        <Button
+          variant="link"
           disabled={busy}
           onclick={() => (editing = key)}
           data-testid="request-edit-{key}"
         >
           Edit
-        </button>
+        </Button>
       {/if}
     {/if}
   </header>
@@ -314,14 +317,9 @@
 
 <article class="request-page" data-testid="request-view">
   <header class="top">
-    <button
-      type="button"
-      class="f-link back"
-      onclick={onback}
-      data-testid="request-back"
-    >
+    <Button variant="link" onclick={onback} data-testid="request-back">
       ← {backLabel}
-    </button>
+    </Button>
     <div class="title-row">
       <div class="titles">
         <h1>
@@ -329,14 +327,9 @@
           {#if !fresh}<span class="muted id">{id}</span>{/if}
         </h1>
         <p class="muted">
-          At <button
-            type="button"
-            class="f-link"
-            onclick={onstop}
-            data-testid="request-stop"
-          >
+          At <Button variant="link" onclick={onstop} data-testid="request-stop">
             {stopName} · Stop {stopId}
-          </button>{#if request?.requested_on}
+          </Button>{#if request?.requested_on}
             · requested {request.requested_on}{request.requested_by
               ? ` by ${request.requested_by}`
               : ""}{/if}
@@ -368,117 +361,102 @@
       {#if fresh}
         <section class="card wide" data-testid="request-job">
           <header class="card-head"><h2>Job type</h2></header>
-          <ul class="f-choices jobs" role="list">
-            {#each vocab.jobs as j (j)}
-              <li>
-                <button
-                  type="button"
-                  aria-pressed={f.job === j}
+          <div class="jobs">
+            <Choices>
+              {#each vocab.jobs as j (j)}
+                <Choice
+                  title={jobWords(j)}
+                  detail={JOB_WORDS[j] ? JOB_WORDS[j][1] : ""}
+                  pressed={f.job === j}
                   onclick={() => (f.job = j)}
                   data-testid="request-job-{j}"
-                >
-                  <strong>{jobWords(j)}</strong>{#if JOB_WORDS[j]}<span>
-                      {JOB_WORDS[j][1]}
-                    </span>{/if}
-                </button>
-              </li>
-            {/each}
-          </ul>
+                />
+              {/each}
+            </Choices>
+          </div>
         </section>
       {/if}
 
       <section class="card" data-testid="request-part-where">
         {@render head("Location", "where")}
         {#if open("where")}
-          <div class="f-pair">
-            <label class="f-field">
-              <span class="f-label">Street</span><input
+          <FieldRow>
+            <Field label="Street">
+              <input
                 type="text"
                 bind:value={f.street}
                 data-testid="request-street"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Cross street</span><input
+            </Field>
+            <Field label="Cross street">
+              <input
                 type="text"
                 bind:value={f.cross_street}
                 data-testid="request-cross"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Offset (ft)</span><input
+            </Field>
+            <Field label="Offset (ft)">
+              <input
                 type="text"
                 inputmode="decimal"
                 bind:value={f.offset_ft}
                 data-testid="request-offset"
               />
-            </label>
-          </div>
-          <div class="f-field" role="group" aria-label="Side">
-            <span class="f-label">Side</span>{@render chips(
+            </Field>
+          </FieldRow>
+          <Field group label="Side">
+            {@render chips(
               f.side,
               vocab.sides,
               (v) => (f.side = v),
               "request-side",
             )}
-          </div>
-          <div class="f-pair">
-            <label class="f-field">
-              <span class="f-label">City</span><input
+          </Field>
+          <FieldRow>
+            <Field label="City">
+              <input
                 type="text"
                 bind:value={f.city}
                 data-testid="request-city"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">County</span><input
+            </Field>
+            <Field label="County">
+              <input
                 type="text"
                 bind:value={f.county}
                 data-testid="request-county"
               />
-            </label>
-          </div>
-          <div class="f-pair">
-            <label class="f-field">
-              <span class="f-label">Township</span><input
-                type="text"
-                bind:value={f.township}
-              />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Range</span><input
-                type="text"
-                bind:value={f.range}
-              />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Section</span><input
-                type="text"
-                bind:value={f.section}
-              />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Parcel</span><input
+            </Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Township">
+              <input type="text" bind:value={f.township} />
+            </Field>
+            <Field label="Range">
+              <input type="text" bind:value={f.range} />
+            </Field>
+            <Field label="Section">
+              <input type="text" bind:value={f.section} />
+            </Field>
+            <Field label="Parcel">
+              <input
                 type="text"
                 bind:value={f.parcel}
                 data-testid="request-parcel"
               />
-            </label>
-          </div>
-          <div class="f-field" role="group" aria-label="Marking">
-            <span class="f-label">Marking</span>{@render chips(
+            </Field>
+          </FieldRow>
+          <Field group label="Marking">
+            {@render chips(
               f.marked_by,
               vocab.markings,
               (v) => (f.marked_by = v),
               "request-marked",
             )}
-          </div>
-          <label class="f-field">
-            <span class="f-label">Marking notes</span><input
-              type="text"
-              bind:value={f.marked_note}
-            />
-          </label>
+          </Field>
+          <Field label="Marking notes">
+            <input type="text" bind:value={f.marked_note} />
+          </Field>
         {:else}
           <dl>
             {@render row("Street", request?.street)}{@render row(
@@ -515,38 +493,38 @@
       <section class="card" data-testid="request-part-service">
         {@render head("Service", "service")}
         {#if open("service")}
-          <label class="f-field">
-            <span class="f-label">Routes</span><input
+          <Field label="Routes">
+            <input
               type="text"
               bind:value={f.routes}
               placeholder="e.g. 37, 71"
               data-testid="request-routes"
             />
-          </label>
-          <div class="f-field" role="group" aria-label="Direction">
-            <span class="f-label">Direction</span>{@render chips(
+          </Field>
+          <Field group label="Direction">
+            {@render chips(
               f.direction,
               vocab.directions,
               (v) => (f.direction = v),
               "request-direction",
             )}
-          </div>
-          <div class="f-pair">
-            <label class="f-field">
-              <span class="f-label">Requested by</span><input
+          </Field>
+          <FieldRow>
+            <Field label="Requested by">
+              <input
                 type="text"
                 bind:value={f.requested_by}
                 data-testid="request-by"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Requested on</span><input
+            </Field>
+            <Field label="Requested on">
+              <input
                 type="date"
                 bind:value={f.requested_on}
                 data-testid="request-on"
               />
-            </label>
-          </div>
+            </Field>
+          </FieldRow>
         {:else}
           <dl>
             {@render row(
@@ -567,35 +545,32 @@
       <section class="card" data-testid="request-part-locate">
         {@render head("Utility locate", "locate")}
         {#if open("locate")}
-          <div class="f-pair">
-            <label class="f-field">
-              <span class="f-label">Ticket</span><input
+          <FieldRow>
+            <Field label="Ticket">
+              <input
                 type="text"
                 bind:value={f.ticket}
                 data-testid="request-ticket"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Called on</span><input
+            </Field>
+            <Field label="Called on">
+              <input
                 type="date"
                 bind:value={f.called_on}
                 data-testid="request-called-on"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Called by</span><input
-                type="text"
-                bind:value={f.called_by}
-              />
-            </label>
-          </div>
-          <label class="f-field">
-            <span class="f-label">Utilities</span><input
+            </Field>
+            <Field label="Called by">
+              <input type="text" bind:value={f.called_by} />
+            </Field>
+          </FieldRow>
+          <Field label="Utilities">
+            <input
               type="text"
               bind:value={f.utilities}
               placeholder="e.g. City of Vancouver, NW Natural"
             />
-          </label>
+          </Field>
         {:else}
           <dl>
             {@render row("Ticket", request?.locate?.ticket)}{@render row(
@@ -642,12 +617,10 @@
       <section class="card wide" data-testid="request-part-note">
         {@render head("Notes & photos", "note")}
         {#if open("note")}
-          <label class="f-field">
-            <span class="f-label">Notes</span><textarea
-              rows="3"
-              bind:value={f.note}
-              data-testid="request-note"></textarea>
-          </label>
+          <Field label="Notes">
+            <textarea rows="3" bind:value={f.note} data-testid="request-note"
+            ></textarea>
+          </Field>
           {#if attachments}<Attachments
               bind:items={f.attachments}
               onadd={attachments.onadd}
@@ -667,16 +640,15 @@
     <aside class="side" class:first={!fresh} data-testid="request-next-step">
       {#if fresh}
         <h2>Save</h2>
-        <label class="f-field">
-          <span class="f-label">Request ID</span>
+        <Field label="Request ID">
           <input
             type="text"
             bind:value={f.id}
             required
             data-testid="request-id"
           />
-          <span class="f-hint">Default: stop ID and date.</span>
-        </label>
+          <span class="hint">Default: stop ID and date.</span>
+        </Field>
         {#if problems.length}<ul
             class="problems"
             role="alert"
@@ -685,34 +657,31 @@
             {#each problems as p, i (i)}<li>{p}</li>{/each}
           </ul>{/if}
         <div class="actions">
-          <button
-            type="button"
-            class="primary"
+          <Button
+            variant="primary"
             disabled={busy || !f.id.trim() || !f.job}
             onclick={() =>
               save("submitted", `Request ${f.id.trim()} submitted.`)}
             data-testid="request-submit"
           >
             Submit
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             disabled={busy || !f.id.trim() || !f.job}
             onclick={() =>
               save("drafted", `Request ${f.id.trim()} saved as a draft.`)}
             data-testid="request-save-draft"
           >
             Save as draft
-          </button>
-          <button type="button" class="f-link" onclick={onback}>Cancel</button>
+          </Button>
+          <Button variant="link" onclick={onback}>Cancel</Button>
         </div>
       {:else if request}
         <h2>Next step</h2>
         {#if request.status === "drafted"}
           <p>Draft.</p>
-          <button
-            type="button"
-            class="primary"
+          <Button
+            variant="primary"
             disabled={busy}
             onclick={() =>
               onsave(
@@ -723,29 +692,27 @@
             data-testid="request-submit-now"
           >
             Submit
-          </button>
+          </Button>
         {:else if request.status === "submitted"}
           <p>Submitted. No work order yet.</p>
           {#if workOrders}
-            <button
-              type="button"
-              class="primary"
+            <Button
+              variant="primary"
               disabled={busy}
               onclick={() => onworkorder(id, "open")}
               data-testid="request-wo-open"
             >
               Open work order
-            </button>
+            </Button>
           {:else if step !== "wo"}
-            <button
-              type="button"
-              class="primary"
+            <Button
+              variant="primary"
               disabled={busy}
               onclick={startHand}
               data-testid="request-wo-hand"
             >
               Enter work order
-            </button>
+            </Button>
           {/if}
         {:else if request.status === "ordered"}
           <p>
@@ -754,33 +721,30 @@
               : ""}{wo?.read_on ? ` (read ${wo.read_on})` : ""}.
           </p>
           {#if step !== "complete"}
-            <button
-              type="button"
-              class="primary"
+            <Button
+              variant="primary"
               disabled={busy}
               onclick={startComplete}
               data-testid="request-complete"
             >
               Complete
-            </button>
+            </Button>
             {#if workOrders}
-              <button
-                type="button"
+              <Button
                 disabled={busy}
                 onclick={() => onworkorder(id, "refresh")}
                 data-testid="request-wo-refresh"
               >
                 Check status
-              </button>
+              </Button>
             {:else if step !== "wo"}
-              <button
-                type="button"
+              <Button
                 disabled={busy}
                 onclick={startHand}
                 data-testid="request-wo-hand"
               >
                 Edit work order
-              </button>
+              </Button>
             {/if}
           {/if}
         {:else if request.status === "completed"}
@@ -789,15 +753,14 @@
               ? ` ${request.completed_on}`
               : ""}{request.completed_by ? ` by ${request.completed_by}` : ""}.
           </p>
-          <button
-            type="button"
-            class="primary"
+          <Button
+            variant="primary"
             disabled={busy}
             onclick={onrecord}
             data-testid="request-record"
           >
             Update stop record
-          </button>
+          </Button>
         {:else}
           <p class="muted">Cancelled.</p>
         {/if}
@@ -808,46 +771,41 @@
             data-testid="request-wo-form"
             onsubmit={(e) => (e.preventDefault(), recordHand())}
           >
-            <label class="f-field">
-              <span class="f-label">Work order #</span><input
+            <Field label="Work order #">
+              <input
                 type="text"
                 bind:value={woId}
                 required
                 data-testid="request-wo-id"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">System</span><input
+            </Field>
+            <Field label="System">
+              <input
                 type="text"
                 bind:value={woSystem}
                 placeholder="e.g. Maintenance"
                 data-testid="request-wo-system"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Link</span><input
-                type="url"
-                bind:value={woUrl}
-              />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Status</span><input
+            </Field>
+            <Field label="Link">
+              <input type="url" bind:value={woUrl} />
+            </Field>
+            <Field label="Status">
+              <input
                 type="text"
                 bind:value={woStatus}
                 data-testid="request-wo-status"
               />
-            </label>
+            </Field>
             <div class="actions row">
-              <button
+              <Button
+                variant="primary"
                 type="submit"
-                class="primary"
                 disabled={busy || !woId.trim()}
                 data-testid="request-wo-save"
               >
                 Save
-              </button><button type="button" onclick={() => (step = "")}>
-                Cancel
-              </button>
+              </Button><Button onclick={() => (step = "")}>Cancel</Button>
             </div>
           </form>
         {:else if step === "complete"}
@@ -860,32 +818,30 @@
               (step = "")
             )}
           >
-            <label class="f-field">
-              <span class="f-label">Completed on</span><input
+            <Field label="Completed on">
+              <input
                 type="date"
                 bind:value={f.completed_on}
                 required
                 data-testid="request-completed-on"
               />
-            </label>
-            <label class="f-field">
-              <span class="f-label">Completed by</span><input
+            </Field>
+            <Field label="Completed by">
+              <input
                 type="text"
                 bind:value={f.completed_by}
                 data-testid="request-completed-by"
               />
-            </label>
+            </Field>
             <div class="actions row">
-              <button
+              <Button
+                variant="primary"
                 type="submit"
-                class="primary"
                 disabled={busy || !f.completed_on}
                 data-testid="request-save"
               >
                 Complete
-              </button><button type="button" onclick={() => (step = "")}>
-                Cancel
-              </button>
+              </Button><Button onclick={() => (step = "")}>Cancel</Button>
             </div>
           </form>
         {/if}
@@ -899,12 +855,11 @@
 
         {#if live}
           {#if step === "cancel"}
-            <div class="confirm" data-testid="request-cancel-confirm">
+            <Notice tone="bad" data-testid="request-cancel-confirm">
               <p><strong>Cancel this request?</strong></p>
               <div class="actions row">
-                <button
-                  type="button"
-                  class="danger"
+                <Button
+                  variant="danger"
                   disabled={busy}
                   onclick={() =>
                     onsave(
@@ -915,20 +870,20 @@
                   data-testid="request-cancel-yes"
                 >
                   Cancel request
-                </button>
-                <button type="button" onclick={() => (step = "")}>Back</button>
+                </Button>
+                <Button onclick={() => (step = "")}>Back</Button>
               </div>
-            </div>
+            </Notice>
           {:else}
-            <button
-              type="button"
-              class="f-link danger-link"
+            <Button
+              variant="link"
+              class="danger-link"
               disabled={busy}
               onclick={() => (step = "cancel")}
               data-testid="request-cancel"
             >
               Cancel request
-            </button>
+            </Button>
           {/if}
         {/if}
       {/if}
@@ -944,18 +899,15 @@
     min-height: 0;
   }
   .top {
-    padding: 0.8rem 1.6rem 1rem;
+    padding: var(--space-3) 1.6rem var(--space-4);
     border-bottom: 1px solid var(--line);
-  }
-  .back {
-    font-size: 0.88rem;
   }
   .title-row {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.8rem 2rem;
-    margin-top: 0.4rem;
+    gap: var(--space-3) 2rem;
+    margin-top: var(--space-2);
   }
   .titles {
     flex: 1;
@@ -963,28 +915,28 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: var(--type-xl);
   }
   .id {
-    font-size: 1rem;
+    font-size: var(--type-md);
     font-weight: 400;
   }
   .titles p {
-    margin: 0.2rem 0 0;
+    margin: var(--space-1) 0 0;
   }
   .track {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
-    gap: 0.2rem;
+    gap: var(--space-1);
     min-width: 28rem;
   }
   .track li {
     flex: 1;
     text-align: center;
-    padding: 0.35rem 0.6rem;
-    font-size: 0.82rem;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--type-sm);
     color: var(--muted);
     border-bottom: 3px solid var(--line);
     white-space: nowrap;
@@ -1005,8 +957,8 @@
     margin: 0;
   }
   .warning {
-    margin: 0.5rem 0 0;
-    padding: 0.4rem 0.6rem;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
     border-left: 3px solid var(--warn);
   }
   .body {
@@ -1016,16 +968,16 @@
   }
   .sheet {
     overflow: auto;
-    padding: 1.2rem 1.6rem 3rem;
+    padding: var(--space-4) 1.6rem 3rem;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr));
-    gap: 1.2rem;
+    gap: var(--space-4);
     align-content: start;
   }
   .card {
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.9rem 1.1rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-3) var(--space-4);
     min-width: 0;
   }
   .card.wide {
@@ -1034,25 +986,25 @@
   .card-head {
     display: flex;
     align-items: baseline;
-    gap: 0.8rem;
-    margin-bottom: 0.7rem;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
   }
   .card-head h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--type-md);
     flex: 1;
   }
-  .jobs {
+  .jobs :global(.choices) {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.3rem 1rem;
+    gap: var(--space-1) var(--space-4);
     margin: 0;
-    font-size: 0.92rem;
+    font-size: var(--type-md);
   }
   dt {
     color: var(--muted);
@@ -1062,74 +1014,51 @@
   }
   .side {
     overflow: auto;
-    padding: 1.2rem 1.4rem;
+    padding: var(--space-4) 1.4rem;
     border-left: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   .side h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--type-md);
   }
   .side p {
+    margin: 0;
+  }
+  .side > :global(.danger-link) {
+    align-self: flex-start;
+    margin-top: auto;
+    color: var(--bad);
+  }
+  .hint {
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-sm);
     margin: 0;
   }
   .actions {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .actions.row {
     flex-direction: row;
   }
-  .side button:not(.f-link),
-  .card-head .small {
-    min-height: 2.5rem;
-    padding: 0 1rem;
-    border-radius: 6px;
-  }
-  .card-head .small {
-    min-height: 2rem;
-  }
-  .primary {
-    background: var(--accent);
-    color: var(--surface);
-    border: 1px solid var(--accent);
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.5;
-  }
   .step {
     border-top: 1px solid var(--line);
-    padding-top: 0.8rem;
+    padding-top: var(--space-3);
   }
   .problems {
     color: var(--bad);
     padding-left: 1.1rem;
     margin: 0;
-    font-size: 0.9rem;
-  }
-  .confirm {
-    border: 1px solid var(--bad);
-    border-radius: 8px;
-    padding: 0.7rem;
-  }
-  .danger {
-    color: var(--bad);
-    border: 1px solid var(--bad);
-  }
-  .danger-link {
-    color: var(--bad);
-    font-size: 0.88rem;
-    align-self: flex-start;
-    margin-top: auto;
+    font-size: var(--type-md);
   }
   @media (max-width: 900px) {
     .top {
-      padding: 0.6rem 0.9rem;
+      padding: var(--space-2) var(--space-3);
     }
     .track {
       min-width: 0;
@@ -1137,7 +1066,7 @@
     }
     .track li {
       padding: 0.3rem 0.1rem;
-      font-size: 0.72rem;
+      font-size: var(--type-sm);
       white-space: normal;
     }
     .body {
@@ -1149,7 +1078,7 @@
       border-left: 0;
       border-top: 1px solid var(--line);
       overflow: visible;
-      padding: 0.8rem 0.9rem;
+      padding: var(--space-3);
     }
     .side.first {
       order: -1;
@@ -1158,7 +1087,7 @@
     }
     .sheet {
       overflow: visible;
-      padding: 0.9rem;
+      padding: var(--space-3);
       grid-template-columns: 1fr;
     }
   }

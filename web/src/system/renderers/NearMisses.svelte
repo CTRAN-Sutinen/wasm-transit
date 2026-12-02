@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { MissedConnection } from "../../types/MissedConnection";
   import { clock } from "./designFormat";
+  import Button from "../primitives/Button.svelte";
+  import Table from "../primitives/Table.svelte";
 
   let {
     missed,
@@ -30,43 +32,37 @@
     <p class="muted pad">No near misses here on the group's day.</p>
   {:else}
     <div class="scroll">
-      <table>
-        <thead>
-          <tr><th>Arrives</th><th>Misses</th><th>By</th><th>Next one</th></tr>
-        </thead>
-        <tbody>
-          {#each missed as x, i (i)}
-            <tr>
-              <td>
-                <button
-                  type="button"
-                  class="link"
-                  onclick={() => onroute(x.from_route)}
-                >
-                  {x.from_route}
-                </button>
-                {clock(x.arrival_secs)}
-              </td>
-              <td>
-                <button
-                  type="button"
-                  class="link"
-                  onclick={() => onroute(x.to_route)}
-                >
-                  {x.to_route}
-                </button>
-                left {clock(x.departure_secs)}
-              </td>
-              <td>{m(x.missed_by_secs)} min</td>
-              <td>
-                {x.next_departure_secs != null
-                  ? `${clock(x.next_departure_secs)}, a ${m(x.next_departure_secs - x.arrival_secs)} min wait`
-                  : "none that day"}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+      <Table scroll={false}>
+        <table>
+          <thead>
+            <tr><th>Arrives</th><th>Misses</th><th>By</th><th>Next one</th></tr>
+          </thead>
+          <tbody>
+            {#each missed as x, i (i)}
+              <tr>
+                <td>
+                  <Button variant="link" onclick={() => onroute(x.from_route)}>
+                    {x.from_route}
+                  </Button>
+                  {clock(x.arrival_secs)}
+                </td>
+                <td>
+                  <Button variant="link" onclick={() => onroute(x.to_route)}>
+                    {x.to_route}
+                  </Button>
+                  left {clock(x.departure_secs)}
+                </td>
+                <td>{m(x.missed_by_secs)} min</td>
+                <td>
+                  {x.next_departure_secs != null
+                    ? `${clock(x.next_departure_secs)}, a ${m(x.next_departure_secs - x.arrival_secs)} min wait`
+                    : "none that day"}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </Table>
     </div>
   {/if}
 </section>
@@ -75,58 +71,32 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   header {
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: var(--space-1);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
   }
   .pad {
     margin: 0;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
   }
   .scroll {
     max-height: 14rem;
     overflow: auto;
   }
   table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
-  }
-  th,
-  td {
-    text-align: left;
-    padding: 0.3rem 0.9rem;
-    border-bottom: 1px solid var(--line);
-  }
-  th {
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 0.7rem;
-    position: sticky;
-    top: 0;
-    background: var(--surface);
-  }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
   }
 </style>

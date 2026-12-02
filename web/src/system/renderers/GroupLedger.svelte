@@ -96,43 +96,43 @@
     flex-wrap: wrap;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-variant-numeric: tabular-nums;
   }
   .stat {
     flex: 1 1 9rem;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-right: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
+    gap: var(--space-1);
   }
   .stat small {
     color: var(--muted);
-    font-size: 0.68rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .stat b {
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
     font-weight: 600;
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .blocker {
-    font-size: 0.7rem;
-    padding: 0 0.35rem;
+    font-size: var(--type-sm);
+    padding: 0 var(--space-2);
     border: 1px dashed var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--muted);
     align-self: flex-start;
   }
   .note {
     flex-basis: 100%;
     margin: 0;
-    padding: 0.35rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-top: 1px solid var(--line);
   }
 </style>

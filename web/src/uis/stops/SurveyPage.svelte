@@ -16,12 +16,15 @@
 </script>
 
 <script lang="ts">
-  import "../../system/primitives/forms.css";
   import type { Event } from "../../types/Event";
   import type { Refusal } from "../../types/Refusal";
   import type { StopOn } from "../../types/StopOn";
   import type { SiteQuestion } from "../../types/cap_stops/SiteQuestion";
   import Attachments from "./Attachments.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Chips from "../../system/primitives/Chips.svelte";
+  import Chip from "../../system/primitives/Chip.svelte";
+  import Field from "../../system/primitives/Field.svelte";
   import {
     REFS,
     SITE_GROUPS,
@@ -302,24 +305,23 @@
     data-testid="survey-q-{key}"
   >
     <div class="q-head">
-      <span class="f-label" id="q-{key}">{siteWords(key)}</span>{@render was(
+      <span class="q-label" id="q-{key}">{siteWords(key)}</span>{@render was(
         before,
         words(key, (d.site[key] ?? "").trim()),
       )}
     </div>
     {#if q?.answer.kind === "one_of"}
-      <div class="f-chips">
+      <Chips>
         {#each q.answer.answers as a (a)}
-          <button
-            type="button"
-            aria-pressed={d.site[key] === a}
+          <Chip
+            pressed={d.site[key] === a}
             onclick={() => (d.site[key] = d.site[key] === a ? "" : a)}
             data-testid="survey-{key}-{a}"
           >
             {answerWords(a)}
-          </button>
+          </Chip>
         {/each}
-      </div>
+      </Chips>
     {:else if q?.answer.kind === "number"}
       <div class="number">
         <button
@@ -366,15 +368,15 @@
   <header class="sec-head">
     <h2>{title}</h2>
     {#if ix && ix.total}<span class="count">{ix.answered}/{ix.total}</span>{/if}
-    {#if ix?.changed}<button
-        type="button"
-        class="f-link revert"
+    {#if ix?.changed}<Button
+        variant="link"
+        class="revert"
         onclick={() => revert(title)}
         data-testid="survey-revert-{slug(title)}"
       >
         Undo {ix.changed}
         {ix.changed === 1 ? "change" : "changes"}
-      </button>{/if}
+      </Button>{/if}
   </header>
 {/snippet}
 
@@ -388,9 +390,9 @@
           : " · never surveyed"}
       </p>
     </div>
-    <button type="button" onclick={onclose} data-testid="survey-close">
+    <Button onclick={onclose} data-testid="survey-close">
       {JSON.stringify(d) === baseline ? "Close" : "Close, keep draft"}
-    </button>
+    </Button>
   </header>
 
   <nav class="index" aria-label="Sections">
@@ -417,14 +419,13 @@
   <div class="form" bind:this={form}>
     {#if restored}
       <p class="restored" data-testid="survey-restored">
-        Draft restored. <button
-          type="button"
-          class="f-link"
+        Draft restored. <Button
+          variant="link"
           onclick={discard}
           data-testid="survey-discard"
         >
           Discard draft
-        </button>
+        </Button>
       </p>
     {/if}
     {#each siteSections as g (g.title)}
@@ -447,33 +448,31 @@
             data-testid="survey-amenity-{a}"
           >
             <div class="q-head">
-              <span class="f-label" id="a-{a}">
+              <span class="q-label" id="a-{a}">
                 {amenityWords(a)}
               </span>{@render was(
                 amenityAnswer(recorded.amenities[a] ?? ""),
                 amenityAnswer(d.amenities[a]),
               )}
             </div>
-            <div class="f-chips">
-              <button
-                type="button"
-                aria-pressed={d.amenities[a] === "yes"}
+            <Chips>
+              <Chip
+                pressed={d.amenities[a] === "yes"}
                 onclick={() =>
                   (d.amenities[a] = d.amenities[a] === "yes" ? "" : "yes")}
                 data-testid="survey-amenity-{a}-yes"
               >
                 There
-              </button>
-              <button
-                type="button"
-                aria-pressed={d.amenities[a] === "no"}
+              </Chip>
+              <Chip
+                pressed={d.amenities[a] === "no"}
                 onclick={() =>
                   (d.amenities[a] = d.amenities[a] === "no" ? "" : "no")}
                 data-testid="survey-amenity-{a}-no"
               >
                 Not there
-              </button>
-            </div>
+              </Chip>
+            </Chips>
           </div>
         {/each}
       </div>
@@ -488,7 +487,7 @@
               (recorded.refs[k] ?? "").trim()}
           >
             <div class="q-head">
-              <span class="f-label">{refWords(k)}</span>{@render was(
+              <span class="q-label">{refWords(k)}</span>{@render was(
                 (recorded.refs[k] ?? "").trim(),
                 (d.refs[k] ?? "").trim(),
               )}
@@ -501,7 +500,7 @@
           </label>
         {/each}
         <div class="q">
-          <span class="f-label">Other system</span>
+          <span class="q-label">Other system</span>
           <div class="inline">
             <input
               type="text"
@@ -509,9 +508,7 @@
               placeholder="System name"
               aria-label="Other system name"
             />
-            <button type="button" onclick={addRef} disabled={!extraRef.trim()}>
-              Add
-            </button>
+            <Button onclick={addRef} disabled={!extraRef.trim()}>Add</Button>
           </div>
         </div>
       </div>
@@ -527,7 +524,7 @@
         />
       {/if}
       <label class="q wide">
-        <span class="f-label">Notes</span>
+        <span class="q-label">Notes</span>
         <textarea rows="3" bind:value={d.note} data-testid="survey-note"
         ></textarea>
       </label>
@@ -535,11 +532,10 @@
   </div>
 
   <aside class="summary" data-testid="survey-review">
-    <label class="f-field">
-      <span class="f-label">Survey date</span>
+    <Field label="Survey date">
       <input type="date" bind:value={d.on} required data-testid="survey-on" />
-      <span class="f-hint">Surveyor: the signed-in user.</span>
-    </label>
+      <span class="hint">Surveyor: the signed-in user.</span>
+    </Field>
     <h2>
       {changes.length
         ? `${changes.length} ${changes.length === 1 ? "change" : "changes"}`
@@ -568,23 +564,21 @@
         {#each problems as p, i (i)}<li>{p}</li>{/each}
       </ul>{/if}
     <div class="save">
-      <button
-        type="button"
-        class="primary"
+      <Button
+        variant="primary"
         disabled={busy || !d.on}
         onclick={save}
         data-testid="survey-save"
       >
         Save survey
-      </button>
-      {#if restored || JSON.stringify(d) !== baseline}<button
-          type="button"
-          class="f-link"
+      </Button>
+      {#if restored || JSON.stringify(d) !== baseline}<Button
+          variant="link"
           onclick={discard}
           data-testid="survey-discard-all"
         >
           Discard draft
-        </button>{/if}
+        </Button>{/if}
     </div>
   </aside>
 </div>
@@ -603,8 +597,8 @@
     grid-area: top;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.8rem 1.4rem;
+    gap: var(--space-4);
+    padding: var(--space-3) 1.4rem;
     border-bottom: 1px solid var(--line);
   }
   .titles {
@@ -613,7 +607,7 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
   }
   .top p {
     margin: 0.1rem 0 0;
@@ -621,7 +615,7 @@
   .index {
     grid-area: index;
     overflow: auto;
-    padding: 0.8rem 0.6rem;
+    padding: var(--space-3) var(--space-2);
     border-right: 1px solid var(--line);
     display: flex;
     flex-direction: column;
@@ -631,16 +625,16 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     width: 100%;
     text-align: left;
-    padding: 0.45rem 0.7rem;
+    padding: var(--space-2) var(--space-3);
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 0.92rem;
+    font-size: var(--type-md);
     cursor: pointer;
   }
   .index button:hover {
@@ -652,11 +646,11 @@
   }
   .meta {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-variant-numeric: tabular-nums;
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   .dot {
     width: 7px;
@@ -668,8 +662,8 @@
   .form {
     grid-area: form;
     overflow: auto;
-    padding: 1rem 1.6rem 40vh;
-    scroll-padding-top: 0.5rem;
+    padding: var(--space-4) 1.6rem 40vh;
+    scroll-padding-top: var(--space-2);
   }
   section {
     margin: 0 0 1.8rem;
@@ -677,35 +671,34 @@
   .sec-head {
     display: flex;
     align-items: baseline;
-    gap: 0.7rem;
+    gap: var(--space-3);
     border-bottom: 1px solid var(--line);
-    padding-bottom: 0.35rem;
-    margin-bottom: 0.9rem;
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .sec-head > :global(.revert) {
+    margin-left: auto;
   }
   .sec-head h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--type-md);
   }
   .count {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     font-variant-numeric: tabular-nums;
-  }
-  .revert {
-    margin-left: auto;
-    font-size: 0.85rem;
   }
   .qs {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-    gap: 1rem 1.6rem;
+    gap: var(--space-4) 1.6rem;
   }
   .q {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--space-2);
     min-width: 0;
-    padding-left: 0.6rem;
+    padding-left: var(--space-2);
     border-left: 3px solid transparent;
   }
   .q.changed {
@@ -713,31 +706,41 @@
   }
   .q.wide {
     grid-column: 1 / -1;
-    margin-top: 0.8rem;
+    margin-top: var(--space-3);
   }
   .q-head {
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--space-2);
+  }
+  .q-label {
+    font-weight: 600;
+    font-size: var(--type-md);
+  }
+  .hint {
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-sm);
+    margin: 0;
   }
   .was {
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     color: var(--warn);
   }
   .q input:not([type="checkbox"]),
   .q textarea {
     font: inherit;
-    font-size: 0.95rem;
-    padding: 0.45rem 0.55rem;
+    font-size: var(--type-md);
+    padding: 0.45rem var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
     width: 100%;
   }
   .number {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .number input {
@@ -751,34 +754,34 @@
   }
   .inline {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   .restored {
-    margin: 0 0 1rem;
-    padding: 0.5rem 0.7rem;
-    border-radius: 6px;
+    margin: 0 0 var(--space-4);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     background: color-mix(in srgb, var(--warn) 15%, transparent);
   }
   .summary {
     grid-area: summary;
     overflow: auto;
-    padding: 1rem 1.2rem;
+    padding: var(--space-4) var(--space-4);
     border-left: 1px solid var(--line);
     display: flex;
     flex-direction: column;
   }
   .summary h2 {
-    font-size: 1rem;
-    margin: 0.4rem 0 0.5rem;
+    font-size: var(--type-md);
+    margin: var(--space-2) 0 var(--space-2);
   }
   .changes {
     list-style: none;
-    margin: 0 0 0.8rem;
+    margin: 0 0 var(--space-3);
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.88rem;
+    gap: var(--space-2);
+    font-size: var(--type-md);
   }
   .what {
     color: var(--muted);
@@ -786,28 +789,15 @@
   .problems {
     color: var(--bad);
     padding-left: 1.1rem;
-    margin: 0.4rem 0;
-    font-size: 0.9rem;
+    margin: var(--space-2) 0;
+    font-size: var(--type-md);
   }
   .save {
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding-top: 1rem;
-  }
-  .primary {
-    min-height: 2.8rem;
-    background: var(--accent);
-    color: var(--surface);
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    font-weight: 600;
-    font-size: 1rem;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.5;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
   }
   @media (max-width: 1100px) {
     .survey-page {
@@ -828,14 +818,14 @@
       grid-template-areas: "top" "index" "form" "summary";
     }
     .top {
-      padding: 0.6rem 0.9rem;
+      padding: var(--space-2) var(--space-3);
     }
     .index {
       flex-direction: row;
       overflow-x: auto;
       border-right: 0;
       border-bottom: 1px solid var(--line);
-      padding: 0.4rem;
+      padding: var(--space-2);
       scrollbar-width: none;
     }
     .index button {
@@ -844,31 +834,31 @@
       white-space: nowrap;
     }
     .form {
-      padding: 0.8rem 0.9rem 30vh;
+      padding: var(--space-3) var(--space-3) 30vh;
     }
     .qs {
       grid-template-columns: 1fr;
     }
     .summary {
       max-height: none;
-      padding: 0.6rem 0.9rem;
+      padding: var(--space-2) var(--space-3);
     }
     .summary h2,
     .summary .changes,
     .summary > p,
-    .summary .f-hint {
+    .summary .hint {
       display: none;
     }
-    .summary > .f-field {
+    .summary > :global(.field) {
       flex-direction: row;
       align-items: center;
-      margin: 0 0 0.4rem;
+      margin: 0 0 var(--space-2);
     }
     .save {
       flex-direction: row;
       padding-top: 0;
     }
-    .save .primary {
+    .save > :global(.btn.primary) {
       flex: 1;
     }
   }

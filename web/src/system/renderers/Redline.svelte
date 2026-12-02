@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { ServiceTypeComparison } from "../../types/ServiceTypeComparison";
   import { change, clock, count, fixed, mins } from "./designFormat";
+  import Badge from "../primitives/Badge.svelte";
+  import Table from "../primitives/Table.svelte";
 
   let {
     comparison,
@@ -23,59 +25,61 @@
   </header>
   {#if comparison.routes.length}
     <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Route</th><th class="n">Trips</th><th class="n">Span</th><th
-              class="n"
-            >
-              Typical gap
-            </th><th class="n">Rev. h</th><th class="n">Rev. mi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each comparison.routes as r (r.route_id)}
+      <Table scroll={false}>
+        <table>
+          <thead>
             <tr>
-              <td>
-                <button type="button" onclick={() => onroute(r.route_id)}>
-                  {r.name}
-                </button>{#if !r.base}
-                  <span class="tag">new</span>{:else if !r.proposal}
-                  <span class="tag">gone</span>{/if}
-              </td>
-              <td class="n">
-                {change(count(r.base?.trips), count(r.proposal?.trips))}
-              </td>
-              <td class="n">
-                {change(
-                  `${clock(r.base?.first_start_secs)}–${clock(r.base?.last_arrival_secs)}`,
-                  `${clock(r.proposal?.first_start_secs)}–${clock(r.proposal?.last_arrival_secs)}`,
-                )}
-              </td>
-              <td class="n">
-                {change(
-                  mins(r.base?.typical_headway_secs),
-                  mins(r.proposal?.typical_headway_secs),
-                )} min
-              </td>
-              <td class="n">
-                {change(
-                  fixed(r.base?.revenue_hours),
-                  fixed(r.proposal?.revenue_hours),
-                )}
-              </td>
-              <td class="n">
-                {change(
-                  count(r.base ? Math.round(r.base.revenue_miles) : null),
-                  count(
-                    r.proposal ? Math.round(r.proposal.revenue_miles) : null,
-                  ),
-                )}
-              </td>
+              <th>Route</th><th class="num">Trips</th><th class="num">
+                Span
+              </th><th class="num"> Typical gap </th><th class="num">
+                Rev. h
+              </th><th class="num">Rev. mi</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each comparison.routes as r (r.route_id)}
+              <tr>
+                <td>
+                  <button type="button" onclick={() => onroute(r.route_id)}>
+                    {r.name}
+                  </button>{#if !r.base}
+                    <Badge>new</Badge>{:else if !r.proposal}
+                    <Badge>gone</Badge>{/if}
+                </td>
+                <td class="num">
+                  {change(count(r.base?.trips), count(r.proposal?.trips))}
+                </td>
+                <td class="num">
+                  {change(
+                    `${clock(r.base?.first_start_secs)}–${clock(r.base?.last_arrival_secs)}`,
+                    `${clock(r.proposal?.first_start_secs)}–${clock(r.proposal?.last_arrival_secs)}`,
+                  )}
+                </td>
+                <td class="num">
+                  {change(
+                    mins(r.base?.typical_headway_secs),
+                    mins(r.proposal?.typical_headway_secs),
+                  )} min
+                </td>
+                <td class="num">
+                  {change(
+                    fixed(r.base?.revenue_hours),
+                    fixed(r.proposal?.revenue_hours),
+                  )}
+                </td>
+                <td class="num">
+                  {change(
+                    count(r.base ? Math.round(r.base.revenue_miles) : null),
+                    count(
+                      r.proposal ? Math.round(r.proposal.revenue_miles) : null,
+                    ),
+                  )}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </Table>
     </div>
     <p class="muted foot">
       A whole-day typical gap can hide an evening change — the Network view's
@@ -92,55 +96,41 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .foot {
     margin: 0;
-    padding: 0.5rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
   }
   .scroll {
     overflow: auto;
     max-height: 55vh;
   }
   table {
-    width: 100%;
-    border-collapse: collapse;
     font-variant-numeric: tabular-nums;
-    font-size: 0.85rem;
   }
   th {
-    text-align: left;
-    font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--muted);
-    font-weight: 500;
-    padding: 0.4rem 0.8rem;
-    border-bottom: 1px solid var(--line);
   }
-  td {
-    padding: 0.45rem 0.8rem;
-    border-bottom: 1px solid var(--line);
-  }
-  .n {
-    text-align: right;
+  .num {
     white-space: nowrap;
   }
   button {
@@ -152,11 +142,5 @@
     padding: 0;
     color: var(--accent);
     cursor: pointer;
-  }
-  .tag {
-    font-size: 0.7rem;
-    padding: 0 0.3rem;
-    border: 1px solid var(--line);
-    border-radius: 4px;
   }
 </style>

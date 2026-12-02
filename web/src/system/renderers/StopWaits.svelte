@@ -49,27 +49,27 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   header {
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     margin: 0;
-    padding: 0.5rem 0.9rem 0.7rem;
+    padding: var(--space-2) var(--space-3) var(--space-3);
   }
   .bars {
     display: flex;
     gap: 2px;
     height: 6rem;
-    padding: 0.6rem 0.9rem 0;
+    padding: var(--space-2) var(--space-3) 0;
     align-items: stretch;
   }
   .col {
@@ -91,7 +91,7 @@
     opacity: 1;
   }
   .col span {
-    font-size: 0.62rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     text-align: center;
   }

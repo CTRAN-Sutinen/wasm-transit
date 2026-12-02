@@ -3,6 +3,7 @@
   /// the router.
   import type { Itinerary } from "../../types/Itinerary";
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
+  import RouteBadge from "./RouteBadge.svelte";
   import {
     clock,
     clockText,
@@ -63,7 +64,10 @@
             <span class="place">{leg.board_stop_name}</span>
           </div>
           <div class="body">
-            <span class="badge">{leg.route_name}</span>
+            <RouteBadge
+              name={leg.route_name}
+              color={colors.get(leg.route_id) ?? null}
+            />
             <span class="to">to {leg.headsign}</span>
             {#if late}<span
                 class="late"
@@ -95,13 +99,13 @@
 
 <style>
   .span {
-    font-size: 1.5rem;
-    margin: 0 0 0.6rem;
+    font-size: var(--type-xl);
+    margin: 0 0 var(--space-2);
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .span small {
     font-size: 0.55em;
@@ -111,16 +115,16 @@
   }
   .arrow {
     color: var(--muted);
-    font-size: 1.1rem;
+    font-size: var(--type-lg);
   }
   .duration {
-    font-size: 0.9rem;
+    font-size: var(--type-md);
     color: var(--muted);
     font-weight: 600;
     margin-left: auto;
   }
   .leave {
-    margin: -0.3rem 0 0.6rem;
+    margin: -0.3rem 0 var(--space-2);
     font-weight: 650;
     color: var(--accent);
   }
@@ -141,12 +145,12 @@
     top: 0.6rem;
     bottom: 0.6rem;
     width: 5px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     background: var(--route, var(--accent));
   }
   .stopline {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
     position: relative;
   }
@@ -165,36 +169,28 @@
     font-variant-numeric: tabular-nums;
     font-weight: 650;
     min-width: 4.4rem;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .place {
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .end .place {
     color: var(--muted);
   }
   .body {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
     flex-wrap: wrap;
-    margin: 0.45rem 0 0.45rem 5rem;
-  }
-  .badge {
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
-    font-weight: 750;
-    border-radius: 6px;
-    padding: 0.05rem 0.4rem;
-    font-size: 0.85rem;
+    margin: var(--space-2) 0 var(--space-2) 5rem;
   }
   .to {
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .late {
     color: var(--warn);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-weight: 650;
   }
   .late.early {
@@ -202,14 +198,14 @@
   }
   .ontime {
     color: var(--ok);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-weight: 650;
   }
   .walk {
     position: relative;
-    padding: 0.55rem 0 0.55rem 6.4rem;
+    padding: var(--space-2) 0 var(--space-2) 6.4rem;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .walk::before {
     content: "";
@@ -220,7 +216,7 @@
     border-left: 3px dotted var(--muted);
   }
   .arrive {
-    margin: 0.7rem 0 0;
-    font-size: 0.92rem;
+    margin: var(--space-3) 0 0;
+    font-size: var(--type-md);
   }
 </style>

@@ -242,33 +242,33 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .toggle {
     margin-left: auto;
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .frame {
     display: flex;
-    padding: 0.5rem 0.9rem 0;
+    padding: var(--space-2) var(--space-3) 0;
   }
   .names {
     position: relative;
@@ -278,7 +278,7 @@
     position: absolute;
     right: 0.5rem;
     left: 0;
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     text-align: right;
     white-space: nowrap;
@@ -296,7 +296,7 @@
     right: 0.5rem;
     left: 0;
     font: inherit;
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     text-align: right;
     white-space: nowrap;
@@ -348,7 +348,7 @@
     opacity: 1;
   }
   .trip.added polyline:first-child {
-    stroke: #2563eb;
+    stroke: var(--info);
     stroke-width: 2.2;
     opacity: 1;
   }
@@ -377,24 +377,24 @@
   .ticks span {
     position: absolute;
     transform: translateX(-50%);
-    font-size: 0.68rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   footer {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: center;
-    padding: 0.5rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-top: 1px solid var(--line);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .k {
     display: inline-block;
     width: 1.1rem;
     height: 3px;
     vertical-align: middle;
-    margin-right: 0.3rem;
+    margin-right: var(--space-1);
     border-radius: 2px;
   }
   .k.kept {
@@ -411,7 +411,7 @@
     );
   }
   .k.added {
-    background: #2563eb;
+    background: var(--info);
   }
   .drag {
     font-weight: 600;

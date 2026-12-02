@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { StopDetail } from "../../types/StopDetail";
   import type { StopVisit } from "../../types/StopVisit";
+  import Button from "../primitives/Button.svelte";
 
   let {
     stopId,
@@ -87,14 +88,13 @@
           <ul>
             {#each r.visits as v (`${v.pattern}#${v.index}`)}
               <li data-testid="stop-visit">
-                <button
-                  type="button"
-                  class="link"
+                <Button
+                  variant="link"
                   onclick={() => onvisit(v.route, v.direction)}
                 >
                   {v.direction_name ? `to ${v.direction_name}` : "no direction"} ·
                   {v.pattern_name || v.pattern}
-                </button>
+                </Button>
                 <span class="muted">
                   {where(v)}{v.timepoint ? ", timepoint" : ""} · {v.trips}
                   {v.trips === 1 ? "trip" : "trips"}
@@ -111,13 +111,13 @@
 <style>
   h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--type-md);
   }
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.2rem 0.8rem;
-    margin: 0.4rem 0 0.8rem;
+    gap: var(--space-1) var(--space-3);
+    margin: var(--space-2) 0 var(--space-3);
   }
   dt {
     color: var(--muted);
@@ -126,8 +126,8 @@
     margin: 0;
   }
   h3 {
-    font-size: 0.95rem;
-    margin: 0.6rem 0 0.3rem;
+    font-size: var(--type-md);
+    margin: var(--space-2) 0 var(--space-1);
   }
   .visits,
   .visits ul {
@@ -136,23 +136,13 @@
     margin: 0;
   }
   .visits > li {
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-2);
   }
   .visits ul li {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.2rem 0.6rem;
+    gap: var(--space-1) var(--space-2);
     align-items: baseline;
-    padding-left: 0.8rem;
-  }
-  .link {
-    text-align: left;
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--accent);
-    cursor: pointer;
-    text-decoration: underline;
-    font: inherit;
+    padding-left: var(--space-3);
   }
 </style>

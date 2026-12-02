@@ -41,23 +41,23 @@
   .thumbs {
     list-style: none;
     padding: 0;
-    margin: 0.2rem 0;
+    margin: var(--space-1) 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   li {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
     max-width: 7rem;
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
   }
   img {
     width: 7rem;
     height: 5rem;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
     display: block;
   }

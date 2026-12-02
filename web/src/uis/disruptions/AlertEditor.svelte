@@ -13,6 +13,11 @@
   import type { ServiceAlert } from "../../types/ServiceAlert";
   import type { TemplateRow } from "../../types/TemplateRow";
   import type { Unfilled } from "../../types/Unfilled";
+  import Button from "../../system/primitives/Button.svelte";
+  import CloseButton from "../../system/primitives/CloseButton.svelte";
+  import Field from "../../system/primitives/Field.svelte";
+  import FieldRow from "../../system/primitives/FieldRow.svelte";
+  import Notice from "../../system/primitives/Notice.svelte";
 
   let {
     form,
@@ -213,13 +218,14 @@
 
 <section class="editor" data-testid="alert-editor">
   <header class="top">
-    <button type="button" class="back" onclick={oncancel}>‹ Alerts</button>
+    <div class="back">
+      <Button variant="link" onclick={oncancel}>‹ Alerts</Button>
+    </div>
     <h2>{form.fresh ? "New alert" : "Edit alert"}</h2>
     <span class="sub">{a.status === "published" ? "Published" : "Draft"}</span>
   </header>
 
-  <label class="field">
-    <span>Template</span>
+  <Field label="Template">
     <select
       value={form.template}
       onchange={(e) =>
@@ -229,11 +235,10 @@
       <option value="">No template</option>
       {#each templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
     </select>
-  </label>
+  </Field>
 
-  <div class="three">
-    <label class="field">
-      <span>Effect</span>
+  <FieldRow>
+    <Field label="Effect">
       <select
         value={a.effect}
         onchange={(e) =>
@@ -242,9 +247,8 @@
       >
         {#each EFFECTS as [v, l] (v)}<option value={v}>{l}</option>{/each}
       </select>
-    </label>
-    <label class="field">
-      <span>Cause</span>
+    </Field>
+    <Field label="Cause">
       <select
         value={a.cause}
         onchange={(e) =>
@@ -252,9 +256,8 @@
       >
         {#each CAUSES as [v, l] (v)}<option value={v}>{l}</option>{/each}
       </select>
-    </label>
-    <label class="field">
-      <span>Severity</span>
+    </Field>
+    <Field label="Severity">
       <select
         value={a.severity}
         onchange={(e) =>
@@ -262,22 +265,18 @@
       >
         {#each SEVERITIES as [v, l] (v)}<option value={v}>{l}</option>{/each}
       </select>
-    </label>
-  </div>
+    </Field>
+  </FieldRow>
 
   <fieldset>
     <legend>Applies to</legend>
     <ul class="scopes" data-testid="applies-to">
       {#each a.informed as e, i (i)}
         <li>
-          <span>{entityText(e)}</span><button
-            type="button"
-            class="x"
-            aria-label="Remove"
+          <span>{entityText(e)}</span><CloseButton
+            label="Remove"
             onclick={() => dropEntity(i)}
-          >
-            ×
-          </button>
+          />
         </li>
       {/each}
     </ul>
@@ -292,7 +291,7 @@
           (addEntity(p.kind === "route" ? { route: p.id } : { stop: p.id }),
           oninput(""))}
       />
-      <button type="button" onclick={() => addEntity({})}>Whole agency</button>
+      <Button onclick={() => addEntity({})}>Whole agency</Button>
     </div>
   </fieldset>
 
@@ -399,24 +398,22 @@
         bind:value={newLang}
         onkeydown={(e) => e.key === "Enter" && addLang()}
       />
-      <button type="button" onclick={addLang}>Add</button>
+      <Button onclick={addLang}>Add</Button>
     </div>
-    <label class="field">
-      <span>Header</span>
+    <Field label="Header">
       <input
         value={textIn(a.header, lang)}
         oninput={(e) => setText("header", lang, e.currentTarget.value)}
         data-testid="header"
       />
-    </label>
-    <label class="field">
-      <span>Description</span>
+    </Field>
+    <Field label="Description">
       <textarea
         rows="4"
         value={textIn(a.description, lang)}
         oninput={(e) => setText("description", lang, e.currentTarget.value)}
       ></textarea>
-    </label>
+    </Field>
     {#if form.unfilled.some((u) => (u.lang ?? "") === lang)}
       <p class="warn">
         Unfilled: {form.unfilled
@@ -425,14 +422,13 @@
           .join(", ")}
       </p>
     {/if}
-    <label class="field">
-      <span>Link</span>
+    <Field label="Link">
       <input
         type="url"
         value={textIn(a.url, lang)}
         oninput={(e) => setText("url", lang, e.currentTarget.value)}
       />
-    </label>
+    </Field>
   </fieldset>
 
   {#if a.explains?.length}
@@ -441,15 +437,11 @@
       <ul class="scopes">
         {#each a.explains as s, i (i)}
           <li>
-            <span>{sourceText(s)}</span><button
-              type="button"
-              class="x"
-              aria-label="Remove"
+            <span>{sourceText(s)}</span><CloseButton
+              label="Remove"
               onclick={() =>
                 set({ explains: a.explains?.filter((_, j) => j !== i) })}
-            >
-              ×
-            </button>
+            />
           </li>
         {/each}
       </ul>
@@ -457,151 +449,134 @@
   {/if}
 
   {#if refusals.length || flags.length || error}
-    <ul class="problems" data-testid="alert-problems">
-      {#if error}<li class="bad">{error}</li>{/if}
-      {#each refusals as r, i (i)}<li class="bad">{refusalText(r)}</li>{/each}
-      {#each flags as f, i (i)}<li class="warn">{flagText(f)}</li>{/each}
-    </ul>
+    <Notice tone={refusals.length || error ? "bad" : "neutral"}>
+      <ul class="problems" data-testid="alert-problems">
+        {#if error}<li class="bad">{error}</li>{/if}
+        {#each refusals as r, i (i)}<li class="bad">{refusalText(r)}</li>{/each}
+        {#each flags as f, i (i)}<li class="warn">{flagText(f)}</li>{/each}
+      </ul>
+    </Notice>
   {/if}
 
   <div class="save">
-    <button
-      type="button"
-      class="left"
-      onclick={onpreview}
-      data-testid="open-preview"
-    >
-      Preview
-    </button>
-    <button type="button" onclick={oncancel}>Cancel</button>
-    <button
-      type="button"
+    <span class="left">
+      <Button variant="quiet" onclick={onpreview} data-testid="open-preview">
+        Preview
+      </Button>
+    </span>
+    <Button onclick={oncancel}>Cancel</Button>
+    <Button
       disabled={busy}
       onclick={() => onsave(false)}
       data-testid="save-draft"
     >
       Save draft
-    </button>
-    <button
-      type="button"
-      class="primary"
+    </Button>
+    <Button
+      variant="primary"
       disabled={busy || refusals.length > 0}
       onclick={() => onsave(true)}
       data-testid="publish"
     >
       Publish
-    </button>
+    </Button>
   </div>
 </section>
 
 <style>
   .editor {
     display: grid;
-    gap: 0.8rem;
+    gap: var(--space-3);
   }
   .top {
     display: grid;
-    gap: 0.2rem;
+    gap: var(--space-1);
   }
   .back {
     justify-self: start;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    cursor: pointer;
-    font: inherit;
-    padding: 0;
   }
   h2 {
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
     margin: 0;
   }
   .sub {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
-  .field {
-    display: grid;
-    gap: 0.2rem;
-    font-size: 0.85rem;
-  }
-  .field > span,
-  legend,
-  .lbl {
+  .lbl,
+  legend {
     color: var(--muted);
-    font-size: 0.8rem;
-  }
-  .three {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
+    font-size: var(--type-sm);
   }
   select,
   input,
   textarea {
     font: inherit;
-    padding: 0.4rem 0.5rem;
+    padding: var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
     min-width: 0;
   }
   fieldset {
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.5rem 0.7rem 0.7rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-3) var(--space-3);
     margin: 0;
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .scopes {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
   .scopes li {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.3rem 0.5rem;
-    border-radius: 6px;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
     background: var(--hover);
-    font-size: 0.9rem;
-  }
-  .x {
-    border: 0;
-    background: none;
-    cursor: pointer;
-    font-size: 1.1rem;
-    color: var(--muted);
+    font-size: var(--type-md);
   }
   .add {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .when {
     display: grid;
     grid-template-columns: auto 1fr 1fr auto;
-    gap: 0.4rem 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .check {
     display: flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     align-items: center;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     white-space: nowrap;
   }
   .langs {
     display: flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     align-items: center;
     flex-wrap: wrap;
+  }
+  .langs button {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--type-md);
+    cursor: pointer;
   }
   .langs button.on {
     background: var(--accent-soft);
@@ -610,32 +585,13 @@
   .lang {
     width: 6rem;
   }
-  button {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 0.35rem 0.8rem;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.88rem;
-  }
-  button.primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
   .problems {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.25rem;
-    font-size: 0.88rem;
+    gap: var(--space-1);
+    font-size: var(--type-md);
   }
   .bad {
     color: var(--bad);
@@ -643,19 +599,19 @@
   .warn {
     color: var(--warn);
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
-  .save .left {
+  .left {
     margin-right: auto;
   }
   .save {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
     position: sticky;
     bottom: 0;
     background: var(--surface);
-    padding: 0.5rem 0;
+    padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
   }
 </style>

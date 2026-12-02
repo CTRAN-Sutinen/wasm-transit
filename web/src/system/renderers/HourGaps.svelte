@@ -73,34 +73,34 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .pad {
-    padding: 0.8rem 0.9rem;
+    padding: var(--space-3) var(--space-3);
     margin: 0;
   }
   .bars {
     display: flex;
     gap: 3px;
     height: 8rem;
-    padding: 0.6rem 0.9rem 0;
+    padding: var(--space-2) var(--space-3) 0;
   }
   .col {
     flex: 1;
@@ -132,12 +132,12 @@
     background: var(--text);
   }
   .col span {
-    font-size: 0.62rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     text-align: center;
   }
   .scale {
     margin: 0;
-    padding: 0.3rem 0.9rem 0.6rem;
+    padding: var(--space-1) var(--space-3) var(--space-2);
   }
 </style>

@@ -2,6 +2,7 @@
   import type { BoardRow } from "../../types/BoardRow";
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
   import { clock, routeColor, statusText, statusTone } from "./rideFormat";
+  import RouteBadge from "./RouteBadge.svelte";
 
   type Row = BoardRow;
   let {
@@ -38,12 +39,8 @@
         disabled={!onpick}
         onclick={() => onpick?.(r)}
       >
-        <span
-          class="badge"
-          style:--route={colors.get(r.route) ?? null}
-          style:--route-text={colors.get(r.route) ? "#fff" : null}
-        >
-          {r.route_name}
+        <span class="badge">
+          <RouteBadge name={r.route_name} color={colors.get(r.route) ?? null} />
         </span>
         <span class="where">
           <span class="dest">{r.destination}</span>
@@ -85,15 +82,15 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     border: 0;
     background: none;
     color: var(--text);
     font: inherit;
     text-align: left;
-    padding: 0.65rem 0.25rem;
+    padding: var(--space-2) var(--space-1);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
   button:disabled {
     cursor: default;
@@ -105,26 +102,15 @@
     background: var(--accent-soft);
   }
   .compact button {
-    padding: 0.4rem 0.15rem;
-    gap: 0.6rem;
+    padding: var(--space-2) var(--space-1);
+    gap: var(--space-2);
   }
   .badge {
-    min-width: 2.6rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 8px;
-    text-align: center;
-    font-weight: 750;
-    font-size: 0.95rem;
+    font-size: var(--type-md);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
   }
   .compact .badge {
-    min-width: 2.2rem;
-    font-size: 0.85rem;
-    padding: 0.1rem 0.3rem;
-    border-radius: 6px;
+    font-size: var(--type-sm);
   }
   .where {
     display: grid;
@@ -138,7 +124,7 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -148,14 +134,14 @@
     justify-items: end;
   }
   .time {
-    font-size: 1.35rem;
+    font-size: var(--type-xl);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
     letter-spacing: -0.02em;
   }
   .compact .time {
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
   }
   .time small {
     font-size: 0.6em;
@@ -164,11 +150,11 @@
     color: var(--muted);
   }
   .status {
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     font-weight: 600;
     white-space: nowrap;
     display: flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     align-items: center;
   }
   .status s {
@@ -199,7 +185,7 @@
     border-radius: 50%;
     background: var(--warn);
     color: var(--on-accent);
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     font-weight: 800;
   }
 </style>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { RouteConnections } from "../../types/RouteConnections";
+  import Button from "../primitives/Button.svelte";
+  import Table from "../primitives/Table.svelte";
 
   let {
     connections,
@@ -36,48 +38,50 @@
   {:else}
     <div class="body">
       <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th class="corner">from ↓ to →</th>{#each routes as r (r)}<th>
-                  {r}
-                </th>{/each}
-            </tr>
-          </thead>
-          <tbody>
-            {#each routes as a (a)}
+        <Table scroll={false}>
+          <table>
+            <thead>
               <tr>
-                <th scope="row">{a}</th>
-                {#each routes as b (b)}
-                  {@const c = byPair.get(`${a}>${b}`)}
-                  <td>
-                    {#if c}
-                      {@const s = c.connections / most}
-                      <button
-                        type="button"
-                        class:on={pick === c}
-                        style:background="color-mix(in oklab, #1d4ed8 {Math.round(
-                          15 + s * 85,
-                        )}%, var(--surface))"
-                        style:color={s > 0.45 ? "#fff" : "var(--text)"}
-                        aria-label="{a} to {b}: {c.connections} connections, waits {m(
-                          c.shortest_wait_secs,
-                        )} to {m(c.longest_wait_secs)} minutes"
-                        onclick={() => (pick = c)}
-                      >
-                        <b>{c.connections}</b><i>
-                          {m(c.shortest_wait_secs)}–{m(c.longest_wait_secs)}′
-                        </i>
-                      </button>
-                    {:else}
-                      <span class="none" class:self={a === b}></span>
-                    {/if}
-                  </td>
-                {/each}
+                <th class="corner">from ↓ to →</th>{#each routes as r (r)}<th>
+                    {r}
+                  </th>{/each}
               </tr>
-            {/each}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {#each routes as a (a)}
+                <tr>
+                  <th scope="row">{a}</th>
+                  {#each routes as b (b)}
+                    {@const c = byPair.get(`${a}>${b}`)}
+                    <td>
+                      {#if c}
+                        {@const s = c.connections / most}
+                        <button
+                          type="button"
+                          class:on={pick === c}
+                          style:background="color-mix(in oklab, #1d4ed8 {Math.round(
+                            15 + s * 85,
+                          )}%, var(--surface))"
+                          style:color={s > 0.45 ? "#fff" : "var(--text)"}
+                          aria-label="{a} to {b}: {c.connections} connections, waits {m(
+                            c.shortest_wait_secs,
+                          )} to {m(c.longest_wait_secs)} minutes"
+                          onclick={() => (pick = c)}
+                        >
+                          <b>{c.connections}</b><i>
+                            {m(c.shortest_wait_secs)}–{m(c.longest_wait_secs)}′
+                          </i>
+                        </button>
+                      {:else}
+                        <span class="none" class:self={a === b}></span>
+                      {/if}
+                    </td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </Table>
       </div>
       <aside class="pick">
         {#if pick}
@@ -97,12 +101,12 @@
             </dd>
           </dl>
           <div class="go">
-            <button type="button" onclick={() => onroute(pick!.from_route)}>
+            <Button size="sm" onclick={() => onroute(pick!.from_route)}>
               Open {pick.from_route}
-            </button>
-            <button type="button" onclick={() => onroute(pick!.to_route)}>
+            </Button>
+            <Button size="sm" onclick={() => onroute(pick!.to_route)}>
               Open {pick.to_route}
-            </button>
+            </Button>
           </div>
         {:else}
           <p class="muted">Pick a cell to read a pair.</p>
@@ -116,34 +120,34 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .pad {
-    padding: 0.8rem 0.9rem;
+    padding: var(--space-3) var(--space-3);
     margin: 0;
   }
   .body {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.8rem;
-    padding: 0.7rem 0.9rem;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3);
   }
   .scroll {
     overflow: auto;
@@ -157,14 +161,14 @@
   }
   th {
     font:
-      500 0.75rem ui-monospace,
+      500 var(--type-sm) ui-monospace,
       monospace;
     color: var(--muted);
-    padding: 0.2rem 0.3rem;
+    padding: var(--space-1);
   }
   .corner {
     font:
-      0.65rem system-ui,
+      var(--type-sm) system-ui,
       sans-serif;
     white-space: nowrap;
   }
@@ -179,7 +183,7 @@
     width: 3.1rem;
     height: 2.6rem;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font: inherit;
     line-height: 1.1;
@@ -189,17 +193,17 @@
     outline-offset: -1px;
   }
   td b {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   td i {
     font-style: normal;
-    font-size: 0.65rem;
+    font-size: var(--type-sm);
   }
   .none {
     display: block;
     width: 3.1rem;
     height: 2.6rem;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--hover);
     opacity: 0.4;
   }
@@ -209,17 +213,17 @@
   .pick {
     flex: 1 1 13rem;
     border-left: 1px solid var(--line);
-    padding-left: 0.8rem;
-    font-size: 0.85rem;
+    padding-left: var(--space-3);
+    font-size: var(--type-sm);
   }
   h3 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 var(--space-2);
     font-family: ui-monospace, monospace;
   }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.2rem 0.6rem;
+    gap: var(--space-1) var(--space-2);
     margin: 0;
   }
   dt {
@@ -231,17 +235,7 @@
   }
   .go {
     display: flex;
-    gap: 0.4rem;
-    margin-top: 0.6rem;
-  }
-  .go button {
-    font: inherit;
-    font-size: 0.8rem;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
 </style>

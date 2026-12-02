@@ -88,40 +88,40 @@
   .score {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   .cards {
     display: flex;
     flex-wrap: wrap;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-variant-numeric: tabular-nums;
   }
   .card {
     flex: 1 1 10rem;
-    padding: 0.7rem 1rem;
+    padding: var(--space-3) var(--space-4);
     border-right: 1px solid var(--line);
   }
   .card small {
     display: block;
     color: var(--muted);
-    font-size: 0.68rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .card b {
     display: block;
-    font-size: 1.25rem;
+    font-size: var(--type-lg);
     margin: 0.1rem 0;
   }
   .card span {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .blocked {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
 </style>

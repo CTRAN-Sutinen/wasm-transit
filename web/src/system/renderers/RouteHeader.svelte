@@ -84,43 +84,43 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1.2rem;
-    padding: 0.7rem 1rem;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
     background: var(--surface);
     border-bottom: 1px solid var(--line);
     font-variant-numeric: tabular-nums;
   }
   h1 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--type-lg);
   }
   .id {
     font-family: ui-monospace, monospace;
   }
   .long {
-    margin-left: 0.5rem;
+    margin-left: var(--space-2);
     font-weight: 500;
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .stat small {
     display: block;
     color: var(--muted);
-    font-size: 0.66rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .stat b {
-    font-size: 0.95rem;
+    font-size: var(--type-md);
   }
   button {
     margin-left: auto;
     font: inherit;
     font-weight: 600;
-    padding: 0.35rem 0.9rem;
-    border-radius: 6px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     border: 1px solid var(--text);
     background: var(--text);
     color: var(--surface);

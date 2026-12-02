@@ -2,6 +2,7 @@
   import type { EntityRow } from "../../types/EntityRow";
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
   import { routeColor } from "./rideFormat";
+  import RouteBadge from "./RouteBadge.svelte";
 
   let {
     rows,
@@ -59,13 +60,7 @@
       {#each rows as r (r.id)}
         <li>
           <button onclick={() => onopen(r.id)}>
-            <span
-              class="badge"
-              style:--route={colors.get(r.id) ?? null}
-              style:--route-text={colors.get(r.id) ? "#fff" : null}
-            >
-              {r.name}
-            </span>
+            <RouteBadge name={r.name} color={colors.get(r.id) ?? null} />
             <span class="name">{r.long_name ?? r.name}</span>
             <span class="chev" aria-hidden="true">›</span>
           </button>
@@ -79,11 +74,11 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.6rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
   }
   h2 {
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
     margin: 0;
   }
   .back {
@@ -91,10 +86,10 @@
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     width: 2.25rem;
     height: 2.25rem;
-    font-size: 1.6rem;
+    font-size: var(--type-xl);
     line-height: 1;
   }
   .back:hover {
@@ -103,8 +98,8 @@
   input {
     width: 100%;
     font: inherit;
-    padding: 0.6rem 0.8rem;
-    border-radius: 12px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
     border: 1px solid var(--line);
     background: var(--hover);
     color: var(--text);
@@ -117,7 +112,7 @@
   }
   ul {
     list-style: none;
-    margin: 0.6rem 0 0;
+    margin: var(--space-2) 0 0;
     padding: 0;
   }
   li + li {
@@ -127,28 +122,18 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     border: 0;
     background: none;
     color: var(--text);
     font: inherit;
     text-align: left;
-    padding: 0.6rem 0.25rem;
+    padding: var(--space-2) 0.25rem;
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
   li button:hover {
     background: var(--hover);
-  }
-  .badge {
-    min-width: 2.8rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 8px;
-    text-align: center;
-    font-weight: 750;
-    font-variant-numeric: tabular-nums;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
   }
   .name {
     flex: 1;
@@ -160,22 +145,22 @@
   }
   .chev {
     color: var(--muted);
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
   }
   .quiet {
     color: var(--muted);
   }
   .off {
     color: var(--bad);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .skeleton {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
   }
   .skeleton span {
     height: 2.4rem;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 </style>

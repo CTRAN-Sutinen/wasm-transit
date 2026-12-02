@@ -1,5 +1,6 @@
 <script lang="ts">
   import AlertList from "../../system/renderers/AlertList.svelte";
+  import Button from "../../system/primitives/Button.svelte";
   import DepartureRows from "../../system/renderers/DepartureRows.svelte";
   import RouteStopSearch from "../../system/renderers/RouteStopSearch.svelte";
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
@@ -35,14 +36,13 @@
 <section class="preview" data-testid="alert-preview">
   <header>
     <h2>Preview</h2>
-    <button
-      type="button"
+    <Button
       disabled={!canDownload}
       onclick={ondownload}
       data-testid="download-pb"
     >
       Download .pb
-    </button>
+    </Button>
   </header>
   <RouteStopSearch
     {query}
@@ -75,7 +75,7 @@
 <style>
   .preview {
     display: grid;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   header {
     display: flex;
@@ -83,31 +83,17 @@
     align-items: center;
   }
   h2 {
-    font-size: 0.95rem;
+    font-size: var(--type-md);
     margin: 0;
-  }
-  button {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 0.3rem 0.7rem;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.85rem;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   .board {
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 0.7rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-3);
     display: grid;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   .name {
-    font-size: 1rem;
+    font-size: var(--type-md);
   }
 </style>

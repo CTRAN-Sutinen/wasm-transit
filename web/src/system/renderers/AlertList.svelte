@@ -62,14 +62,14 @@
 <style>
   .alerts {
     list-style: none;
-    margin: 0.5rem 0;
+    margin: var(--space-2) 0;
     padding: 0;
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   li {
-    border-radius: 12px;
-    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-3);
     background: color-mix(in srgb, var(--warn) 12%, transparent);
     border-left: 4px solid var(--warn);
   }
@@ -87,7 +87,7 @@
     display: none;
   }
   .kind {
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -97,22 +97,22 @@
     color: var(--bad);
   }
   .scope {
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .header {
     font-weight: 650;
-    font-size: 0.92rem;
+    font-size: var(--type-md);
   }
   p {
-    margin: 0.4rem 0 0;
-    font-size: 0.85rem;
+    margin: var(--space-2) 0 0;
+    font-size: var(--type-sm);
     white-space: pre-line;
   }
   a {
     display: inline-block;
-    margin-top: 0.4rem;
-    font-size: 0.82rem;
+    margin-top: var(--space-2);
+    font-size: var(--type-sm);
     color: var(--accent);
   }
 </style>

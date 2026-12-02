@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { LiveSummary } from "../../types/LiveSummary";
+  import Button from "../primitives/Button.svelte";
+  import Field from "../primitives/Field.svelte";
 
   type Urls = { trips: string; vehicles: string; alerts: string };
   let {
@@ -109,33 +111,33 @@
           close();
         }}
       >
-        <label>
-          Trip updates <input
+        <Field label="Trip updates">
+          <input
             type="url"
             aria-label="trip updates url"
             bind:value={draft.trips}
             placeholder="https://…/TripUpdates"
           />
-        </label>
-        <label>
-          Vehicle positions <input
+        </Field>
+        <Field label="Vehicle positions">
+          <input
             type="url"
             aria-label="vehicle positions url"
             bind:value={draft.vehicles}
             placeholder="https://…/VehiclePositions"
           />
-        </label>
-        <label>
-          Service alerts <input
+        </Field>
+        <Field label="Service alerts">
+          <input
             type="url"
             aria-label="service alerts url"
             bind:value={draft.alerts}
             placeholder="https://…/Alerts"
           />
-        </label>
+        </Field>
         <div class="row">
-          <button type="button" onclick={close}>Close</button>
-          <button type="submit" class="primary">Use these feeds</button>
+          <Button onclick={close}>Close</Button>
+          <Button type="submit" variant="primary">Use these feeds</Button>
         </div>
       </form>
     </div>
@@ -149,13 +151,13 @@
   .pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: var(--space-2);
     border: 0;
     cursor: pointer;
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-weight: 600;
-    padding: 0.4rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
     border-radius: 999px;
     background: var(--surface);
     color: var(--text);
@@ -200,53 +202,24 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 14px;
-    padding: 0.75rem;
+    padding: var(--space-3);
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .pop p {
-    margin: 0 0 0.5rem;
+    margin: 0 0 var(--space-2);
   }
   .bad {
     color: var(--bad);
   }
   form {
     display: grid;
-    gap: 0.45rem;
-  }
-  label {
-    display: grid;
-    gap: 0.15rem;
-    color: var(--muted);
-    font-size: 0.78rem;
-  }
-  input {
-    font: inherit;
-    font-size: 0.82rem;
-    padding: 0.35rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--text);
+    gap: var(--space-2);
   }
   .row {
     display: flex;
     justify-content: flex-end;
-    gap: 0.4rem;
-    margin-top: 0.2rem;
-  }
-  .row button {
-    font: inherit;
-    padding: 0.35rem 0.8rem;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
-  }
-  .row .primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
+    gap: var(--space-2);
+    margin-top: var(--space-1);
   }
 </style>

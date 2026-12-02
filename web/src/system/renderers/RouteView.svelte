@@ -3,6 +3,7 @@
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
   import { routeColor } from "./rideFormat";
   import { roving } from "../primitives/roving";
+  import RouteBadge from "./RouteBadge.svelte";
 
   const uid = crypto.randomUUID();
 
@@ -41,7 +42,9 @@
   <header>
     <button class="back" onclick={onback} aria-label="back">‹</button>
     {#if route}
-      <span class="badge">{route.name}</span>
+      <span class="badge">
+        <RouteBadge name={route.name} color={route.color ?? null} />
+      </span>
       <h2>{route.long_name ?? route.name}</h2>
     {/if}
   </header>
@@ -107,11 +110,11 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.4rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
   }
   h2 {
-    font-size: 1.15rem;
+    font-size: var(--type-lg);
     margin: 0;
     min-width: 0;
     overflow: hidden;
@@ -123,10 +126,10 @@
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     width: 2.25rem;
     height: 2.25rem;
-    font-size: 1.6rem;
+    font-size: var(--type-xl);
     line-height: 1;
     flex: none;
   }
@@ -134,27 +137,20 @@
     background: var(--hover);
   }
   .badge {
-    min-width: 2.8rem;
-    padding: 0.2rem 0.45rem;
-    border-radius: 8px;
-    text-align: center;
-    font-weight: 750;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
     flex: none;
   }
   .hint {
     color: var(--muted);
-    font-size: 0.85rem;
-    margin: 0 0 0.6rem;
+    font-size: var(--type-sm);
+    margin: 0 0 var(--space-2);
   }
   .tabs {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--space-1);
     background: var(--hover);
-    padding: 0.2rem;
-    border-radius: 10px;
-    margin-bottom: 0.6rem;
+    padding: var(--space-1);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-2);
   }
   .tabs button {
     flex: 1;
@@ -162,10 +158,10 @@
     background: none;
     color: var(--muted);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     font-weight: 600;
-    padding: 0.4rem;
-    border-radius: 8px;
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
     cursor: pointer;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -178,22 +174,22 @@
   }
   .variant {
     border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 0.3rem 0.6rem;
-    margin-bottom: 0.5rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-1) var(--space-2);
+    margin-bottom: var(--space-2);
   }
   summary {
     cursor: pointer;
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.35rem 0;
+    gap: var(--space-2);
+    padding: var(--space-1) 0;
     font-weight: 650;
   }
   .count {
     color: var(--muted);
     font-weight: 500;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     flex: none;
   }
   .vname {
@@ -201,7 +197,7 @@
   }
   .line {
     list-style: none;
-    margin: 0.2rem 0 0.3rem;
+    margin: var(--space-1) 0;
     padding: 0;
     position: relative;
   }
@@ -242,11 +238,11 @@
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 0.88rem;
-    padding: 0.3rem 0.3rem;
+    font-size: var(--type-md);
+    padding: var(--space-1);
     cursor: pointer;
     text-align: left;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     width: 100%;
   }
   .line li.end button {
@@ -261,15 +257,15 @@
   }
   .off {
     color: var(--bad);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .skeleton {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
   }
   .skeleton span {
     height: 2.4rem;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 </style>

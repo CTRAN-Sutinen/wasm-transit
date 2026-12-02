@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "../../system/primitives/Button.svelte";
   import AttachmentThumbs from "../../system/primitives/AttachmentThumbs.svelte";
 
   type Item = {
@@ -52,13 +53,12 @@
             j === i ? { ...x, caption: e.currentTarget.value || undefined } : x,
           ))}
       />
-      <button
-        type="button"
-        class="link"
+      <Button
+        variant="link"
         onclick={() => (items = items.filter((_, j) => j !== i))}
       >
         Remove
-      </button>
+      </Button>
     </div>
   {/each}
   <div class="add">
@@ -91,25 +91,25 @@
 <style>
   .attachments {
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     margin: 0;
-    padding: 0.3rem 0.6rem 0.5rem;
+    padding: var(--space-1) var(--space-2) var(--space-2);
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   legend {
-    padding: 0 0.25rem;
-    font-size: 0.85rem;
+    padding: 0 var(--space-1);
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .row {
     display: grid;
     grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .name {
     overflow: hidden;
@@ -120,18 +120,18 @@
   .add {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .button {
     position: relative;
     display: inline-flex;
     align-items: center;
-    padding: 0.2rem 0.7rem;
+    padding: var(--space-1) var(--space-3);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     cursor: pointer;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .button input {
     position: absolute;
@@ -141,15 +141,6 @@
   }
   .button:focus-within {
     outline: 2px solid var(--accent);
-  }
-  .link {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--accent);
-    cursor: pointer;
-    text-decoration: underline;
-    font: inherit;
   }
   @media (pointer: coarse) {
     .button {

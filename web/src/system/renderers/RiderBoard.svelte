@@ -2,6 +2,7 @@
   import type { StopBoard } from "../../types/StopBoard";
   import type { BoardRow } from "../../types/BoardRow";
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
+  import Button from "../primitives/Button.svelte";
   import DepartureRows from "./DepartureRows.svelte";
   import AlertList from "./AlertList.svelte";
   import { clock } from "./rideFormat";
@@ -70,8 +71,8 @@
     </button>
   </header>
   <div class="actions">
-    <button onclick={onfrom}>Directions from here</button>
-    <button onclick={onto}>Directions to here</button>
+    <Button size="sm" onclick={onfrom}>Directions from here</Button>
+    <Button size="sm" onclick={onto}>Directions to here</Button>
   </div>
 
   {#if off}
@@ -97,7 +98,9 @@
           <span>
             <span class="dot"></span> Bus {tracked.label} is on its way
           </span>
-          <button onclick={ontrack}>Track this bus ›</button>
+          <Button variant="primary" size="sm" onclick={ontrack}>
+            Track this bus ›
+          </Button>
         {:else}
           <span class="quiet-inline">
             This bus isn’t reporting its position — its route is on the map.
@@ -170,7 +173,7 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   .back,
   .save {
@@ -178,12 +181,12 @@
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     width: 2.25rem;
     height: 2.25rem;
     display: grid;
     place-items: center;
-    font-size: 1.6rem;
+    font-size: var(--type-xl);
     line-height: 1;
     flex: none;
   }
@@ -202,51 +205,37 @@
     min-width: 0;
   }
   h2 {
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
     margin: 0;
     line-height: 1.2;
   }
   .id {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .actions {
     display: flex;
-    gap: 0.4rem;
-    margin: 0.6rem 0 0.4rem;
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
     flex-wrap: wrap;
   }
-  .actions button {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    padding: 0.35rem 0.75rem;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .actions button:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
   .detour {
-    margin-top: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 12px;
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--warn) 12%, transparent);
   }
   .detour h3 {
-    font-size: 0.85rem;
-    margin: 0 0 0.3rem;
+    font-size: var(--type-sm);
+    margin: 0 0 var(--space-1);
   }
   .detour ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     display: grid;
-    gap: 0.15rem;
+    gap: var(--space-1);
   }
   .detour .t {
     font-variant-numeric: tabular-nums;
@@ -263,15 +252,15 @@
   }
   .quiet {
     color: var(--muted);
-    margin: 1rem 0;
+    margin: var(--space-4) 0;
   }
   .source {
     color: var(--muted);
-    font-size: 0.78rem;
-    margin: 0.75rem 0 0;
+    font-size: var(--type-sm);
+    margin: var(--space-3) 0 0;
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   .dot {
     width: 0.5rem;
@@ -282,45 +271,34 @@
   }
   .off {
     color: var(--bad);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .track {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0.3rem 0 0.4rem;
-    padding: 0.5rem 0.7rem;
-    border-radius: 12px;
+    gap: var(--space-2);
+    margin: var(--space-1) 0 var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
     background: var(--accent-soft);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .track span {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-  }
-  .track button {
-    border: 0;
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
-    font-weight: 700;
-    padding: 0.3rem 0.7rem;
-    border-radius: 999px;
-    cursor: pointer;
-    white-space: nowrap;
+    gap: var(--space-2);
   }
   .quiet-inline {
     color: var(--muted);
   }
   .skeleton {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
   }
   .skeleton span {
     height: 2.6rem;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 </style>

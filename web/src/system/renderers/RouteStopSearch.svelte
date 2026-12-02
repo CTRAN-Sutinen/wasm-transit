@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DirectoryStop } from "../../types/cap_directory/DirectoryStop";
   import type { EntityRow } from "../../types/EntityRow";
+  import CloseButton from "../primitives/CloseButton.svelte";
 
   type Pick = { kind: "route" | "stop"; id: string; label: string };
 
@@ -30,9 +31,7 @@
     <span class="chip" data-testid="search-pick">
       {pick.kind === "route" ? "Route" : "Stop"}
       {pick.label}
-      <button type="button" aria-label="Clear" onclick={() => onpick(null)}>
-        ×
-      </button>
+      <CloseButton label="Clear" onclick={() => onpick(null)} />
     </span>
   {:else}
     <input
@@ -80,9 +79,9 @@
   }
   input {
     width: 100%;
-    padding: 0.5rem 0.7rem;
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     font: inherit;
     background: var(--surface);
     color: var(--text);
@@ -95,10 +94,10 @@
     top: calc(100% + 4px);
     list-style: none;
     margin: 0;
-    padding: 0.25rem;
+    padding: var(--space-1);
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
     max-height: 22rem;
     overflow: auto;
@@ -108,8 +107,8 @@
     text-align: left;
     border: 0;
     background: none;
-    padding: 0.4rem 0.5rem;
-    border-radius: 4px;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font: inherit;
     color: inherit;
@@ -121,24 +120,16 @@
   .kind {
     display: inline-block;
     min-width: 2.6rem;
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
     border-radius: 999px;
     background: var(--accent-soft);
     font-weight: 600;
-  }
-  .chip button {
-    border: 0;
-    background: none;
-    cursor: pointer;
-    font-size: 1.1rem;
-    line-height: 1;
-    color: inherit;
   }
 </style>

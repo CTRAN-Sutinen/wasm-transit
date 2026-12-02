@@ -35,16 +35,16 @@
   .tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--space-1);
   }
   button {
     border: 1px solid var(--line);
     background: var(--surface);
     color: inherit;
-    border-radius: 4px;
-    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    padding: 2px var(--space-2);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     cursor: pointer;
   }
   button:hover {
@@ -56,6 +56,6 @@
   }
   .muted {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
 </style>

@@ -433,14 +433,14 @@
     bottom: 10px;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 0.9rem;
+    gap: var(--space-2) var(--space-3);
     align-items: center;
     max-width: calc(100% - 20px);
-    padding: 6px 12px;
-    border-radius: 6px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   }
   .dot,

@@ -49,15 +49,15 @@
 <style>
   .hours {
     display: flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     align-items: center;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   select {
     font: inherit;
-    padding: 0.2rem;
+    padding: var(--space-1);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }

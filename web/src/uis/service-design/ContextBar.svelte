@@ -164,23 +164,23 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.45rem 1rem;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
     background: var(--surface);
     border-bottom: 1px solid var(--line);
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--space-2);
     height: 1.9rem;
-    padding: 0 0.55rem;
+    padding: 0 var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     cursor: pointer;
   }
   .chip.sel {
@@ -189,7 +189,7 @@
   }
   .chip small {
     color: var(--muted);
-    font-size: 0.68rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -203,14 +203,14 @@
   }
   .health {
     height: 1.9rem;
-    padding: 0 0.6rem;
-    border-radius: 6px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
     border: 0;
     cursor: pointer;
     background: color-mix(in srgb, var(--bad) 14%, var(--surface));
     color: var(--bad);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     font-weight: 600;
   }
   /* Warnings alone never block a pick, so they read as a caution. */
@@ -229,7 +229,7 @@
   .status {
     flex-basis: 100%;
     margin: 0;
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .status.busy {
@@ -238,6 +238,6 @@
   .status.alert {
     color: var(--bad);
     font-weight: 600;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
 </style>

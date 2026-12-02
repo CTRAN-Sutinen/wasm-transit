@@ -14,6 +14,7 @@
   import type { NoteRow } from "../../types/NoteRow";
   import type { NoteTarget } from "../../types/NoteTarget";
   import type { Today } from "../../types/Today";
+  import Table from "../primitives/Table.svelte";
 
   let {
     late,
@@ -71,38 +72,40 @@
     {:else if late.length === 0}
       <p class="muted">Nothing late</p>
     {:else}
-      <table class="rows">
-        <tbody>
-          {#each late as t, i (i)}
-            <tr
-              class:dark={!t.has_position}
-              onclick={() =>
-                t.lat != null &&
-                t.lon != null &&
-                onbus({ lat: t.lat, lon: t.lon })}
-              data-testid="late-row"
-            >
-              <td class="route">{t.route_name ?? t.route_id ?? ""}</td>
-              <td>
-                {[
-                  t.start_secs != null ? timeText(t.start_secs) : "",
-                  t.headsign ? `to ${t.headsign}` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                <span class="sub">
-                  {t.near_stop ? `Near ${t.near_stop.name}` : "No position"}
-                </span>
-              </td>
-              <td class="bus">
-                {#if t.vehicle_label ?? t.vehicle_id}Bus {t.vehicle_label ??
-                    t.vehicle_id}{/if}
-              </td>
-              <td class="delay">{minutesText(t.worst_delay_secs)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+      <Table scroll={false}>
+        <table class="rows">
+          <tbody>
+            {#each late as t, i (i)}
+              <tr
+                class:dark={!t.has_position}
+                onclick={() =>
+                  t.lat != null &&
+                  t.lon != null &&
+                  onbus({ lat: t.lat, lon: t.lon })}
+                data-testid="late-row"
+              >
+                <td class="route">{t.route_name ?? t.route_id ?? ""}</td>
+                <td>
+                  {[
+                    t.start_secs != null ? timeText(t.start_secs) : "",
+                    t.headsign ? `to ${t.headsign}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  <span class="sub">
+                    {t.near_stop ? `Near ${t.near_stop.name}` : "No position"}
+                  </span>
+                </td>
+                <td class="bus">
+                  {#if t.vehicle_label ?? t.vehicle_id}Bus {t.vehicle_label ??
+                      t.vehicle_id}{/if}
+                </td>
+                <td class="delay">{minutesText(t.worst_delay_secs)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </Table>
     {/if}
   </section>
 
@@ -175,25 +178,21 @@
 <style>
   .board {
     display: grid;
-    gap: 1.2rem;
+    gap: var(--space-4);
   }
   h2 {
-    font-size: 0.95rem;
-    margin: 0 0 0.4rem;
+    font-size: var(--type-md);
+    margin: 0 0 var(--space-2);
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .count {
     font-weight: 600;
     background: var(--hover);
     border-radius: 999px;
-    padding: 0 0.5rem;
-    font-size: 0.8rem;
-  }
-  .rows {
-    width: 100%;
-    border-collapse: collapse;
+    padding: 0 var(--space-2);
+    font-size: var(--type-sm);
   }
   .rows tr {
     cursor: pointer;
@@ -203,7 +202,6 @@
     background: var(--hover);
   }
   .rows td {
-    padding: 0.35rem 0.3rem;
     vertical-align: top;
   }
   .rows tr.dark td {
@@ -216,7 +214,7 @@
   .bus {
     color: var(--muted);
     white-space: nowrap;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .delay {
     text-align: right;
@@ -227,7 +225,7 @@
   .sub {
     display: block;
     color: var(--muted);
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
   }
   .item,
   .note {
@@ -237,14 +235,14 @@
     border: 0;
     border-top: 1px solid var(--line);
     background: none;
-    padding: 0.4rem 0.3rem;
+    padding: var(--space-2) var(--space-1);
     cursor: pointer;
     font: inherit;
     color: inherit;
   }
   .item {
     grid-template-columns: 2.8rem 1fr auto;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: start;
   }
   .item:hover,
@@ -252,19 +250,11 @@
     background: var(--hover);
   }
   .told {
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     font-weight: 600;
-    color: #174a94;
+    color: var(--info);
   }
   .told.none {
-    color: #8a3f06;
-  }
-  @media (prefers-color-scheme: dark) {
-    .told {
-      color: #93c5fd;
-    }
-    .told.none {
-      color: #fdba74;
-    }
+    color: var(--warn);
   }
 </style>

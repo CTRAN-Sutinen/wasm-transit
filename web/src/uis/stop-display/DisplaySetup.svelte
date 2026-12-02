@@ -1,5 +1,9 @@
 <script lang="ts">
   import PlaceSearch from "../../system/renderers/PlaceSearch.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Choice from "../../system/primitives/Choice.svelte";
+  import Choices from "../../system/primitives/Choices.svelte";
+  import Field from "../../system/primitives/Field.svelte";
 
   type Layout = "center" | "route" | "routes";
   type Place = { id: string; name: string };
@@ -48,20 +52,19 @@
 
 <section class="setup" data-testid="display-setup">
   <h1>Set up this display</h1>
-  <fieldset>
-    <legend>Layout</legend>
-    {#each LAYOUTS as l (l.id)}
-      <button
-        class:on={layout === l.id}
-        aria-pressed={layout === l.id}
-        onclick={() => onlayout(l.id)}
-        data-testid="layout-{l.id}"
-      >
-        <strong>{l.title}</strong>
-        <span>{l.blurb}</span>
-      </button>
-    {/each}
-  </fieldset>
+  <Field group label="Layout">
+    <Choices>
+      {#each LAYOUTS as l (l.id)}
+        <Choice
+          title={l.title}
+          detail={l.blurb}
+          pressed={layout === l.id}
+          onclick={() => onlayout(l.id)}
+          data-testid="layout-{l.id}"
+        />
+      {/each}
+    </Choices>
+  </Field>
   <div class="stop">
     <PlaceSearch
       label="Stop"
@@ -76,7 +79,9 @@
     />
   </div>
   {#if current}
-    <button class="back" onclick={onclose}>Show {current.name}</button>
+    <span class="back">
+      <Button variant="primary" onclick={onclose}>Show {current.name}</Button>
+    </span>
   {/if}
 </section>
 
@@ -84,60 +89,18 @@
   .setup {
     max-width: 44rem;
     margin: 0 auto;
-    padding: 2rem 1rem;
+    padding: var(--space-4) var(--space-4);
     display: grid;
-    gap: 1.2rem;
+    gap: var(--space-4);
   }
   h1 {
     margin: 0;
-    font-size: 1.5rem;
-  }
-  fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.6rem;
-  }
-  legend {
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    margin-bottom: 0.4rem;
-  }
-  fieldset button {
-    display: grid;
-    gap: 0.2rem;
-    text-align: left;
-    font: inherit;
-    color: var(--text);
-    cursor: pointer;
-    background: var(--surface);
-    border: 2px solid var(--line);
-    border-radius: 10px;
-    padding: 0.7rem 0.8rem;
-  }
-  fieldset button span {
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  fieldset button.on {
-    border-color: var(--accent);
-    background: var(--accent-soft);
+    font-size: var(--type-xl);
   }
   .stop {
     display: grid;
   }
   .back {
     justify-self: start;
-    font: inherit;
-    border: 0;
-    border-radius: 8px;
-    padding: 0.6rem 1rem;
-    background: var(--accent);
-    color: var(--on-accent);
-    cursor: pointer;
   }
 </style>

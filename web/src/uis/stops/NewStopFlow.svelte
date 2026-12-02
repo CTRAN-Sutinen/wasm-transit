@@ -1,8 +1,12 @@
 <script lang="ts">
-  import "../../system/primitives/forms.css";
   import type { Event } from "../../types/Event";
   import type { Refusal } from "../../types/Refusal";
   import TaskFrame from "../../system/primitives/TaskFrame.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Field from "../../system/primitives/Field.svelte";
+  import FieldRow from "../../system/primitives/FieldRow.svelte";
+  import Choices from "../../system/primitives/Choices.svelte";
+  import Choice from "../../system/primitives/Choice.svelte";
   import PointFields from "./PointFields.svelte";
   import { problemWords } from "../../system/renderers/stopWords";
 
@@ -71,72 +75,54 @@
   ]}
 >
   {#if step === 0}
-    <p class="f-hint lead">
+    <p class="lead">
       Click the map, enter coordinates, or use this device's location.
     </p>
     <PointFields {point} {onpoint} {onlocate} testid="new-point" />
   {:else}
-    <label class="f-field">
-      <span class="f-label">Stop ID</span>
+    <Field label="Stop ID">
       <input type="text" bind:value={id} required data-testid="new-id" />
-    </label>
-    <div class="f-pair">
-      <label class="f-field">
-        <span class="f-label">Name</span><input
+    </Field>
+    <FieldRow>
+      <Field label="Name">
+        <input
           type="text"
           bind:value={name}
           placeholder="e.g. NE 99th St & Hwy 99"
           data-testid="new-name"
         />
-      </label>
-      <label class="f-field">
-        <span class="f-label">Stop code</span><input
-          type="text"
-          bind:value={code}
-          data-testid="new-code"
-        />
-      </label>
-    </div>
-    <ul class="f-choices start" role="list" aria-label="Initial status">
-      <li>
-        <button
-          type="button"
-          aria-pressed={start === "planned"}
-          onclick={() => (start = "planned")}
-          data-testid="new-start-planned"
-        >
-          <strong>Planned</strong><span>Not built yet.</span>
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          aria-pressed={start === "in_service"}
-          onclick={() => (start = "in_service")}
-          data-testid="new-start-in_service"
-        >
-          <strong>In service</strong><span>
-            Existing stop, not yet recorded.
-          </span>
-        </button>
-      </li>
-    </ul>
-    <label class="f-field">
-      <span class="f-label">Effective date</span><input
-        type="date"
-        bind:value={on}
-        required
-        data-testid="new-on"
+      </Field>
+      <Field label="Stop code">
+        <input type="text" bind:value={code} data-testid="new-code" />
+      </Field>
+    </FieldRow>
+    <Choices aria-label="Initial status">
+      <Choice
+        title="Planned"
+        detail="Not built yet."
+        pressed={start === "planned"}
+        onclick={() => (start = "planned")}
+        data-testid="new-start-planned"
       />
-    </label>
-    <label class="f-field">
-      <span class="f-label">Notes</span><input
+      <Choice
+        title="In service"
+        detail="Existing stop, not yet recorded."
+        pressed={start === "in_service"}
+        onclick={() => (start = "in_service")}
+        data-testid="new-start-in_service"
+      />
+    </Choices>
+    <Field label="Effective date">
+      <input type="date" bind:value={on} required data-testid="new-on" />
+    </Field>
+    <Field label="Notes">
+      <input
         type="text"
         bind:value={note}
         placeholder="Optional"
         data-testid="new-note"
       />
-    </label>
+    </Field>
     {#if start === "planned"}
       <label class="check">
         <input
@@ -149,47 +135,41 @@
   {/if}
 
   {#snippet actions()}
-    <button type="button" disabled={step === 0} onclick={() => (step = 0)}>
-      Back
-    </button>
+    <Button disabled={step === 0} onclick={() => (step = 0)}>Back</Button>
     <span class="grow"></span>
     {#if step === 0}
-      <button
-        type="button"
-        class="primary"
+      <Button
+        variant="primary"
         disabled={!point}
         onclick={() => (step = 1)}
         data-testid="new-next"
       >
         Next
-      </button>
+      </Button>
     {:else}
-      <button
-        type="button"
-        class="primary"
+      <Button
+        variant="primary"
         disabled={busy || !point || !id.trim() || !on}
         onclick={save}
         data-testid="new-save"
       >
         Create stop
-      </button>
+      </Button>
     {/if}
   {/snippet}
 </TaskFrame>
 
 <style>
   .lead {
-    margin-bottom: 0.9rem;
-  }
-  .start {
-    margin: 0 0 1rem;
+    color: var(--muted);
+    margin: 0 0 var(--space-3);
   }
   .check {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
-    margin: 0 0 1rem;
-    font-size: 0.92rem;
+    margin: 0 0 var(--space-4);
+    font-size: var(--type-md);
   }
   .check input {
     width: 1.2rem;

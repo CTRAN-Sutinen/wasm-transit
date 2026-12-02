@@ -163,10 +163,10 @@
     box-sizing: border-box;
     height: 1.9rem;
     font: inherit;
-    font-size: 0.85rem;
-    padding: 0 0.55rem;
+    font-size: var(--type-sm);
+    padding: 0 var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
@@ -189,16 +189,16 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   li {
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.22rem 0.45rem;
-    border-radius: 6px;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
     cursor: pointer;
   }
   li.active {
@@ -213,12 +213,12 @@
     color: var(--muted);
     white-space: nowrap;
     flex-shrink: 0;
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .combo-more,
   .combo-empty {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     cursor: default;
   }
 </style>

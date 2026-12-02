@@ -2,6 +2,7 @@
   import type { RouteFrequency } from "../../types/RouteFrequency";
   import type { RouteHourGaps } from "../../types/RouteHourGaps";
   import { clock, count, fixed } from "./designFormat";
+  import Table from "../primitives/Table.svelte";
 
   let {
     frequency,
@@ -76,64 +77,66 @@
     </span>
   </header>
   <div class="scroll">
-    <table style:--cols={hours.length}>
-      <thead>
-        <tr>
-          <th class="route">Route</th>
-          {#each hours as h (h)}<th
-              class="hr"
-              class:win={inWindow(h)}
-              class:out={!!window && !inWindow(h)}
-            >
-              {h % 24}
-            </th>{/each}
-          <th class="n">Trips</th><th class="n">Span</th><th class="n">
-            Rev h
-          </th><th class="n">Rev mi</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each frequency.routes as r (r.route_id)}
-          {@const byHour = new Map(r.hours.map((h) => [h.hour, h]))}
-          <tr
-            class:changed={changed.includes(r.route_id)}
-            class:sel={r.route_id === selected}
-            onclick={() => onroute(r.route_id)}
-          >
-            <th class="route" scope="row">
-              <button type="button" onclick={() => onroute(r.route_id)}>
-                {r.name}
-              </button>
-              {#if changed.includes(r.route_id)}<span
-                  class="dot"
-                  title="changed against the baseline"
-                ></span>{/if}
-            </th>
-            {#each hours as h (h)}
-              {@const c = cell(byHour.get(h))}
-              <td
+    <Table scroll={false}>
+      <table style:--cols={hours.length}>
+        <thead>
+          <tr>
+            <th class="route">Route</th>
+            {#each hours as h (h)}<th
                 class="hr"
                 class:win={inWindow(h)}
                 class:out={!!window && !inWindow(h)}
-                title={c.title}
               >
-                <span class="cell" style:background={c.bg} style:color={c.fg}>
-                  <b>{c.text}</b>{#if c.sub}<i>{c.sub}</i>{/if}
-                </span>
-              </td>
-            {/each}
-            <td class="n">{count(r.stats.trips)}</td>
-            <td class="n muted">
-              {clock(r.stats.first_start_secs)}–{clock(
-                r.stats.last_arrival_secs,
-              )}
-            </td>
-            <td class="n">{fixed(r.stats.revenue_hours)}</td>
-            <td class="n">{count(Math.round(r.stats.revenue_miles))}</td>
+                {h % 24}
+              </th>{/each}
+            <th class="n">Trips</th><th class="n">Span</th><th class="n">
+              Rev h
+            </th><th class="n">Rev mi</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each frequency.routes as r (r.route_id)}
+            {@const byHour = new Map(r.hours.map((h) => [h.hour, h]))}
+            <tr
+              class:changed={changed.includes(r.route_id)}
+              class:sel={r.route_id === selected}
+              onclick={() => onroute(r.route_id)}
+            >
+              <th class="route" scope="row">
+                <button type="button" onclick={() => onroute(r.route_id)}>
+                  {r.name}
+                </button>
+                {#if changed.includes(r.route_id)}<span
+                    class="dot"
+                    title="changed against the baseline"
+                  ></span>{/if}
+              </th>
+              {#each hours as h (h)}
+                {@const c = cell(byHour.get(h))}
+                <td
+                  class="hr"
+                  class:win={inWindow(h)}
+                  class:out={!!window && !inWindow(h)}
+                  title={c.title}
+                >
+                  <span class="cell" style:background={c.bg} style:color={c.fg}>
+                    <b>{c.text}</b>{#if c.sub}<i>{c.sub}</i>{/if}
+                  </span>
+                </td>
+              {/each}
+              <td class="n">{count(r.stats.trips)}</td>
+              <td class="n muted">
+                {clock(r.stats.first_start_secs)}–{clock(
+                  r.stats.last_arrival_secs,
+                )}
+              </td>
+              <td class="n">{fixed(r.stats.revenue_hours)}</td>
+              <td class="n">{count(Math.round(r.stats.revenue_miles))}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </Table>
   </div>
   <footer class="muted">
     <span class="key">
@@ -159,46 +162,35 @@
   .grid-panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   .scroll {
     overflow: auto;
     max-height: 70vh;
   }
   table {
-    border-collapse: separate;
-    border-spacing: 0;
-    width: 100%;
     font-variant-numeric: tabular-nums;
-    font-size: 0.8rem;
   }
   thead th {
-    position: sticky;
-    top: 0;
     z-index: 2;
-    background: var(--surface);
     font-weight: 500;
-    color: var(--muted);
-    font-size: 0.7rem;
-    padding: 0.35rem 0.2rem;
-    border-bottom: 1px solid var(--line);
   }
   th.win {
     color: var(--accent);
@@ -211,7 +203,7 @@
     z-index: 1;
     background: var(--surface);
     text-align: left;
-    padding: 0 0.6rem;
+    padding: 0 var(--space-3);
     white-space: nowrap;
     min-width: 6rem;
   }
@@ -244,26 +236,25 @@
     align-items: center;
     justify-content: center;
     height: 2.1rem;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     line-height: 1.05;
   }
   .cell b {
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   .cell i {
     font-style: normal;
-    font-size: 0.62rem;
+    font-size: var(--type-sm);
     opacity: 0.85;
   }
   td.n {
     text-align: right;
-    padding: 0 0.5rem;
+    padding: 0 var(--space-2);
     white-space: nowrap;
-    border-bottom: 1px solid var(--line);
   }
   th.n {
     text-align: right;
-    padding: 0.35rem 0.5rem;
+    padding: var(--space-1) var(--space-2);
   }
   tbody tr {
     cursor: pointer;
@@ -284,26 +275,26 @@
     height: 0.45rem;
     border-radius: 50%;
     background: var(--accent);
-    margin-left: 0.3rem;
+    margin-left: var(--space-1);
   }
   footer {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: center;
-    padding: 0.5rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-top: 1px solid var(--line);
   }
   .key {
     display: inline-flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     align-items: center;
   }
   .key i {
     display: inline-block;
     width: 0.9rem;
     height: 0.9rem;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .changed-key {
     box-shadow: inset 3px 0 0 var(--accent);

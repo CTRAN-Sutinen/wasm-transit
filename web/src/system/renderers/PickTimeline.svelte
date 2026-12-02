@@ -94,31 +94,31 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   header {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.7rem 1rem;
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   .pad {
-    padding: 0.8rem 1rem;
+    padding: var(--space-3) var(--space-4);
     margin: 0;
   }
   .axis {
     position: relative;
     height: 1.6rem;
-    margin: 0.4rem 1rem 0 12rem;
+    margin: var(--space-2) var(--space-4) 0 12rem;
   }
   .tick,
   .today {
@@ -133,7 +133,7 @@
     position: absolute;
     left: 4px;
     font-style: normal;
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     white-space: nowrap;
   }
@@ -153,13 +153,13 @@
   .row {
     display: flex;
     align-items: center;
-    padding: 0.35rem 1rem;
+    padding: var(--space-2) var(--space-4);
     position: relative;
   }
   .name {
     width: 11rem;
     flex: 0 0 11rem;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     font-weight: 500;
   }
   .name.active {
@@ -168,24 +168,24 @@
   .name em {
     display: block;
     font-style: normal;
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     color: var(--ok);
   }
   .track {
     position: relative;
     flex: 1;
     height: 1.8rem;
-    margin-left: 1rem;
+    margin-left: var(--space-4);
   }
   .bar {
     position: absolute;
     top: 0;
     bottom: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--hover);
     border: 1px solid var(--line);
-    font-size: 0.72rem;
-    padding: 0 0.4rem;
+    font-size: var(--type-sm);
+    padding: 0 var(--space-2);
     display: flex;
     align-items: center;
     white-space: nowrap;
@@ -200,8 +200,8 @@
   }
   .issues {
     margin: 0;
-    padding: 0.5rem 1rem 0.8rem 2rem;
+    padding: var(--space-2) var(--space-4) var(--space-3) 2rem;
     color: var(--bad);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
 </style>

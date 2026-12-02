@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ServiceGroup } from "../../types/ServiceGroup";
+  import Table from "../primitives/Table.svelte";
   import { count, fixed, spansText } from "./designFormat";
 
   let {
@@ -18,13 +19,15 @@
     <h2>Service groups</h2>
     <span class="muted">the service types that run together, and when</span>
   </header>
-  <div class="scroll">
+  <Table>
     <table>
       <thead>
         <tr>
-          <th>Group</th><th>Dates</th><th class="n">Days</th><th class="n">
+          <th>Group</th><th>Dates</th><th class="num">Days</th><th class="num">
             Trips
-          </th><th class="n">Routes</th><th class="n">Rev. h</th><th class="n">
+          </th><th class="num">Routes</th><th class="num">Rev. h</th><th
+            class="num"
+          >
             Rev. mi
           </th>
         </tr>
@@ -40,66 +43,49 @@
             <td class="muted" data-testid="group-dates">
               {spansText(g.spans)}
             </td>
-            <td class="n">{g.dates.length}</td>
-            <td class="n">{count(g.trips)}</td>
-            <td class="n">{g.active_routes}</td>
-            <td class="n">{fixed(g.revenue_hours)}</td>
-            <td class="n">{count(Math.round(g.revenue_miles))}</td>
+            <td class="num">{g.dates.length}</td>
+            <td class="num">{count(g.trips)}</td>
+            <td class="num">{g.active_routes}</td>
+            <td class="num">{fixed(g.revenue_hours)}</td>
+            <td class="num">{count(Math.round(g.revenue_miles))}</td>
           </tr>
         {/each}
       </tbody>
     </table>
-  </div>
+  </Table>
 </section>
 
 <style>
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.7rem 1rem;
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.8rem;
-  }
-  .scroll {
-    overflow-x: auto;
+    font-size: var(--type-sm);
   }
   table {
-    width: 100%;
-    border-collapse: collapse;
     font-variant-numeric: tabular-nums;
   }
   th {
-    text-align: left;
-    font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--muted);
-    font-weight: 500;
-    padding: 0.5rem 0.8rem;
-    border-bottom: 1px solid var(--line);
   }
   td {
-    padding: 0.45rem 0.8rem;
-    border-bottom: 1px solid var(--line);
-    font-size: 0.85rem;
     cursor: pointer;
-  }
-  .n {
-    text-align: right;
   }
   tr:hover {
     background: var(--hover);

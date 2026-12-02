@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Timetable } from "../../types/Timetable";
   import { clock } from "./designFormat";
+  import Table from "../primitives/Table.svelte";
 
   let {
     timetable,
@@ -22,7 +23,7 @@
       {timetable.trips.length} by start · the key each runs under
     </span>
   </header>
-  <div class="scroll">
+  <Table>
     <table>
       <thead>
         <tr><th>Start</th><th>Key</th><th>Runs</th><th>Block</th><th></th></tr>
@@ -58,48 +59,29 @@
         {/each}
       </tbody>
     </table>
-  </div>
+  </Table>
 </section>
 
 <style>
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
-  }
-  .scroll {
-    overflow-x: auto;
+    font-size: var(--type-md);
   }
   table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
-  }
-  th,
-  td {
-    text-align: left;
-    padding: 0.2rem 0.9rem;
-    border-bottom: 1px solid var(--line);
-  }
-  th {
-    color: var(--muted);
-    font-weight: 500;
-    position: sticky;
-    top: 0;
-    background: var(--surface);
   }
   tr {
     cursor: pointer;

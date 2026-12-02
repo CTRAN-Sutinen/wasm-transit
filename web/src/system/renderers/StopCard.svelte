@@ -53,19 +53,19 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 14px;
-    padding: 0.35rem 0.75rem 0.5rem;
+    padding: var(--space-1) var(--space-3) var(--space-2);
   }
   .head {
     width: 100%;
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--space-2);
     border: 0;
     background: none;
     color: var(--text);
     font: inherit;
     text-align: left;
-    padding: 0.4rem 0;
+    padding: var(--space-2) 0;
     cursor: pointer;
   }
   .name {
@@ -78,12 +78,12 @@
   }
   .dist {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-variant-numeric: tabular-nums;
   }
   .chev {
     color: var(--muted);
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
     line-height: 1;
   }
   .head:hover .name {
@@ -92,19 +92,16 @@
   .quiet,
   .note {
     color: var(--muted);
-    font-size: 0.82rem;
-    margin: 0.2rem 0 0.3rem;
-  }
-  .note {
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
+    margin: var(--space-1) 0;
   }
   .skeleton {
     display: grid;
-    gap: 0.4rem;
-    padding: 0.3rem 0 0.4rem;
+    gap: var(--space-2);
+    padding: var(--space-1) 0 var(--space-2);
   }
   .skeleton span {
     height: 1.4rem;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
 </style>

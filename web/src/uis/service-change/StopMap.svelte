@@ -166,12 +166,12 @@
     left: 10px;
     bottom: 10px;
     display: flex;
-    gap: 0.8rem;
+    gap: var(--space-3);
     align-items: center;
-    padding: 4px 10px;
-    border-radius: 6px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
     background: var(--surface);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   }
   .dot {
@@ -179,7 +179,7 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    margin-right: 4px;
+    margin-right: var(--space-1);
     vertical-align: middle;
     background: #fff;
     border: 1.5px solid #334155;

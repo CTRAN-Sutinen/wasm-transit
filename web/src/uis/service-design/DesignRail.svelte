@@ -29,7 +29,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 0.6rem 0;
+    padding: var(--space-2) 0;
     background: var(--chrome);
     min-height: 100%;
   }
@@ -37,14 +37,14 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0.55rem 0.25rem;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-1);
     border: 0;
     border-left: 3px solid transparent;
     background: transparent;
     color: var(--chrome-muted);
     font: inherit;
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
     cursor: pointer;
   }
   button:hover {
@@ -55,11 +55,11 @@
     display: flex;
     width: 1.5rem;
     height: 1.5rem;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     align-items: center;
     justify-content: center;
     border: 1px solid var(--chrome-line);
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
     font-weight: 500;
     font-family: ui-monospace, monospace;
   }
@@ -71,7 +71,7 @@
   .on b {
     background: var(--chrome-accent);
     border-color: var(--chrome-accent);
-    color: #0c1420;
+    color: var(--chrome);
   }
   @media (max-width: 720px) {
     .rail {

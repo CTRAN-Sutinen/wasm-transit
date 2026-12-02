@@ -1,5 +1,4 @@
 <script lang="ts">
-  import "../../system/primitives/forms.css";
   import type { Snippet } from "svelte";
   import type { Event } from "../../types/Event";
   import type { Neighbour } from "../../types/Neighbour";
@@ -8,6 +7,10 @@
   import type { SiteQuestion } from "../../types/cap_stops/SiteQuestion";
   import type { IdRequest } from "../../types/cap_requests/IdRequest";
   import AttachmentThumbs from "../../system/primitives/AttachmentThumbs.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Choices from "../../system/primitives/Choices.svelte";
+  import Choice from "../../system/primitives/Choice.svelte";
+  import Table from "../../system/primitives/Table.svelte";
   import {
     EVENT_WORDS,
     SITE_GROUPS,
@@ -179,14 +182,9 @@
 
 <article class="stop-page" data-testid="stop-card">
   <header class="top">
-    <button
-      type="button"
-      class="f-link back"
-      onclick={onback}
-      data-testid="stop-close"
-    >
+    <Button variant="link" onclick={onback} data-testid="stop-close">
       ← {backLabel}
-    </button>
+    </Button>
     <div class="title-row">
       <div class="titles">
         <h1>{name}</h1>
@@ -218,15 +216,14 @@
       </div>
       {#if s?.status !== "retired" && (s || card.next.length)}
         <div class="actions">
-          {#if s}<button
-              type="button"
-              class="act primary"
+          {#if s}<Button
+              variant="primary"
               disabled={busy}
               onclick={() => ontask("survey")}
               data-testid="action-survey"
             >
               {draft ? "Continue survey" : "Survey"}
-            </button>{/if}
+            </Button>{/if}
           <div class="menu">
             <button
               type="button"
@@ -240,43 +237,38 @@
               Record change ▾
             </button>
             {#if choosing}
-              <ul class="f-choices pop" data-testid="change-choices">
-                {#each changes as kind (kind)}
-                  {@const [label, line] = changeWords(kind, s?.status)}
-                  <li>
-                    <button
-                      type="button"
+              <div class="pop">
+                <Choices data-testid="change-choices">
+                  {#each changes as kind (kind)}
+                    {@const [label, line] = changeWords(kind, s?.status)}
+                    <Choice
+                      title={label}
+                      detail={line}
                       onclick={() => (
                         (choosing = false),
                         ontask(`change:${kind}`)
                       )}
                       data-testid="action-{kind}"
-                    >
-                      <strong>{label}</strong>{#if line}<span>{line}</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
+                    />
+                  {/each}
+                </Choices>
+              </div>
             {/if}
           </div>
-          <button
-            type="button"
-            class="act"
+          <Button
             disabled={busy}
             onclick={() => ontask("request")}
             data-testid="action-request"
           >
             Request work
-          </button>
-          {#if s}<button
-              type="button"
-              class="act"
+          </Button>
+          {#if s}<Button
               disabled={busy}
               onclick={() => ontask("report")}
               data-testid="action-report"
             >
               Report issue
-            </button>{/if}
+            </Button>{/if}
         </div>
       {/if}
     </div>
@@ -327,31 +319,33 @@
             <strong>{served.routes.map((r) => r.name).join(", ")}</strong>
           </p>
           {#if visits.length}
-            <table class="visits" data-testid="stop-visits">
-              <thead>
-                <tr><th>Route</th><th>Previous</th><th>Next</th></tr>
-              </thead>
-              <tbody>
-                {#each visits as v (v.key)}
-                  <tr data-testid="stop-visit">
-                    <td>
-                      <strong>{v.route}</strong>
-                      {v.direction}{v.timepoint ? " · time point" : ""}
-                    </td>
-                    <td>
-                      {v.previous
-                        ? `after ${v.previous.name} (${metres(v.previous)})`
-                        : "first stop"}
-                    </td>
-                    <td>
-                      {v.next
-                        ? `before ${v.next.name} (${metres(v.next)})`
-                        : "last stop"}
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+            <Table>
+              <table class="visits" data-testid="stop-visits">
+                <thead>
+                  <tr><th>Route</th><th>Previous</th><th>Next</th></tr>
+                </thead>
+                <tbody>
+                  {#each visits as v (v.key)}
+                    <tr data-testid="stop-visit">
+                      <td>
+                        <strong>{v.route}</strong>
+                        {v.direction}{v.timepoint ? " · time point" : ""}
+                      </td>
+                      <td>
+                        {v.previous
+                          ? `after ${v.previous.name} (${metres(v.previous)})`
+                          : "first stop"}
+                      </td>
+                      <td>
+                        {v.next
+                          ? `before ${v.next.name} (${metres(v.next)})`
+                          : "last stop"}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </Table>
           {/if}
           <p class="muted small">Schedule in effect {date}.</p>
         {:else if servedError}
@@ -368,39 +362,40 @@
       <section class="card" data-testid="stop-requests">
         <h2>Work <span class="count">{open.length} open</span></h2>
         {#if requests.length}
-          <table class="requests">
-            <thead>
-              <tr>
-                <th>Request</th><th>Job</th><th>Status</th><th>Work order</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each [...open, ...closed] as r (r.id)}
-                <tr
-                  class="link-row"
-                  onclick={() => onrequest(r.id)}
-                  data-testid="request-row"
-                >
-                  <td>
-                    <button
-                      type="button"
-                      class="f-link"
-                      onclick={(e) => (e.stopPropagation(), onrequest(r.id))}
-                    >
-                      {r.id}
-                    </button>
-                  </td>
-                  <td>{jobWords(r.request.job)}</td>
-                  <td>
-                    <span class="req-status {r.request.status}">
-                      {requestStatusWords(r.request.status)}
-                    </span>
-                  </td>
-                  <td>{r.request.work_order?.id ?? "—"}</td>
+          <Table>
+            <table class="requests">
+              <thead>
+                <tr>
+                  <th>Request</th><th>Job</th><th>Status</th><th>Work order</th>
                 </tr>
-              {/each}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {#each [...open, ...closed] as r (r.id)}
+                  <tr
+                    class="link-row"
+                    onclick={() => onrequest(r.id)}
+                    data-testid="request-row"
+                  >
+                    <td>
+                      <Button
+                        variant="link"
+                        onclick={(e) => (e.stopPropagation(), onrequest(r.id))}
+                      >
+                        {r.id}
+                      </Button>
+                    </td>
+                    <td>{jobWords(r.request.job)}</td>
+                    <td>
+                      <span class="req-status {r.request.status}">
+                        {requestStatusWords(r.request.status)}
+                      </span>
+                    </td>
+                    <td>{r.request.work_order?.id ?? "—"}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </Table>
         {:else}
           <p class="muted">No requests.</p>
         {/if}
@@ -434,53 +429,53 @@
 
       <section class="card wide">
         <h2>History <span class="count">{card.events.length}</span></h2>
-        <table class="events" data-testid="stop-history">
-          <thead>
-            <tr><th>Date</th><th>Event</th><th>Detail</th><th></th></tr>
-          </thead>
-          <tbody>
-            {#each allHistory ? history : history.slice(0, 8) as i (i)}
-              {@const e = card.events[i]}
-              <tr data-testid="stop-event">
-                <td class="when">{e.on ?? "Initial"}</td>
-                <td>
-                  <strong>
-                    {e.surveyed_by && e.event === "changed"
-                      ? "Surveyed"
-                      : (EVENT_WORDS[e.event] ?? e.event)}
-                  </strong>
-                </td>
-                <td>
-                  {what(e)}{#if e.note}<span class="muted">
-                      — {e.note}
-                    </span>{/if}
-                  {#if attachments && e.attachments?.length}<AttachmentThumbs
-                      items={e.attachments}
-                      src={attachments.src}
-                    />{/if}
-                </td>
-                <td class="fix">
-                  <button
-                    type="button"
-                    class="f-link"
-                    disabled={busy}
-                    onclick={() => ontask(`fix:${i}`)}
-                    data-testid="fix-{i}"
-                  >
-                    Correct
-                  </button>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        {#if history.length > 8 && !allHistory}<button
-            type="button"
-            class="f-link"
+        <Table>
+          <table class="events" data-testid="stop-history">
+            <thead>
+              <tr><th>Date</th><th>Event</th><th>Detail</th><th></th></tr>
+            </thead>
+            <tbody>
+              {#each allHistory ? history : history.slice(0, 8) as i (i)}
+                {@const e = card.events[i]}
+                <tr data-testid="stop-event">
+                  <td class="when">{e.on ?? "Initial"}</td>
+                  <td>
+                    <strong>
+                      {e.surveyed_by && e.event === "changed"
+                        ? "Surveyed"
+                        : (EVENT_WORDS[e.event] ?? e.event)}
+                    </strong>
+                  </td>
+                  <td>
+                    {what(e)}{#if e.note}<span class="muted">
+                        — {e.note}
+                      </span>{/if}
+                    {#if attachments && e.attachments?.length}<AttachmentThumbs
+                        items={e.attachments}
+                        src={attachments.src}
+                      />{/if}
+                  </td>
+                  <td class="fix">
+                    <Button
+                      variant="link"
+                      disabled={busy}
+                      onclick={() => ontask(`fix:${i}`)}
+                      data-testid="fix-{i}"
+                    >
+                      Correct
+                    </Button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </Table>
+        {#if history.length > 8 && !allHistory}<Button
+            variant="link"
             onclick={() => (allHistory = true)}
           >
             Show all {history.length}
-          </button>{/if}
+          </Button>{/if}
       </section>
     </div>
   </div>
@@ -494,18 +489,15 @@
     min-height: 0;
   }
   .top {
-    padding: 0.8rem 1.6rem 1rem;
+    padding: var(--space-3) 1.6rem var(--space-4);
     border-bottom: 1px solid var(--line);
-  }
-  .back {
-    font-size: 0.88rem;
   }
   .title-row {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.8rem 2rem;
-    margin-top: 0.4rem;
+    gap: var(--space-3) 2rem;
+    margin-top: var(--space-2);
   }
   .titles {
     flex: 1;
@@ -513,24 +505,24 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.45rem;
+    font-size: var(--type-xl);
   }
   .standing {
-    margin: 0.3rem 0 0;
+    margin: var(--space-1) 0 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.05rem 0.6rem;
+    gap: var(--space-1);
+    padding: 0.05rem var(--space-3);
     border-radius: 999px;
     border: 1.5px solid var(--edge);
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .badge::before {
     content: "";
@@ -543,19 +535,14 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: flex-start;
   }
   .act {
     min-height: 2.5rem;
-    padding: 0 1rem;
-    border-radius: 6px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
     font-weight: 600;
-  }
-  .act.primary {
-    background: var(--accent);
-    color: var(--surface);
-    border: 1px solid var(--accent);
   }
   .act.on {
     outline: 2px solid var(--accent);
@@ -569,67 +556,67 @@
     right: 0;
     top: calc(100% + 4px);
     width: 22rem;
-    padding: 0.4rem;
+    padding: var(--space-2);
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
   }
   .body {
     overflow: auto;
-    padding: 1.2rem 1.6rem 3rem;
+    padding: var(--space-4) 1.6rem 3rem;
   }
   .change {
     max-width: 48rem;
-    margin: 0 0 1.2rem;
+    margin: 0 0 var(--space-4);
   }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(28rem, 1fr));
-    gap: 1.2rem;
+    gap: var(--space-4);
     align-items: start;
   }
   .card {
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.9rem 1.1rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-3) var(--space-4);
     min-width: 0;
   }
   .card.wide {
     grid-column: 1 / -1;
   }
   h2 {
-    margin: 0 0 0.7rem;
-    font-size: 1rem;
+    margin: 0 0 var(--space-3);
+    font-size: var(--type-md);
     display: flex;
     align-items: baseline;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   h3 {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     color: var(--muted);
-    margin: 0.9rem 0 0.35rem;
+    margin: var(--space-3) 0 var(--space-2);
   }
   .count {
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     font-weight: 400;
     color: var(--muted);
   }
   .mini {
     height: 15rem;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     overflow: hidden;
   }
   .coords {
-    margin: 0.5rem 0 0;
+    margin: var(--space-2) 0 0;
     font-variant-numeric: tabular-nums;
   }
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.3rem 1rem;
+    gap: var(--space-1) var(--space-4);
     margin: 0;
-    font-size: 0.92rem;
+    font-size: var(--type-md);
   }
   dt {
     color: var(--muted);
@@ -638,10 +625,10 @@
     margin: 0;
   }
   p {
-    margin: 0.2rem 0;
+    margin: var(--space-1) 0;
   }
   .small {
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   .amenities {
     list-style: none;
@@ -649,13 +636,13 @@
     margin: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: var(--space-2);
   }
   .amenities li {
-    padding: 0.15rem 0.6rem;
+    padding: 0.15rem var(--space-3);
     border-radius: 999px;
     background: var(--hover);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .amenities .absent {
     color: var(--muted);
@@ -664,20 +651,11 @@
   }
   table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.9rem;
   }
   th {
     text-align: left;
-    font-weight: 600;
-    color: var(--muted);
-    font-size: 0.8rem;
-    padding: 0.3rem 0.5rem;
-    border-bottom: 1px solid var(--line);
   }
   td {
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid var(--line);
     vertical-align: top;
   }
   .link-row {
@@ -687,7 +665,7 @@
     background: var(--hover);
   }
   .req-status {
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     padding: 0 0.45rem;
     border-radius: 999px;
     background: var(--hover);
@@ -714,15 +692,15 @@
   }
   .draft-note {
     display: block;
-    margin-top: 0.3rem;
+    margin-top: var(--space-1);
     color: var(--warn);
   }
   @media (max-width: 900px) {
     .top {
-      padding: 0.6rem 0.9rem;
+      padding: var(--space-2) var(--space-3);
     }
     .body {
-      padding: 0.9rem;
+      padding: var(--space-3);
     }
     .grid {
       grid-template-columns: 1fr;
@@ -730,7 +708,8 @@
     .actions {
       width: 100%;
     }
-    .act {
+    .act,
+    .actions > :global(.btn) {
       flex: 1;
       min-height: 2.9rem;
     }
@@ -755,7 +734,7 @@
     }
     .visits tr {
       border-bottom: 1px solid var(--line);
-      padding: 0.4rem 0;
+      padding: var(--space-2) 0;
     }
   }
 </style>

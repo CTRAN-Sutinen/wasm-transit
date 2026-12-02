@@ -4,6 +4,8 @@
   import PlaceSearch from "../../system/renderers/PlaceSearch.svelte";
   import Itinerary from "../../system/renderers/Itinerary.svelte";
   import { roving } from "../../system/primitives/roving";
+  import Button from "../../system/primitives/Button.svelte";
+  import FormField from "../../system/primitives/Field.svelte";
 
   type Place = {
     id: string;
@@ -160,24 +162,23 @@
         <div class="row">
           <span class="label">{label}</span>
           {#if here && onhere && end?.id !== "@here"}
-            <button
-              class="link"
+            <Button
+              variant="link"
               onclick={() => onhere(field)}
               aria-label={`${label}: my location`}
             >
               My location
-            </button>
+            </Button>
           {/if}
           {#if onmap}
-            <button
-              class="link"
-              class:on={picking === field}
+            <Button
+              variant="link"
               aria-pressed={picking === field}
               aria-label={`${label}: choose on map`}
               onclick={() => onmap(field)}
             >
               {picking === field ? "Cancel" : "Choose on map"}
-            </button>
+            </Button>
           {/if}
         </div>
       {/each}
@@ -205,15 +206,16 @@
     {/each}
   </div>
   {#if when.mode === "depart" || when.mode === "arrive"}
-    <label class="time">
-      {when.mode === "depart" ? "Leave at" : "Arrive by"}
-      <input
-        type="time"
-        value={hhmm(when.secs)}
-        onchange={(e) =>
-          onwhen({ mode: when.mode, secs: secsOf(e.currentTarget.value) })}
-      />
-    </label>
+    <div class="time">
+      <FormField label={when.mode === "depart" ? "Leave at" : "Arrive by"}>
+        <input
+          type="time"
+          value={hhmm(when.secs)}
+          onchange={(e) =>
+            onwhen({ mode: when.mode, secs: secsOf(e.currentTarget.value) })}
+        />
+      </FormField>
+    </div>
   {/if}
 
   {#if off}
@@ -267,11 +269,11 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.5rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
   }
   h2 {
-    font-size: 1.2rem;
+    font-size: var(--type-lg);
     margin: 0;
   }
   .back,
@@ -280,12 +282,12 @@
     background: none;
     color: var(--text);
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     width: 2.25rem;
     height: 2.25rem;
     display: grid;
     place-items: center;
-    font-size: 1.6rem;
+    font-size: var(--type-xl);
     line-height: 1;
     flex: none;
   }
@@ -296,59 +298,45 @@
   .ends {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   .fields {
     flex: 1;
     display: grid;
-    gap: 0.4rem;
+    gap: var(--space-2);
     min-width: 0;
   }
   .choose {
     display: grid;
-    gap: 0.25rem;
-    margin-top: 0.5rem;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
   }
   .row {
     display: flex;
     align-items: baseline;
-    gap: 0.9rem;
+    gap: var(--space-3);
   }
   .label {
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
     width: 6.5rem;
   }
-  .link.on {
-    text-decoration: underline;
-  }
   .picking {
-    margin: 0.4rem 0 0;
-    padding: 0.45rem 0.65rem;
-    border-radius: 10px;
-    font-size: 0.85rem;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    font-size: var(--type-sm);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-  .link {
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 0;
-    min-height: 1.5rem;
   }
   .when {
     display: flex;
-    gap: 0.25rem;
-    margin: 0.75rem 0 0.4rem;
+    gap: var(--space-1);
+    margin: var(--space-3) 0 var(--space-2);
     background: var(--hover);
-    padding: 0.2rem;
-    border-radius: 10px;
+    padding: var(--space-1);
+    border-radius: var(--radius-lg);
   }
   .when button {
     flex: 1;
@@ -356,10 +344,10 @@
     background: none;
     color: var(--muted);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     font-weight: 600;
-    padding: 0.4rem 0.2rem;
-    border-radius: 8px;
+    padding: var(--space-2) var(--space-1);
+    border-radius: var(--radius-lg);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -369,35 +357,22 @@
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
   }
   .time {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.88rem;
-    color: var(--muted);
-    margin: 0.2rem 0 0.4rem;
-  }
-  .time input {
-    font: inherit;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--text);
+    margin: var(--space-1) 0 var(--space-2);
   }
   .answer {
-    margin-top: 0.75rem;
+    margin-top: var(--space-3);
   }
   .notice {
-    margin: 0 0 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 12px;
-    font-size: 0.88rem;
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    font-size: var(--type-md);
     background: color-mix(in srgb, var(--warn) 14%, transparent);
     border-left: 4px solid var(--warn);
   }
   .label {
-    margin: 0 0 0.3rem;
-    font-size: 0.75rem;
+    margin: 0 0 var(--space-1);
+    font-size: var(--type-sm);
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -405,20 +380,20 @@
   }
   .hint {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
     line-height: 1.45;
   }
   .off {
     color: var(--bad);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .skeleton {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
   }
   .skeleton span {
     height: 2.8rem;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 </style>

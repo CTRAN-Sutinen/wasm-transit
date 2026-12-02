@@ -2,6 +2,7 @@
   import type { HourlyTrips } from "../../types/HourlyTrips";
   import type { NetworkStats } from "../../types/NetworkStats";
   import { clock } from "./designFormat";
+  import Button from "../primitives/Button.svelte";
 
   let {
     hours,
@@ -44,9 +45,9 @@
     <span class="muted">
       drag across the bars to set the hours every view reads
     </span>
-    {#if window}<button type="button" onclick={() => onwindow(null)}>
-        Clear hours
-      </button>{/if}
+    {#if window}<span class="clear">
+        <Button size="sm" onclick={() => onwindow(null)}>Clear hours</Button>
+      </span>{/if}
   </header>
   {#if stats}
     <p class="stats" data-testid="day-stats">
@@ -85,47 +86,39 @@
   .profile {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     user-select: none;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.55rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .stats {
     margin: 0;
-    padding: 0 0.9rem 0.4rem;
-    font-size: 0.78rem;
+    padding: 0 var(--space-3) var(--space-2);
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
-  header button {
+  .clear {
     margin-left: auto;
-    font: inherit;
-    font-size: 0.78rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--text);
-    padding: 0.15rem 0.5rem;
-    cursor: pointer;
   }
   .bars {
     display: flex;
     gap: 2px;
     align-items: stretch;
     height: 5.5rem;
-    padding: 0 0.9rem 0.5rem;
+    padding: 0 var(--space-3) var(--space-2);
   }
   .bar {
     flex: 1;
@@ -155,7 +148,7 @@
     opacity: 1;
   }
   .bar span {
-    font-size: 0.65rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     text-align: center;
     line-height: 1.3;

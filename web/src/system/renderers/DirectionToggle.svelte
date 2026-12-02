@@ -54,20 +54,20 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--space-2);
   }
   .label {
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
-    margin-right: 0.2rem;
+    margin-right: var(--space-1);
   }
   button {
     font: inherit;
-    font-size: 0.85rem;
-    padding: 0.35rem 0.8rem;
-    border-radius: 6px;
+    font-size: var(--type-md);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     cursor: pointer;
     border: 1px solid var(--line);
     background: var(--surface);
@@ -84,6 +84,6 @@
   }
   .muted {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
 </style>

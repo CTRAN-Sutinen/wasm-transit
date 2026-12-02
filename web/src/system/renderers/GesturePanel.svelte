@@ -3,6 +3,7 @@
   /// The panel names what else runs with it, since those trips stay as they are (D-95).
   import Unavailable from "./Unavailable.svelte";
   import Combobox from "../primitives/Combobox.svelte";
+  import Button from "../primitives/Button.svelte";
   import type { TimetableStop } from "../../types/TimetableStop";
   import type { TimetableTrip } from "../../types/TimetableTrip";
   import { clock, parseClock } from "./designFormat";
@@ -148,12 +149,16 @@
             aria-label="last trip"
           />
         </label>
-        <button
-          type="submit"
-          disabled={!parseClock(first) && !parseClock(last)}
-        >
-          Apply
-        </button>
+        <span class="act">
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={!parseClock(first) && !parseClock(last)}
+          >
+            Apply
+          </Button>
+        </span>
       </form>
       <form
         class="g"
@@ -191,14 +196,18 @@
           trip.{#if parseClock(bandFrom) == null || parseClock(bandTo) == null}{" "}Fill
             in the band (or set the hours at the top) to apply.{/if}
         </p>
-        <button
-          type="submit"
-          disabled={parseClock(bandFrom) == null ||
-            parseClock(bandTo) == null ||
-            !delta}
-        >
-          Apply
-        </button>
+        <span class="act">
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={parseClock(bandFrom) == null ||
+              parseClock(bandTo) == null ||
+              !delta}
+          >
+            Apply
+          </Button>
+        </span>
       </form>
       <form
         class="g"
@@ -218,9 +227,16 @@
           <label>
             Leaves at <input bind:value={tripTo} aria-label="trip leaves at" />
           </label>
-          <button type="submit" disabled={parseClock(tripTo) == null}>
-            Move
-          </button>
+          <span class="act">
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={parseClock(tripTo) == null}
+            >
+              Move
+            </Button>
+          </span>
         {:else}
           <p class="muted">
             Pick a line on the string-line — or drag it — to move that trip
@@ -234,9 +250,15 @@
           <p class="picked" data-testid="picked-stop">
             {stopName} <span class="muted">{selectedStop}</span>
           </p>
-          <button type="button" onclick={() => onremovestop(selectedStop)}>
-            Drop it from the direction
-          </button>
+          <span class="act">
+            <Button
+              variant="danger"
+              size="sm"
+              onclick={() => onremovestop(selectedStop)}
+            >
+              Drop it from the direction
+            </Button>
+          </span>
           <form
             onsubmit={(e) => {
               e.preventDefault();
@@ -260,7 +282,16 @@
                 />
               </label>
             {/if}
-            <button type="submit" disabled={!newStop.trim()}>Insert</button>
+            <span class="act">
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={!newStop.trim()}
+              >
+                Insert
+              </Button>
+            </span>
           </form>
         {:else}
           <p class="muted">
@@ -277,41 +308,41 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--accent);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   h3 {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   .warn {
     color: var(--warn);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   .scope {
-    padding: 0.5rem 1rem;
+    padding: var(--space-2) var(--space-4);
     border-bottom: 1px solid var(--line);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .scope p {
-    margin: 0.35rem 0 0;
+    margin: var(--space-2) 0 0;
   }
   .also {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     padding-left: 1.2rem;
     color: var(--warn);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     columns: 2 18rem;
   }
   .picked {
@@ -330,19 +361,19 @@
   .forms {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    padding: 0.7rem 0.9rem;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-3);
   }
   .g {
     flex: 1 1 13rem;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.55rem 0.7rem;
-    font-size: 0.8rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--type-sm);
   }
   .g:first-child {
     border: 0;
@@ -352,14 +383,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
   input {
     width: 5.5rem;
     font: inherit;
-    padding: 0.15rem 0.35rem;
+    padding: var(--space-1);
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
@@ -367,23 +398,12 @@
     color: var(--muted);
     margin: 0;
   }
-  button {
+  .act {
     align-self: flex-start;
-    font: inherit;
-    padding: 0.2rem 0.65rem;
-    border-radius: 6px;
-    border: 1px solid var(--text);
-    background: var(--text);
-    color: var(--surface);
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.4;
-    cursor: default;
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--space-2);
   }
 </style>

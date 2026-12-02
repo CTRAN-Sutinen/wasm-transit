@@ -61,11 +61,11 @@
 <style>
   .unavailable {
     border: 1px dashed var(--line);
-    border-radius: 8px;
-    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-3) var(--space-3);
     color: var(--muted);
     background: var(--surface);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .unavailable.failed {
     border-style: solid;
@@ -73,7 +73,7 @@
   }
   .head {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
     color: var(--text);
   }
@@ -84,7 +84,7 @@
     border-radius: 50%;
     align-items: center;
     justify-content: center;
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     font-weight: 700;
     border: 1px solid var(--line);
   }
@@ -94,26 +94,26 @@
     border-color: var(--bad);
   }
   p {
-    margin: 0.35rem 0 0;
+    margin: var(--space-2) 0 0;
   }
   .foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.5rem;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
     align-items: center;
   }
   .blocker {
-    font-size: 0.75rem;
-    padding: 0.05rem 0.4rem;
-    border-radius: 4px;
+    font-size: var(--type-sm);
+    padding: 0.05rem var(--space-2);
+    border-radius: var(--radius-sm);
     border: 1px dashed var(--line);
     color: var(--muted);
   }
   button {
     font: inherit;
-    padding: 0.2rem 0.6rem;
-    border-radius: 6px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
     border: 1px solid var(--line);
     background: var(--surface);
     color: var(--text);

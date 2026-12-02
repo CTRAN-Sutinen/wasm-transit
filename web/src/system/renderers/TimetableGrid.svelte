@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Timetable } from "../../types/Timetable";
+  import Table from "../primitives/Table.svelte";
 
   let {
     timetable,
@@ -70,41 +71,43 @@
     </p>
   {/if}
   <div class="grid">
-    <table>
-      <thead>
-        <tr>
-          <th class="pat"></th>
-          {#each columns as s (s.i)}
-            <th
-              class:tp={s.timepoint}
-              class:sel={s.stop === selectedStop}
-              title={s.name}
-            >
-              <button onclick={() => onstop(s.stop)}>{s.name}</button>
-            </th>
-          {/each}
-          <th class="blk">Block</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each timetable.trips as t (t.pattern_trips + "@" + t.start_secs)}
-          <tr
-            class:added={t.added}
-            class:retimed={t.retimed_from_secs != null}
-            data-start={t.start_secs}
-            title={t.retimed_from_secs != null
-              ? `was ${hm(t.retimed_from_secs)}`
-              : undefined}
-          >
-            <td class="pat">{letter(t.pattern)}</td>
-            {#each columns as s (s.i)}<td class:sel={s.stop === selectedStop}>
-                {hm(t.times[s.i])}
-              </td>{/each}
-            <td class="blk muted">{t.block ?? "—"}</td>
+    <Table scroll={false}>
+      <table>
+        <thead>
+          <tr>
+            <th class="pat"></th>
+            {#each columns as s (s.i)}
+              <th
+                class:tp={s.timepoint}
+                class:sel={s.stop === selectedStop}
+                title={s.name}
+              >
+                <button onclick={() => onstop(s.stop)}>{s.name}</button>
+              </th>
+            {/each}
+            <th class="blk">Block</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each timetable.trips as t (t.pattern_trips + "@" + t.start_secs)}
+            <tr
+              class:added={t.added}
+              class:retimed={t.retimed_from_secs != null}
+              data-start={t.start_secs}
+              title={t.retimed_from_secs != null
+                ? `was ${hm(t.retimed_from_secs)}`
+                : undefined}
+            >
+              <td class="pat">{letter(t.pattern)}</td>
+              {#each columns as s (s.i)}<td class:sel={s.stop === selectedStop}>
+                  {hm(t.times[s.i])}
+                </td>{/each}
+              <td class="blk muted">{t.block ?? "—"}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </Table>
   </div>
 </section>
 
@@ -120,30 +123,30 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--space-2);
     flex-wrap: wrap;
   }
   h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     font-weight: normal;
   }
   .legend {
     list-style: none;
-    margin: 0.25rem 0;
+    margin: var(--space-1) 0;
     padding: 0;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     display: flex;
     flex-wrap: wrap;
-    gap: 0 1rem;
+    gap: 0 var(--space-4);
   }
   .delta {
-    margin: 0 0 0.25rem;
-    font-size: 0.85rem;
+    margin: 0 0 var(--space-1);
+    font-size: var(--type-sm);
   }
   .add {
     color: var(--accent);
@@ -165,22 +168,14 @@
     border: 1px solid var(--line);
   }
   table {
-    border-collapse: collapse;
-    font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
   }
   th,
   td {
-    padding: 1px 6px;
-    border-bottom: 1px solid var(--line);
     text-align: center;
     white-space: nowrap;
   }
   thead th {
-    position: sticky;
-    top: 0;
-    background: var(--surface);
-    z-index: 1;
     vertical-align: bottom;
     max-width: 6.5rem;
     font-weight: normal;

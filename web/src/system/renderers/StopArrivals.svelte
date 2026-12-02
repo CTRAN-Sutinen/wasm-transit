@@ -62,20 +62,20 @@
 <style>
   .arrivals {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   h2 {
-    font-size: 0.95rem;
+    font-size: var(--type-md);
     margin: 0;
   }
   h3 {
-    font-size: 0.85rem;
-    margin: 0.4rem 0 0;
+    font-size: var(--type-sm);
+    margin: var(--space-2) 0 0;
   }
   .skipped {
     margin: 0;
     padding-left: 1.1rem;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
 </style>

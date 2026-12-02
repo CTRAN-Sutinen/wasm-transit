@@ -12,6 +12,7 @@
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
   import type { Today } from "../../types/Today";
   import { routeColor } from "./rideFormat";
+  import RouteBadge from "./RouteBadge.svelte";
 
   let {
     today,
@@ -49,17 +50,17 @@
         data-testid="route-card"
         data-route={r.route}
       >
-        <button
-          type="button"
-          class="badge"
-          title={r.long_name ?? r.name}
-          style:--route={colors.get(r.route) ?? null}
-          style:--route-text={colors.get(r.route) ? "#fff" : null}
-          onclick={() =>
-            onfocus(focus === r.route ? null : { id: r.route, label: r.name })}
-        >
-          {r.name}
-        </button>
+        <span class="badge">
+          <RouteBadge
+            name={r.name}
+            color={colors.get(r.route) ?? null}
+            title={r.long_name ?? r.name}
+            onclick={() =>
+              onfocus(
+                focus === r.route ? null : { id: r.route, label: r.name },
+              )}
+          />
+        </span>
         <div class="lines">
           {#each r.disruptions as d (JSON.stringify(d.source))}
             <button
@@ -109,53 +110,44 @@
 
 <style>
   .status h2 {
-    font-size: 0.95rem;
-    margin: 0 0 0.6rem;
+    font-size: var(--type-md);
+    margin: 0 0 var(--space-2);
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .count {
     font-weight: 600;
     background: var(--hover);
     border-radius: 999px;
-    padding: 0 0.5rem;
-    font-size: 0.8rem;
+    padding: 0 var(--space-2);
+    font-size: var(--type-sm);
   }
   .cards {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   .card {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.75rem;
-    padding: 0.7rem;
+    gap: var(--space-3);
+    padding: var(--space-3);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   .card.focused {
     border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--accent);
   }
   .badge {
-    min-width: 3rem;
-    height: 2rem;
-    padding: 0 0.4rem;
-    border-radius: 6px;
-    border: 0;
-    cursor: pointer;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
-    font-weight: 700;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .lines {
     display: grid;
-    gap: 0.4rem;
+    gap: var(--space-2);
     min-width: 0;
   }
   .line {
@@ -164,9 +156,9 @@
     text-align: left;
     border: 0;
     background: none;
-    padding: 0.25rem 0.35rem;
-    margin: -0.25rem -0.35rem;
-    border-radius: 6px;
+    padding: var(--space-1) var(--space-2);
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
+    border-radius: var(--radius-md);
     cursor: pointer;
     color: inherit;
     font: inherit;
@@ -176,36 +168,28 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .told {
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     font-weight: 600;
-    color: #174a94;
+    color: var(--info);
   }
   .told.none {
-    color: #8a3f06;
+    color: var(--warn);
   }
   .note {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     border-left: 3px solid var(--line);
-    padding-left: 0.5rem;
+    padding-left: var(--space-2);
     color: var(--muted);
   }
   .late {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     color: var(--warn);
   }
   .others {
-    margin: 0.8rem 0 0;
-    font-size: 0.85rem;
-  }
-  @media (prefers-color-scheme: dark) {
-    .told {
-      color: #93c5fd;
-    }
-    .told.none {
-      color: #fdba74;
-    }
+    margin: var(--space-3) 0 0;
+    font-size: var(--type-sm);
   }
 </style>

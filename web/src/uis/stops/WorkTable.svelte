@@ -6,7 +6,9 @@
     jobWords,
     requestStatusWords,
   } from "../../system/renderers/stopWords";
-  import Toggle from "../../system/primitives/Toggle.svelte";
+  import Chip from "../../system/primitives/Chip.svelte";
+  import Button from "../../system/primitives/Button.svelte";
+  import Table from "../../system/primitives/Table.svelte";
 
   let {
     requests,
@@ -80,34 +82,31 @@
     <h1>Work</h1>
     <div class="filters" role="group" aria-label="Status">
       {#each vocab.statuses as s (s)}
-        <Toggle
-          class="filter"
-          on={statuses.includes(s)}
+        <Chip
+          pressed={statuses.includes(s)}
           onclick={() => onfilter(toggle(statuses, s, vocab.statuses), jobs)}
-          testid="work-filter-{s}"
+          data-testid="work-filter-{s}"
         >
           {requestStatusWords(s)}<span class="n">{count(s)}</span>
-        </Toggle>
+        </Chip>
       {/each}
     </div>
     <div class="filters" role="group" aria-label="Job">
-      <Toggle
-        class="filter"
-        on={!jobs.length}
+      <Chip
+        pressed={!jobs.length}
         onclick={() => onfilter(statuses, [])}
-        testid="work-job-all"
+        data-testid="work-job-all"
       >
         All jobs
-      </Toggle>
+      </Chip>
       {#each vocab.jobs as j (j)}
-        <Toggle
-          class="filter"
-          on={jobs.includes(j)}
+        <Chip
+          pressed={jobs.includes(j)}
           onclick={() => onfilter(statuses, toggle(jobs, j, vocab.jobs))}
-          testid="work-job-{j}"
+          data-testid="work-job-{j}"
         >
           {jobWords(j)}
-        </Toggle>
+        </Chip>
       {/each}
     </div>
     <span class="muted total">
@@ -117,66 +116,67 @@
   </header>
 
   <div class="scroll">
-    <table>
-      <thead>
-        <tr>
-          {#each COLS as [c, label] (c)}
-            <th
-              aria-sort={by === c
-                ? down
-                  ? "descending"
-                  : "ascending"
-                : undefined}
-            >
-              <button type="button" onclick={() => sort(c)}>
-                {label}{by === c ? (down ? " ↓" : " ↑") : ""}
-              </button>
-            </th>
-          {/each}
-          <th>Notes</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each rows as r (r.id)}
-          <tr
-            onclick={() => onopen(r.request.stop, r.id)}
-            data-testid="work-row"
-          >
-            <td>
-              <button
-                type="button"
-                class="link"
-                onclick={(e) => (
-                  e.stopPropagation(),
-                  onopen(r.request.stop, r.id)
-                )}
+    <Table scroll={false}>
+      <table>
+        <thead>
+          <tr>
+            {#each COLS as [c, label] (c)}
+              <th
+                aria-sort={by === c
+                  ? down
+                    ? "descending"
+                    : "ascending"
+                  : undefined}
               >
-                {r.id}
-              </button>
-            </td>
-            <td>
-              <strong>{named.get(r.request.stop) ?? r.request.stop}</strong>
-              <span class="muted">{r.request.stop}</span>
-            </td>
-            <td>{jobWords(r.request.job)}</td>
-            <td>
-              <span class="req-status {r.request.status}">
-                {requestStatusWords(r.request.status)}
-              </span>
-            </td>
-            <td class="num">{r.request.requested_on ?? "—"}</td>
-            <td>
-              {r.request.work_order?.id ?? "—"}{r.request.work_order?.status
-                ? ` · ${r.request.work_order.status}`
-                : ""}
-            </td>
-            <td class="note">{r.request.note ?? ""}</td>
+                <button type="button" onclick={() => sort(c)}>
+                  {label}{by === c ? (down ? " ↓" : " ↑") : ""}
+                </button>
+              </th>
+            {/each}
+            <th>Notes</th>
           </tr>
-        {:else}
-          <tr><td colspan="7" class="muted">No matching requests.</td></tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each rows as r (r.id)}
+            <tr
+              onclick={() => onopen(r.request.stop, r.id)}
+              data-testid="work-row"
+            >
+              <td>
+                <Button
+                  variant="link"
+                  onclick={(e) => (
+                    e.stopPropagation(),
+                    onopen(r.request.stop, r.id)
+                  )}
+                >
+                  {r.id}
+                </Button>
+              </td>
+              <td>
+                <strong>{named.get(r.request.stop) ?? r.request.stop}</strong>
+                <span class="muted">{r.request.stop}</span>
+              </td>
+              <td>{jobWords(r.request.job)}</td>
+              <td>
+                <span class="req-status {r.request.status}">
+                  {requestStatusWords(r.request.status)}
+                </span>
+              </td>
+              <td>{r.request.requested_on ?? "—"}</td>
+              <td>
+                {r.request.work_order?.id ?? "—"}{r.request.work_order?.status
+                  ? ` · ${r.request.work_order.status}`
+                  : ""}
+              </td>
+              <td class="note">{r.request.note ?? ""}</td>
+            </tr>
+          {:else}
+            <tr><td colspan="7" class="muted">No matching requests.</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </Table>
   </div>
 </section>
 
@@ -191,13 +191,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem 1.2rem;
-    padding: 0.9rem 1.6rem;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) 1.6rem;
     border-bottom: 1px solid var(--line);
   }
   h1 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: var(--type-xl);
   }
   .total {
     margin-left: auto;
@@ -205,32 +205,11 @@
   .filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-  .filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.2rem 0.65rem;
-    min-height: 2.1rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--muted);
-    font: inherit;
-    font-size: 0.86rem;
-    cursor: pointer;
-  }
-  .filter:hover {
-    background: var(--hover);
-  }
-  .filter.on {
-    background: var(--hover);
-    color: var(--text);
-    border-color: color-mix(in srgb, var(--text) 30%, var(--line));
+    gap: var(--space-1);
   }
   .n {
-    font-size: 0.75rem;
+    margin-left: var(--space-1);
+    font-size: var(--type-sm);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -240,37 +219,27 @@
   }
   table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.92rem;
   }
   thead th {
-    position: sticky;
-    top: 0;
-    background: var(--surface);
     text-align: left;
-    border-bottom: 1px solid var(--line);
     padding: 0;
   }
   th button {
     width: 100%;
     text-align: left;
-    padding: 0.6rem 0.6rem;
+    padding: var(--space-2) var(--space-2);
     border: 0;
     background: none;
     color: var(--muted);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     font-weight: 600;
     cursor: pointer;
   }
   thead th:last-child {
-    padding: 0.6rem;
     color: var(--muted);
-    font-size: 0.82rem;
   }
   td {
-    padding: 0.55rem 0.6rem;
-    border-bottom: 1px solid var(--line);
     vertical-align: top;
   }
   tbody tr {
@@ -279,26 +248,13 @@
   tbody tr:hover {
     background: var(--hover);
   }
-  .num {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
   .note {
     color: var(--muted);
     max-width: 28rem;
   }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-    text-decoration: underline;
-  }
   .req-status {
-    font-size: 0.82rem;
-    padding: 0.05rem 0.5rem;
+    font-size: var(--type-sm);
+    padding: 0.05rem var(--space-2);
     border-radius: 999px;
     background: var(--hover);
     white-space: nowrap;
@@ -317,8 +273,8 @@
   @media (max-width: 900px) {
     .bar,
     .scroll {
-      padding-left: 0.9rem;
-      padding-right: 0.9rem;
+      padding-left: var(--space-3);
+      padding-right: var(--space-3);
     }
     thead {
       display: none;
@@ -326,7 +282,7 @@
     tbody tr {
       display: grid;
       grid-template-columns: 1fr auto;
-      padding: 0.5rem 0;
+      padding: var(--space-2) 0;
       border-bottom: 1px solid var(--line);
     }
     td {
@@ -336,7 +292,7 @@
     td:nth-child(1),
     td:nth-child(5),
     td:nth-child(6) {
-      font-size: 0.82rem;
+      font-size: var(--type-sm);
       color: var(--muted);
     }
     .note {

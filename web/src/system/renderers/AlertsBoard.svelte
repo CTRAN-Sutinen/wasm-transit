@@ -7,6 +7,7 @@
   import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
   import type { ServiceAlert } from "../../types/ServiceAlert";
   import Tablist from "../primitives/Tablist.svelte";
+  import Button from "../primitives/Button.svelte";
 
   let {
     gaps,
@@ -76,14 +77,13 @@
   <section data-testid="gaps">
     <header class="head">
       <h2>No alert <span class="count">{gaps.length}</span></h2>
-      <button
-        type="button"
-        class="primary"
+      <Button
+        variant="primary"
         onclick={() => onstart(null)}
         data-testid="new-alert"
       >
         New alert
-      </button>
+      </Button>
     </header>
     {#if gapsOff}<p class="muted">{gapsOff}</p>{:else if gaps.length === 0}<p
         class="muted"
@@ -93,13 +93,9 @@
     {#each gaps as g (JSON.stringify(g.source))}
       <div class="row">
         <span>{gapTitle(g)}</span>
-        <button
-          type="button"
-          onclick={() => onstart(g.source)}
-          data-testid="start-alert"
-        >
+        <Button onclick={() => onstart(g.source)} data-testid="start-alert">
           Start alert
-        </button>
+        </Button>
       </div>
     {/each}
   </section>
@@ -131,19 +127,16 @@
           )}{#if r.open_secs != null}{` · ${openText(Number(r.open_secs))}`}{/if}
         </span>
         <span class="actions">
-          <button type="button" onclick={() => onedit(r.id, r.alert)}>
-            Edit
-          </button>
+          <Button onclick={() => onedit(r.id, r.alert)}>Edit</Button>
           {#if tab === "in_force" || tab === "upcoming"}
-            <button
-              type="button"
-              class="danger"
+            <Button
+              variant="danger"
               disabled={busy}
               onclick={() => onend(r.id)}
               data-testid="end-alert"
             >
               End alert
-            </button>
+            </Button>
           {/if}
         </span>
       </div>
@@ -154,7 +147,7 @@
 <style>
   .alerts-board {
     display: grid;
-    gap: 1.4rem;
+    gap: var(--space-4);
   }
   .head {
     display: flex;
@@ -162,54 +155,35 @@
     align-items: center;
   }
   h2 {
-    font-size: 0.95rem;
-    margin: 0 0 0.4rem;
+    font-size: var(--type-md);
+    margin: 0 0 var(--space-2);
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .count {
     font-weight: 600;
     background: var(--hover);
     border-radius: 999px;
-    padding: 0 0.5rem;
-    font-size: 0.8rem;
+    padding: 0 var(--space-2);
+    font-size: var(--type-sm);
   }
   .row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.45rem 0;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
-  }
-  button {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 0.3rem 0.7rem;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.85rem;
-    white-space: nowrap;
-  }
-  button.primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-  }
-  button.danger {
-    color: var(--bad);
   }
   .alert {
     display: grid;
     gap: 0.15rem;
-    padding: 0.55rem 0;
+    padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
   }
   .effect {
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -217,11 +191,11 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .actions {
     display: flex;
-    gap: 0.4rem;
-    margin-top: 0.2rem;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
   }
 </style>

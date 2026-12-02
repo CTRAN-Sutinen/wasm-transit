@@ -326,6 +326,18 @@ visible.
   a sign's header takes the class `chrome`, which is dark in both
   themes and remaps the tokens for everything inside it. A style in a page's stylesheet goes away with
   that page, and the component then renders without it.
+- **Build from the primitives and the tokens.** An action is a
+  `Button`, with one `primary` in a form or a panel. A labelled control
+  is a `Field`, a row of filters is `Chips`, a table is a `Table`, a
+  state is a `Badge`, a message is a `Notice`, and a route's name is a
+  `RouteBadge`. A size, a space, a radius, or a color is a token. A raw
+  value stays only where it is data (a feed's route color) or layout (a
+  width, a grid). A component sets no size for a profile: the profile
+  sets the scales (`docs/architecture/web.md`, "The UI system").
+- **A class passed to a component gets none of your scoped styles.**
+  Svelte scopes a `<style>` block to the elements that the component
+  writes itself. To place a primitive, wrap it in an element of your
+  own. To change how it looks, give the primitive a prop.
 - **Use only widely available web features**. A feature must
   be Baseline widely available, which means 30 months in every major
   browser. A newer feature waits. Add no polyfill. For this reason, the

@@ -288,15 +288,15 @@
   .reach {
     display: grid;
     grid-template-rows: auto minmax(16rem, 45vh) auto;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   h2 {
-    font-size: 0.95rem;
+    font-size: var(--type-md);
     margin: 0;
   }
   .map {
     position: relative;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     border: 1px solid var(--line);
   }
@@ -309,40 +309,40 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   .cards li {
     display: grid;
-    gap: 0.2rem;
-    padding: 0.6rem 0.75rem;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   .cards li.on {
     border-color: var(--accent);
   }
   .only {
-    font-size: 0.88rem;
+    font-size: var(--type-md);
   }
   .count {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   code {
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     word-break: break-word;
   }
   .warn {
     color: var(--warn);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .bad {
     color: var(--bad);
     margin: 0;
   }
   .rule {
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     margin: 0;
   }
 </style>

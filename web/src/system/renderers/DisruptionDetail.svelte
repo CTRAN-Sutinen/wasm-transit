@@ -11,6 +11,8 @@
   import type { Disruption } from "../../types/Disruption";
   import type { NoteRow } from "../../types/NoteRow";
   import type { TripStopView } from "../../types/TripStopView";
+  import Button from "../primitives/Button.svelte";
+  import RouteBadge from "./RouteBadge.svelte";
 
   let {
     disruption,
@@ -54,19 +56,15 @@
 </script>
 
 <section class="detail" data-testid="disruption-detail">
-  <button type="button" class="back" onclick={onclose}>‹ Back</button>
+  <div class="back">
+    <Button variant="link" onclick={onclose}>‹ Back</Button>
+  </div>
   {#if !disruption}
     <p class="muted">Not in today's disruptions</p>
   {:else}
     {@const d = disruption}
     <header>
-      {#if route}<span
-          class="badge"
-          style:--route={color}
-          style:--route-text={color ? "#fff" : null}
-        >
-          {route}
-        </span>{/if}
+      {#if route}<RouteBadge name={route} {color} />{/if}
       <div>
         <h2>{kindText(d)}</h2>
         <span class="sub">{originText(d.from)}</span>
@@ -86,14 +84,13 @@
       {d.explained_by.length
         ? `Alert ${d.explained_by.join(", ")}`
         : "No alert"}
-      {#if !d.explained_by.length}<button
-          type="button"
-          class="link"
+      {#if !d.explained_by.length}<Button
+          variant="link"
           onclick={onstartalert}
           data-testid="detail-start-alert"
         >
           Start alert
-        </button>{/if}
+        </Button>{/if}
     </p>
 
     {#if d.trip && tripStops.length}
@@ -138,17 +135,14 @@
           {#if editing === n.id}
             <textarea rows="3" bind:value={edited} aria-label="Note"></textarea>
             <span class="row">
-              <button type="button" onclick={() => (editing = null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                class="primary"
+              <Button onclick={() => (editing = null)}>Cancel</Button>
+              <Button
+                variant="primary"
                 disabled={busy || !edited.trim()}
                 onclick={() => saveEdit(n.id)}
               >
                 Save
-              </button>
+              </Button>
             </span>
           {:else}
             <span>{n.note.text}</span>
@@ -158,13 +152,12 @@
                     n.note.edited.by,
                   )}
                 </span>{/if}
-              <button
-                type="button"
-                class="link"
+              <Button
+                variant="link"
                 onclick={() => ((editing = n.id), (edited = n.note.text))}
               >
                 Edit
-              </button>
+              </Button>
             </span>
           {/if}
         </li>
@@ -175,15 +168,14 @@
       ></textarea>
       <span class="row">
         <span class="sub">Internal · Can't be deleted</span>
-        <button
-          type="button"
-          class="primary"
+        <Button
+          variant="primary"
           disabled={busy || !draft.trim()}
           onclick={add}
           data-testid="add-note"
         >
           Add note
-        </button>
+        </Button>
       </span>
       {#if error}<span class="bad" role="alert">{error}</span>{/if}
     </div>
@@ -193,55 +185,38 @@
 <style>
   .detail {
     display: grid;
-    gap: 0.35rem;
+    gap: var(--space-2);
   }
   .back {
     justify-self: start;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    cursor: pointer;
-    font: inherit;
-    padding: 0;
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--space-2);
   }
   header {
     display: flex;
-    gap: 0.7rem;
+    gap: var(--space-3);
     align-items: center;
   }
-  .badge {
-    min-width: 3rem;
-    height: 2.2rem;
-    display: inline-grid;
-    place-items: center;
-    padding: 0 0.4rem;
-    border-radius: 6px;
-    background: var(--route, var(--accent));
-    color: var(--route-text, var(--on-accent));
-    font-weight: 700;
-  }
   h2 {
-    font-size: 1.05rem;
+    font-size: var(--type-lg);
     margin: 0;
   }
   h3 {
-    font-size: 0.9rem;
-    margin: 0.9rem 0 0.3rem;
+    font-size: var(--type-md);
+    margin: var(--space-3) 0 var(--space-1);
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
   .count {
     font-weight: 600;
     background: var(--hover);
     border-radius: 999px;
-    padding: 0 0.5rem;
-    font-size: 0.8rem;
+    padding: 0 var(--space-2);
+    font-size: var(--type-sm);
   }
   .title {
     font-weight: 600;
-    margin: 0.4rem 0 0;
+    margin: var(--space-2) 0 0;
   }
   p {
     margin: 0;
@@ -249,16 +224,16 @@
   .sub {
     display: block;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .told {
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     font-weight: 600;
-    color: #174a94;
-    margin-top: 0.3rem;
+    color: var(--info);
+    margin-top: var(--space-1);
   }
   .told.none {
-    color: #8a3f06;
+    color: var(--warn);
   }
   .stops,
   .notes {
@@ -269,10 +244,10 @@
   .stops li {
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.25rem 0;
+    gap: var(--space-4);
+    padding: var(--space-1) 0;
     border-top: 1px solid var(--line);
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .time {
     color: var(--muted);
@@ -280,14 +255,14 @@
   }
   .write {
     display: grid;
-    gap: 0.4rem;
-    margin-top: 0.4rem;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
   textarea {
     font: inherit;
-    padding: 0.45rem 0.55rem;
+    padding: var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
     resize: vertical;
@@ -296,49 +271,16 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
-  }
-  button {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 0.3rem 0.8rem;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.85rem;
-  }
-  button.primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  button.link {
-    border: 0;
-    background: none;
-    color: var(--accent);
-    padding: 0 0.3rem;
+    gap: var(--space-2);
   }
   .bad {
     color: var(--bad);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
   }
   .notes li {
     display: grid;
     gap: 0.1rem;
-    padding: 0.45rem 0;
+    padding: var(--space-2) 0;
     border-top: 1px solid var(--line);
-  }
-  @media (prefers-color-scheme: dark) {
-    .told {
-      color: #93c5fd;
-    }
-    .told.none {
-      color: #fdba74;
-    }
   }
 </style>

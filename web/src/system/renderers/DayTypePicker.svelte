@@ -54,7 +54,7 @@
 <style>
   .day-types {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--space-1);
     align-items: center;
     flex-wrap: wrap;
   }
@@ -62,10 +62,10 @@
     border: 1px solid var(--line);
     background: var(--surface);
     color: var(--text);
-    border-radius: 6px;
-    padding: 0.3rem 0.7rem;
+    border-radius: var(--radius-md);
+    padding: var(--space-1) var(--space-3);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: var(--type-sm);
     cursor: pointer;
   }
   button.on {
@@ -76,10 +76,10 @@
   }
   select {
     font: inherit;
-    font-size: 0.78rem;
-    padding: 0.25rem;
+    font-size: var(--type-sm);
+    padding: var(--space-1);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
     max-width: 18rem;

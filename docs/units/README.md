@@ -108,7 +108,7 @@ work; a group is only a way to find them.
 
 | unit | what it is |
 |---|---|
-| [ui-system.md](ui-system.md) | one system for the generated UIs: tokens, primitives, answer renderers keyed to answer types, and shells; a profile for each UI (distance, density, input, attention, change, screens) |
+| [ui-system.md](ui-system.md) | finish the UI system: map paint and dark values from the tokens, a profile's behavior (attention, screens, variants), inline fields, one renderer for each answer type, and one look for freshness |
 
 ### The code the agency owns
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "../../system/primitives/Button.svelte";
   let {
     point,
     onpoint,
@@ -86,15 +87,14 @@
     />
   </label>
   {#if onlocate}
-    <button
-      type="button"
+    <Button
       class="here"
       disabled={locating}
       onclick={here}
       data-testid="{testid}-here"
     >
       Use my location
-    </button>
+    </Button>
   {/if}
   <p class="muted small" data-testid="{testid}-fix">
     {fix ||
@@ -108,21 +108,21 @@
   .point {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--space-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 0.4rem 0.6rem 0.5rem;
+    border-radius: var(--radius-md);
+    padding: var(--space-2);
     margin: 0;
   }
   legend {
-    padding: 0 0.25rem;
-    font-size: 0.85rem;
+    padding: 0 var(--space-1);
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   label {
     display: flex;
     justify-content: space-between;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: center;
   }
   input {
@@ -134,12 +134,10 @@
   p {
     margin: 0;
   }
-  .here {
+  .point > :global(.here) {
     align-self: flex-start;
-    min-height: 2.25rem;
-    padding: 0 0.8rem;
   }
   .small {
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
 </style>

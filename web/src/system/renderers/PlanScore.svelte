@@ -84,12 +84,12 @@
   .plan-score {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
   article {
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.5rem 0.7rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-3);
     background: var(--surface);
   }
   article.on {
@@ -109,42 +109,42 @@
   dl {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.3rem;
-    margin: 0.4rem 0 0;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
     font-variant-numeric: tabular-nums;
   }
   dt {
-    font-size: 0.66rem;
+    font-size: var(--type-sm);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
   }
   dd {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     font-weight: 600;
   }
   .routes {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin: 0.4rem 0 0;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
   }
   .chip {
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     border: 1px solid var(--accent);
     color: var(--accent);
     background: none;
-    border-radius: 4px;
-    padding: 0 0.35rem;
+    border-radius: var(--radius-sm);
+    padding: 0 var(--space-1);
     cursor: pointer;
   }
   .muted {
     color: var(--muted);
   }
   .small {
-    font-size: 0.75rem;
-    margin: 0.3rem 0 0;
+    font-size: var(--type-sm);
+    margin: var(--space-1) 0 0;
   }
 </style>

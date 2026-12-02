@@ -77,28 +77,28 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: var(--space-2);
     align-items: baseline;
-    padding: 0.6rem 0.9rem;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
   }
   /* Use margin, not padding, because the measured width is the plot's own. */
   .plot {
-    margin: 0.4rem 0.9rem 0;
+    margin: var(--space-2) var(--space-3) 0;
   }
   svg {
     display: block;
@@ -115,15 +115,15 @@
     opacity: 0.75;
   }
   circle.added {
-    fill: #2563eb;
+    fill: var(--info);
     opacity: 1;
   }
   /* The labels under the first and last hour sit inside, since x() insets the plot 8 px. */
   .ticks {
     display: flex;
     justify-content: space-between;
-    padding: 0 calc(0.9rem + 8px) 0.5rem;
-    font-size: 0.68rem;
+    padding: 0 calc(var(--space-3) + 8px) var(--space-2);
+    font-size: var(--type-sm);
     color: var(--muted);
   }
 </style>

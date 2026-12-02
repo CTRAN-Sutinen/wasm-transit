@@ -224,11 +224,11 @@
   .field {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--space-2);
     background: var(--hover);
     border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 0 0.7rem;
+    border-radius: var(--radius-lg);
+    padding: 0 var(--space-3);
   }
   /* The ring is an outline: forced colors keep it (a box-shadow is dropped). */
   .field:focus-within {
@@ -262,8 +262,8 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 1rem;
-    padding: 0.7rem 0;
+    font-size: var(--type-md);
+    padding: var(--space-3) 0;
     outline: none;
   }
   input::-webkit-search-cancel-button {
@@ -271,15 +271,15 @@
   }
   .results {
     list-style: none;
-    margin: 0.35rem 0 0;
-    padding: 0.25rem;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-1);
     position: absolute;
     left: 0;
     right: 0;
     z-index: 5;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
     max-height: min(22rem, 50dvh);
     overflow-y: auto;
@@ -287,11 +287,11 @@
   .results li[role="option"] {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--space-2);
     text-align: left;
     color: var(--text);
-    padding: 0.55rem 0.6rem;
-    border-radius: 8px;
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
     cursor: pointer;
   }
   .results li[role="option"].active,
@@ -309,14 +309,14 @@
     border-radius: 2px;
   }
   .head {
-    padding: 0.5rem 0.6rem 0.2rem;
+    padding: var(--space-2) var(--space-2) var(--space-1);
     color: var(--muted);
-    font-size: 0.72rem;
+    font-size: var(--type-sm);
     font-weight: 650;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     border-top: 1px solid var(--line);
-    margin-top: 0.2rem;
+    margin-top: var(--space-1);
   }
   .name {
     flex: 1;
@@ -331,23 +331,22 @@
   }
   .id {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--type-sm);
     font-variant-numeric: tabular-nums;
   }
   .none,
   .more {
-    padding: 0.6rem;
+    padding: var(--space-2);
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     line-height: 1.45;
   }
   .more {
-    font-size: 0.75rem;
     border-top: 1px solid var(--line);
   }
   .off {
     color: var(--bad);
-    font-size: 0.85rem;
-    margin: 0.4rem 0 0;
+    font-size: var(--type-sm);
+    margin: var(--space-2) 0 0;
   }
 </style>

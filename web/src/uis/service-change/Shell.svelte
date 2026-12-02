@@ -82,6 +82,7 @@
   import PickList from "./PickList.svelte";
   import PickTimeline from "../../system/renderers/PickTimeline.svelte";
   import Combobox from "../../system/primitives/Combobox.svelte";
+  import Button from "../../system/primitives/Button.svelte";
   import Unavailable from "../../system/renderers/Unavailable.svelte";
   import { today } from "../kit";
 
@@ -160,12 +161,12 @@
     <HourWindowPicker window={sc.window} onwindow={setWindow} />
     <div class="right">
       {#if sc.canUndo || sc.canRedo}
-        <button type="button" onclick={undoChange} disabled={!sc.canUndo}>
+        <Button size="sm" onclick={undoChange} disabled={!sc.canUndo}>
           Undo
-        </button>
-        <button type="button" onclick={redoChange} disabled={!sc.canRedo}>
+        </Button>
+        <Button size="sm" onclick={redoChange} disabled={!sc.canRedo}>
           Redo
-        </button>
+        </Button>
       {/if}
       <button
         type="button"
@@ -413,26 +414,26 @@
           title="No route open"
           reason="Open a route: a row of the frequency grid, a line on the map, a route a service key carries, or the route box at the top right."
         />
-        <button
-          type="button"
-          class="closer new"
-          onclick={startNewRoute}
-          disabled={!editable()}
-          title={editable()
-            ? ""
-            : "A published plan does not change: fork it first"}
-          data-testid="new-route-start"
-        >
-          New route
-        </button>
+        <div class="start">
+          <Button
+            variant="primary"
+            size="sm"
+            onclick={startNewRoute}
+            disabled={!editable()}
+            title={editable()
+              ? ""
+              : "A published plan does not change: fork it first"}
+            data-testid="new-route-start"
+          >
+            New route
+          </Button>
+        </div>
       {:else if sc.routes.length && !routeRow}
         <Unavailable
           title="No such route"
           reason={`${planName(sc.activeKey)} has no route ${sc.route}. Open one from the frequency grid, the map, or the route box at the top right.`}
         />
-        <button type="button" class="closer" onclick={closeRoute}>
-          Close route
-        </button>
+        <Button size="sm" onclick={closeRoute}>Close route</Button>
       {:else}
         <div class="routebar">
           <DirectionToggle
@@ -443,9 +444,7 @@
           <label class="mode">
             <input type="checkbox" bind:checked={tableMode} /> timetable
           </label>
-          <button type="button" class="closer" onclick={closeRoute}>
-            Close route
-          </button>
+          <Button size="sm" onclick={closeRoute}>Close route</Button>
         </div>
         <RouteHeader
           route={sc.route}
@@ -534,15 +533,14 @@
                   ? "These trips"
                   : `Trips to ${here.name}`} run nothing under {sc.group}.
                 {#each others as d (d.direction ?? "")}
-                  <button
-                    type="button"
-                    class="closer"
+                  <Button
+                    size="sm"
                     onclick={() => selectDirection(d.direction)}
                   >
                     Show {d.direction == null
                       ? "trips in no direction"
                       : `to ${d.name}`}
-                  </button>
+                  </Button>
                 {/each}
               </p>
             {/if}
@@ -723,14 +721,14 @@
     gap: 0.5rem;
     align-items: center;
   }
-  .right > button {
+  .health {
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     border: 1px solid var(--line);
     background: var(--surface);
     color: var(--text);
-    border-radius: 6px;
-    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-md);
+    padding: var(--space-1) var(--space-2);
     cursor: pointer;
   }
   .health.bad {
@@ -748,18 +746,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0 0.6rem;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
     border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   .stages button {
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--type-sm);
     display: flex;
-    gap: 0.4rem;
+    gap: var(--space-2);
     align-items: center;
-    padding: 0.55rem 0.7rem;
+    padding: var(--space-2) var(--space-3);
     border: 0;
     border-bottom: 2px solid transparent;
     background: none;
@@ -778,7 +776,7 @@
     border-radius: 50%;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: var(--type-sm);
     border: 1px solid var(--line);
   }
   .on .n {
@@ -791,9 +789,9 @@
     color: var(--accent);
   }
   .stages button.close {
-    padding: 0.2rem 0.35rem;
+    padding: var(--space-1);
     margin-left: -0.5rem;
-    font-size: 1rem;
+    font-size: var(--type-md);
     line-height: 1;
   }
   .stages button.close:hover {
@@ -803,29 +801,17 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.8rem;
+    gap: var(--space-3);
   }
   .routebar .mode {
     margin-left: auto;
   }
-  .closer.new {
+  .start {
     align-self: flex-start;
-    font-size: 0.85rem;
-    padding: 0.35rem 0.9rem;
-  }
-  .closer {
-    font: inherit;
-    font-size: 0.78rem;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 0.2rem 0.6rem;
-    cursor: pointer;
   }
   .status {
     margin: 0 0 0 auto;
-    font-size: 0.78rem;
+    font-size: var(--type-sm);
     color: var(--muted);
     max-width: 40rem;
     text-align: right;
@@ -835,44 +821,44 @@
   }
   .stage {
     overflow: auto;
-    padding: 0.9rem;
+    padding: var(--space-3);
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--space-3);
     min-height: 0;
   }
   .stack {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   .two {
     display: grid;
     grid-template-columns: minmax(20rem, 1fr) 2fr;
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: start;
   }
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.8rem 0.9rem;
+    border-radius: var(--radius-lg);
+    padding: var(--space-3);
   }
   .seg {
     display: flex;
     align-self: flex-start;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     overflow: hidden;
   }
   .seg button {
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     border: 0;
     background: none;
-    padding: 0.3rem 0.8rem;
+    padding: var(--space-1) var(--space-3);
     cursor: pointer;
     color: var(--text);
   }
@@ -883,14 +869,14 @@
   .map {
     flex: 1;
     min-height: 70vh;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     border: 1px solid var(--line);
   }
   .stops {
     display: grid;
     grid-template-columns: 1fr minmax(18rem, 26rem);
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: start;
   }
   .find {
@@ -905,42 +891,42 @@
   .route {
     display: grid;
     grid-template-columns: 1fr minmax(18rem, 26rem);
-    gap: 0.9rem;
+    gap: var(--space-3);
     align-items: start;
   }
   .work {
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   .side {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--space-3);
     min-width: 0;
   }
   .hub {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--space-2);
   }
   .hub h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--type-md);
   }
   .row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-    gap: 0.7rem;
+    gap: var(--space-3);
   }
   .mode {
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
     color: var(--muted);
   }
   .muted {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--type-sm);
   }
   @media (max-width: 1000px) {
     .two,
@@ -949,7 +935,7 @@
       grid-template-columns: 1fr;
     }
     .status {
-      margin: 0.3rem 0;
+      margin: var(--space-1) 0;
       text-align: left;
       flex-basis: 100%;
     }
