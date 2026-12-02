@@ -36,6 +36,23 @@ const input = {
 const only = process.env.UI || null;
 if (only && !uis.includes(only))
   throw new Error(`UI=${only}: no generated UI by that id (${uis.join(", ")})`);
+// Each UI's page names its profile on <html> (ui.json's `profile`), so
+// the profile's tokens apply to the page (docs/architecture/web.md, "The
+// UI system").
+function profiles() {
+  return {
+    name: "profiles",
+    transformIndexHtml(html, ctx) {
+      const id = path.basename(ctx.filename, ".html");
+      if (!uis.includes(id)) return html;
+      return html.replace(
+        "<html",
+        `<html data-profile="${uiJson(id).profile}"`,
+      );
+    },
+  };
+}
+
 function oneUi(id) {
   let outDir = "";
   let drawsMap = false;
@@ -151,7 +168,12 @@ export default defineConfig({
   // Relative, so a deployment can serve the pages from any path, such as a
   // static host's prefix (/ride/).
   base: "./",
-  plugins: [svelte(), ...(only ? [oneUi(only)] : []), serviceWorker()],
+  plugins: [
+    svelte(),
+    profiles(),
+    ...(only ? [oneUi(only)] : []),
+    serviceWorker(),
+  ],
   build: only
     ? {
         target: "esnext",

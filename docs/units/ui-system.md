@@ -23,11 +23,12 @@ Measured 2026-12-02 with carto (import edges) and rg over `web/src`:
   freshness, highlight, or series tokens. The dark values are written
   twice, once for `prefers-color-scheme` and once for
   `[data-theme="dark"]`, and `.chrome` repeats the dark state colors.
-  Nothing else is a token:
-  - type: about 10 font sizes between 0.7rem and 1rem (0.75, 0.78,
-    0.8, 0.82, 0.85, 0.88, 0.9, 0.95, and others);
-  - space: 187 distinct `padding` values;
-  - radius: 10 values (2, 3, 4, 5, 6, 8, 10, 12px, 999px, 50%);
+  Beside the colors:
+  - type, space, row height, radius, target size, and motion have
+    scales (`tokens.css`) and five profiles (`profiles.css`), but no
+    component reads them yet. The components still use about 10 font
+    sizes between 0.7rem and 1rem, 187 distinct `padding` values, and
+    10 radii;
   - color: 105 hex literals in `.svelte` files (2026-12-02). Some are
     data, such as a route's color or a stop status's `STATUS_COLORS`.
     The rest are tokens not yet used: the maps' orange marks the
@@ -49,53 +50,28 @@ Measured 2026-12-02 with carto (import edges) and rg over `web/src`:
 
 ## Scope, in order
 
-1. **Tokens.** `tokens.css` gains scales for type (about 5 steps),
-   space, radius (3), elevation, z-index, and motion durations. The
-   dark values are written once. A route badge's fallback pair gets a
+1. **Tokens.** `tokens.css` gains scales for elevation and z-index.
+   The dark values are written once. A route badge's fallback pair gets a
    token. The colors and the freshness tokens exist; the components
    move to them in step 3. A raw hex value stays only where it is
    data (a feed's route color, a status palette keyed by data).
-2. **Profiles.** A UI names one profile in its `ui.json`. A profile
-   describes how the UI is used, not only its size, along six axes:
-   - **distance:** across a room, at arm's length on a phone, or at a
-     desk. It sets the type scale and the contrast.
-   - **density:** one answer read at a glance, or many rows compared.
-     It sets the spacing, the row height, and how much fits on screen.
-   - **input:** none, touch, or pointer and keyboard. It sets the
-     target size, whether hover shows anything, and keyboard
-     shortcuts.
+2. **Profiles.** The profiles, their scales, and a screen's own
+   profile are built (`docs/architecture/web.md`, "The UI system").
+   Three axes of a profile are behavior, not tokens, and are left:
    - **attention:** a glance, a short task, or a long work session. It
      sets what stays put between visits (a selection, a draft) and how
      an error and an undo are shown.
-   - **change:** answers that refresh by themselves, or answers the
-     person changes. It sets how a new answer appears, how loudly
-     freshness shows, and the motion.
    - **screens:** one window, or several windows on several monitors.
      It sets whether a shell can put a view in a window of its own.
-
-   | profile | distance | density | input | attention | change | screens | UIs |
-   |---|---|---|---|---|---|---|---|
-   | signage | across a room | glance | none | glance | refreshes | one | stop-display |
-   | rider | phone | glance | touch | short task | refreshes | one | ride-now |
-   | field | phone or desk | forms | touch, or pointer and keyboard | short task | the person's edits | one | stops |
-   | operations | desk | many rows, map always on | pointer and keyboard | long session | refreshes, and the person acts | one or several | disruptions |
-   | workspace | desk | many rows, tables | pointer and keyboard | long session | the person's edits and drafts | one or several | service-change, service-design |
-
-   Planners and dispatchers work across several windows and monitors,
-   so the staff profiles treat several windows as normal, not as an
-   extra. For example, a dispatcher keeps the map on one monitor and
-   Status and Dispatch on another, and a planner keeps a pattern's
-   trips beside its map. None of this is built yet. The windows keep in
-   step over `BroadcastChannel`.
-
-   A profile is a set of token values plus the primitive variants it
-   allows: signage has no controls, and workspace has the dense table
-   and keyboard shortcuts. A renderer reads the profile only through
-   tokens and those variants, never by checking which UI it is in. A
-   renderer works in every profile that shows its answer type: the
-   departure list serves signage and rider. A UI used in two ways, such
-   as stops in the field and at a desk, picks its profile's values by
-   viewport.
+     Planners and dispatchers work across several windows and
+     monitors, so the staff profiles treat several windows as normal,
+     not as an extra. For example, a dispatcher keeps the map on one
+     monitor and Status and Dispatch on another, and a planner keeps a
+     pattern's trips beside its map. The windows keep in step over
+     `BroadcastChannel`.
+   - **variants:** the primitive variants each profile allows (signage
+     has no controls; workspace has the dense table and keyboard
+     shortcuts). They come with step 3.
 3. **Primitives.** Controls with no domain knowledge: button, field,
    combobox, toggle, tab list, table, badge, dialog, and the panel
    (`TaskFrame`). Each owns its styles and its accessibility
@@ -130,10 +106,10 @@ Measured 2026-12-02 with carto (import edges) and rg over `web/src`:
 
 ## Done when
 
-- `tokens.css` defines the scales of step 1 and writes the dark values
-  once.
-- Each UI's `ui.json` names its profile, and each profile's token
-  values and variants are defined once.
+- `tokens.css` defines elevation and z-index and writes the dark
+  values once.
+- Each profile's variants are defined once, and the staff profiles
+  keep several windows in step.
 - rg finds no font size, radius, or padding value in a `.svelte` file
   that is not a token, and no hex color other than data.
 - Each UI that shows the same answer type uses the same renderer.

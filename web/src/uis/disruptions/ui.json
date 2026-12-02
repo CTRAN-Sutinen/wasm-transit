@@ -1,6 +1,7 @@
 {
   "id": "disruptions",
   "title": "Disruptions",
+  "profile": "operations",
   "summary": "What is disrupted today, on a large map beside a panel: each affected route as a card, narrowed to a route or a stop by a search (a route with its buses, each with its adherence and next stop, and a bus opened with its trip's stops; a stop with its next departures and their alerts), with whether an alert explains each disruption and its latest note; the dispatcher's day (the buses late now, the detours, the cancelled trips from the edit document and the live feed, and today's notes); and one disruption opened with the stops it takes away and its notes.",
   "questions": [
     "What is late right now, and where is that bus?",

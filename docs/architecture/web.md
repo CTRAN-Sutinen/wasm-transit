@@ -265,7 +265,9 @@ and deployed again.
 
 ```
 src/system/tokens.css     the tokens (colors in light and dark, the chrome
-                          bar's), the agency's face, and the page base
+                          bar's, and the scales), the agency's face, and the
+                          page base
+src/system/profiles.css   each profile's values for the scales
 src/system/primitives/    controls with no domain: combobox, toggle, tab list,
                           the panel (TaskFrame), forms.css, roving.ts
 src/system/renderers/     one answer type each (a type in src/types/), and the
@@ -284,6 +286,29 @@ src/uis/<id>/             the shell, its host, and the parts only that UI uses
   part that lays out one UI's view lives in that UI's folder.
 - A renderer is render-only ("Parity"): props in, events out,
   formatting only.
+
+A profile says how a screen is used, and sets the scales to match: the
+type scale (how far away the person reads), the spacing and the row
+height (one answer at a glance, or many rows compared), and the
+motion.
+
+| profile | used | UIs |
+|---|---|---|
+| signage | read across a room, no controls | stop-display |
+| rider | a phone, a short task | ride-now |
+| field | a form or a record at arm's length, on a phone, a tablet, or a desk | stops |
+| operations | a desk, many rows beside a map, a long session | disruptions |
+| workspace | a desk, dense tables, a long session | service-change, service-design, the stops Work and Feed review screens |
+
+- A UI names its default profile in `ui.json`, and the build writes
+  it on the page's `<html>`. A shell can set another profile on one
+  screen's container (`data-profile`), and the screen's components
+  take its values. The generated UIs gate checks that each profile
+  named is one that `profiles.css` defines.
+- The target size follows the device, not the profile: a touchscreen
+  (`pointer: coarse`) gets targets a finger can hit, in every profile.
+- A renderer reads its profile only through the tokens, never by
+  asking which UI or profile it is in.
 
 ## The bus worker
 

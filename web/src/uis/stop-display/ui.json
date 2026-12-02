@@ -1,6 +1,7 @@
 {
   "id": "stop-display",
   "title": "Stop display",
+  "profile": "signage",
   "summary": "The screen at a stop (a passenger information display), in three full-screen layouts — a transit center's bays, a single route, or several routes at a street stop: which stop this is, the next three departures of each route to each destination with how long until each leaves (live when predicted), the bay at a station, the routes that have stopped for the day, and a slot for the service alerts and detours here.",
   "questions": [
     "Which stop is this?",

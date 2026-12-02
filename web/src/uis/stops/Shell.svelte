@@ -461,31 +461,42 @@
         />
       {/if}
     {:else if screen === "work"}
-      {#if st.frames.Work}{@render failure("Work", "The work across the stops")}
-      {:else}
-        <WorkTable
-          requests={st.work}
-          counts={st.workCounts}
-          stops={st.workStops}
-          statuses={st.workStatuses}
-          jobs={st.workJobs}
-          vocab={st.requestVocab}
-          onfilter={setWork}
-          onopen={(stop, id) => openStop(stop, id)}
-        />
-      {/if}
+      <div class="screen" data-profile="workspace">
+        {#if st.frames.Work}{@render failure(
+            "Work",
+            "The work across the stops",
+          )}
+        {:else}
+          <WorkTable
+            requests={st.work}
+            counts={st.workCounts}
+            stops={st.workStops}
+            statuses={st.workStatuses}
+            jobs={st.workJobs}
+            vocab={st.requestVocab}
+            onfilter={setWork}
+            onopen={(stop, id) => openStop(stop, id)}
+          />
+        {/if}
+      </div>
     {:else if screen === "feed"}
-      {#if st.frames.Feed}{@render failure("Feed", "What the feed did")}
-      {:else}<FeedReview
-          feed={st.feed}
-          held={st.held}
-          onstop={(id) => openStop(id)}
-        />{/if}
+      <div class="screen" data-profile="workspace">
+        {#if st.frames.Feed}{@render failure("Feed", "What the feed did")}
+        {:else}<FeedReview
+            feed={st.feed}
+            held={st.held}
+            onstop={(id) => openStop(id)}
+          />{/if}
+      </div>
     {/if}
   </main>
 </div>
 
 <style>
+  /* A screen that names its own profile; it draws no box of its own. */
+  .screen {
+    display: contents;
+  }
   .shell {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);

@@ -12,6 +12,7 @@ import { uis } from "./uis.mjs";
 const UI = JSON.stringify({
   id: "board",
   title: "t",
+  profile: "desk",
   summary: "s",
   questions: [],
   components: [],
@@ -28,6 +29,8 @@ const CLEAN = {
     "<script>let { children } = $props();</script>",
   "web/src/system/renderers/Board.svelte":
     'import Row from "../primitives/Row.svelte";',
+  "web/src/system/profiles.css":
+    ':root[data-profile="desk"],\n[data-profile="desk"] { --row: 2rem; }',
   "web/src/system/frame/Sync.svelte":
     "<script>let { held } = $props();</script>",
   "web/src/uis/board/ui.json": UI,
@@ -150,4 +153,20 @@ test("uis: a UI that imports another UI's files, or a system file that imports u
     assert.equal(problems.length, 1, problems.join("\n"));
     assert.match(problems[0], why);
   }
+});
+
+test("uis: a profile that profiles.css does not define fails", () => {
+  assert.match(
+    check({
+      "web/src/uis/board/ui.json": UI.replace('"desk"', '"kiosk"'),
+    }).join(),
+    /profile kiosk is not one that web\/src\/system\/profiles\.css defines/,
+  );
+  assert.match(
+    check({
+      "web/src/uis/board/Shell.svelte":
+        '<div data-profile="desk"></div>\n<div data-profile="kiosk"></div>',
+    }).join(),
+    /Shell\.svelte:2 names profile kiosk/,
+  );
 });

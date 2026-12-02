@@ -15,7 +15,8 @@ for.
 ```
 web/<id>.html                  the page (copy service-design.html; change the script src)
 web/src/uis/<id>/ui.json       the descriptor the picker renders: id (= the directory),
-                               title, summary, questions, answers (the declared
+                               title, profile (how the UI is used: [web.md](web.md),
+                               "The UI system"), summary, questions, answers (the declared
                                questions: "The answers" below), ops ("<cap>.<op>"
                                the host asks outside its answers; those and the
                                ops of `answers` name the capabilities that its

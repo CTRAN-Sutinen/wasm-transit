@@ -1,6 +1,7 @@
 {
   "id": "service-design",
   "title": "Service design",
+  "profile": "workspace",
   "summary": "Six chained views for a service change: the plans and their picks, the network hour by hour, who it reaches, its hubs and corridors, one route's string-line workbench, and the proposal's scorecard, redline, and readiness — every number an op's answer, every missing one named.",
   "questions": [
     "Which plans exist, which is in force today, and which picks are coming?",

@@ -1,6 +1,7 @@
 {
   "id": "service-change",
   "title": "Service change",
+  "profile": "workspace",
   "summary": "A service change in the stages the work takes: the plan's calendar and its service keys, a scan of the network hour by hour, the stops on their own (each with every route that visits it), one route's day changed in place with a hub it serves beside it (or a new route built: its stops picked in order, the stops record's included, and its trips by service key), the vehicles and hours the change needs, and the proposal across every day type.",
   "questions": [
     "Which plan am I changing, against which baseline, and which service keys and day types run in its period?",
