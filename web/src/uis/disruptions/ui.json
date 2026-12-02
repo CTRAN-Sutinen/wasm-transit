@@ -2,16 +2,16 @@
   "id": "disruptions",
   "title": "Disruptions",
   "profile": "operations",
-  "summary": "What is disrupted today, on a large map beside a panel: each affected route as a card, narrowed to a route or a stop by a search (a route with its buses, each with its adherence and next stop, and a bus opened with its trip's stops; a stop with its next departures and their alerts), with whether an alert explains each disruption and its latest note; the dispatcher's day (the buses late now, the detours, the cancelled trips from the edit document and the live feed, and today's notes); and one disruption opened with the stops it takes away and its notes.",
+  "summary": "What is disrupted today, on a large map beside a panel: each affected route as a card, narrowed to a route or a stop by a search (a route with its buses, each with its adherence and next stop, and a bus opened with its trip's stops; a stop with its next departures and their alerts), with whether an alert explains each disruption and its latest note; the dispatcher's day (what has no alert yet, trips and blocks cancelled from a time on, the detours, the cancelled trips from the live feed and from dispatch, and today's notes on a route, a block, or the day); and one disruption opened with the stops it takes away and its notes.",
   "questions": [
-    "What is late right now, and where is that bus?",
     "Which buses run this route now, how late is each, and where does each stop next? When is that bus due at each stop?",
     "What leaves this stop next, and which alerts touch it?",
     "What do I tell a rider who asks about this route or stop?",
     "Which disruptions are in force today?",
     "Which stops does this detour skip?",
     "Which trips are cancelled today? The live feed's cancels and the edit document's cancels are listed as each source gives them.",
-    "What has dispatch noted about this trip, detour, or stop, and what was noted today? Write a note in place of an email.",
+    "Which trips of this block will not run? Cancel one trip, several, or the block from a time on, and say why.",
+    "What has dispatch noted about this trip, detour, stop, route, or block, or about the day, and what was noted today? Write a note in place of an email.",
     "Which service alerts are in force, which are upcoming, and which have ended?",
     "Which detours, trip cancels, and stop closures have no alert?",
     "How do I tell riders about this, and what will they see?"
@@ -20,7 +20,9 @@
     "network.validate",
     "disruptions.start_alert",
     "alerts.end",
-    "alerts.fill"
+    "alerts.fill",
+    "divert.cancel",
+    "divert.cancel_block"
   ],
   "components": [
     "DisruptionsMap",
@@ -31,6 +33,7 @@
     "AlertsBoard",
     "AlertEditor",
     "AlertPreview",
+    "CancelTrips",
     "AlertReach",
     "AlertList",
     "DepartureRows",
@@ -208,7 +211,9 @@
       "preview-open",
       "allStopsMissing",
       "busPick",
-      "bus"
+      "bus",
+      "cancel",
+      "cancelBlock"
     ],
     "derive": {
       "live": "$rt_live.live_hash"
@@ -343,18 +348,32 @@
         }
       },
       {
-        "id": "late",
-        "frame": "Late",
-        "needs": ["snapshot", "rt_live", "view"],
-        "op": "rt.late_trips",
+        "id": "blocks",
+        "frame": "Blocks",
+        "needs": ["network", "clock", "view"],
+        "op": "runcut.blocks",
         "args": {
           "network_hash": "$network",
-          "rt_hash": "$trips",
-          "vp_hash?": "$vehicles",
-          "min_delay_secs": "$rt_live.live.window.late_secs"
+          "date": "$date"
         },
         "into": {
-          "late": "trips"
+          "blocks": "blocks"
+        }
+      },
+      {
+        "id": "block_trips",
+        "frame": "Blocks",
+        "needs": ["docs", "clock", "cancel", "view"],
+        "op": "runcut.block_trips",
+        "requires": ["cancelBlock"],
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "block_id": "$cancelBlock",
+          "date": "$date"
+        },
+        "into": {
+          "blockTrips": "trips"
         }
       },
       {
@@ -539,7 +558,7 @@
       {
         "id": "all_stops",
         "frame": "",
-        "needs": ["form"],
+        "needs": ["form", "view"],
         "op": "directory.stops",
         "requires": ["allStopsMissing"],
         "args": {

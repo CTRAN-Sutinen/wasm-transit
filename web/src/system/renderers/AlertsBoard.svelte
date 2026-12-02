@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openText, timeText, whenText } from "./disruptionsFormat";
+  import { gapText, openText, whenText } from "./disruptionsFormat";
   import type { AlertGap } from "../../types/AlertGap";
   import type { AlertSource } from "../../types/AlertSource";
   import type { AlertList } from "../../types/AlertList";
@@ -57,15 +57,6 @@
     unknown: "Alert",
   };
 
-  function gapTitle(g: AlertGap): string {
-    if (g.source.kind === "stop")
-      return `Stop ${g.stops?.[0] ?? g.source.stop} closed`;
-    const route = name(g.informed.find((e) => e.route)?.route);
-    if (g.trip)
-      return `${route} · ${g.start_secs != null ? timeText(g.start_secs) : "Every"} trip cancelled`;
-    return `${route} detour · ${g.stops?.length ?? 0} stops not served`;
-  }
-
   function period(a: ServiceAlert): string {
     const p = a.communication?.[0];
     if (!p) return "No period";
@@ -92,7 +83,7 @@
       </p>{/if}
     {#each gaps as g (JSON.stringify(g.source))}
       <div class="row">
-        <span>{gapTitle(g)}</span>
+        <span>{gapText(g, name)}</span>
         <Button onclick={() => onstart(g.source)} data-testid="start-alert">
           Start alert
         </Button>

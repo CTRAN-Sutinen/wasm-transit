@@ -54,6 +54,17 @@ pub enum Request {
         #[cfg_attr(feature = "bindings", ts(type = "number"))]
         now_ms: u64,
     },
+    CancelBlock {
+        network_hash: String,
+        #[cfg_attr(feature = "bindings", ts(as = "EditDocument"))]
+        edits: Base<EditDocument>,
+        record_id: String,
+        block_id: String,
+        from_secs: u32,
+        date: String,
+        #[cfg_attr(feature = "bindings", ts(type = "number"))]
+        now_ms: u64,
+    },
     Retire {
         #[cfg_attr(feature = "bindings", ts(as = "EditDocument"))]
         edits: Base<EditDocument>,
@@ -89,6 +100,9 @@ pub enum Response {
         edits: EditDocument,
     },
     Cancel {
+        edits: EditDocument,
+    },
+    CancelBlock {
         edits: EditDocument,
     },
     Retire {
@@ -186,6 +200,28 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                     cancel,
                     now_ms,
                 )),
+            })
+        }
+        Request::CancelBlock {
+            network_hash,
+            edits,
+            record_id,
+            block_id,
+            from_secs,
+            date,
+            now_ms,
+        } => {
+            let network = network_arc(&network_hash)?;
+            Ok(Response::CancelBlock {
+                edits: next(transit_dispatch::cancel_block(
+                    &network,
+                    &edits.records,
+                    &record_id,
+                    &block_id,
+                    from_secs,
+                    &date,
+                    now_ms,
+                )?),
             })
         }
         Request::Retire {

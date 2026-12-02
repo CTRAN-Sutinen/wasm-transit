@@ -149,7 +149,7 @@ fn kernel_ops(net: Option<&NetworkExampleContext>) -> Vec<KernelOp> {
         load::<transit_requests::StopRequests>("Register a STOP REQUESTS document (transit-requests: the planning team's requests for work at a stop — new, reinstall, relocate/remove, repair/improve, temporary — each tracking the work order the work order system opens for it) under its canonical hash — the same hash the requests capability's validate answers — with how many requests it holds. Refused unless validate would pass it, every refusal named. JSON: {\"op\": \"load_stop_requests\", \"requests\": …}; bulk: its JSON.", net),
         load::<transit_alerts::ServiceAlerts>("Register a SERVICE ALERTS document (transit-alerts: the agency's alerts in the network's ids, each with its cause, effect, severity, texts in each language, periods, and informed entities; D-206) under its canonical hash, the same hash the alerts capability's validate answers, with how many alerts it holds. Refused unless validate would pass it, every refusal named. JSON: {\"op\": \"load_service_alerts\", \"alerts\": …}; bulk: its JSON.", net),
         load::<transit_alerts::AlertTemplates>("Register an ALERT TEMPLATES document (transit-alerts: the agency's standard language for alerts, with blanks) under its canonical hash, the same hash the alerts capability's validate_templates answers, with how many templates it holds. Refused unless validate_templates would pass it, every refusal named. JSON: {\"op\": \"load_alert_templates\", \"templates\": …}; bulk: its JSON.", net),
-        load::<transit_notes::Notes>("Register a NOTES document (transit-notes: the agency's internal notes, each about a trip instance, an edit record, a service alert, or a stop, with who wrote it and when) under its canonical hash, the same hash the notes capability's validate answers, with how many notes it holds. Refused unless validate would pass it, every refusal named. JSON: {\"op\": \"load_notes\", \"notes\": …}; bulk: its JSON.", net),
+        load::<transit_notes::Notes>("Register a NOTES document (transit-notes: the agency's internal notes, each about a trip instance, an edit record, a service alert, a stop, a route, a block on a date, or the day, with who wrote it and when) under its canonical hash, the same hash the notes capability's validate answers, with how many notes it holds. Refused unless validate would pass it, every refusal named. JSON: {\"op\": \"load_notes\", \"notes\": …}; bulk: its JSON.", net),
         load::<transit_rt::RtOverview>("Register a GTFS-rt protobuf payload (a snapshot) under the content hash of its bytes, answering the hash only (the rt capability's decode answers the overview too). Ephemeral: the last 8 stay. Bulk: the raw payload.", net),
         KernelOp {
             code: OP_EVICT,
@@ -680,6 +680,10 @@ fn migrate_alerts(doc: serde_json::Value, _from: u32) -> Result<serde_json::Valu
     transit_alerts::version::migrate_to(doc, transit_alerts::ALERTS_VERSION).map(|(doc, _)| doc)
 }
 
+fn migrate_notes(doc: serde_json::Value, _from: u32) -> Result<serde_json::Value, String> {
+    transit_notes::version::migrate_to(doc, transit_notes::SCHEMA_VERSION).map(|(doc, _)| doc)
+}
+
 fn migrate_requests(doc: serde_json::Value, _from: u32) -> Result<serde_json::Value, String> {
     transit_requests::version::migrate_to(doc, transit_requests::SCHEMA_VERSION)
 }
@@ -812,7 +816,7 @@ fn document_kinds(net: Option<&NetworkExampleContext>, caps: &[Linked]) -> Vec<D
         ),
         kind::<transit_alerts::ServiceAlerts>(Some(value(&fixture_alerts())), Some(migrate_alerts)),
         kind::<transit_alerts::AlertTemplates>(Some(value(&fixture_templates())), None),
-        kind::<transit_notes::Notes>(Some(value(&fixture_notes())), None),
+        kind::<transit_notes::Notes>(Some(value(&fixture_notes())), Some(migrate_notes)),
         kind::<transit_live::LiveDay>(live_example().map(|(live, _)| value(&live)), None),
     ]
 }

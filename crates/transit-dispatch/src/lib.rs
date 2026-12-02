@@ -34,7 +34,7 @@ pub use board::{
 
 pub mod divert;
 pub use divert::{
-    cancel_of, cancel_rows, diversion_of, diversion_rows, draft_view, CancelRow, DiversionDraft,
+    cancel_block, cancel_of, cancel_rows, diversion_of, diversion_rows, draft_view, CancelRow, DiversionDraft,
     DiversionRow, DraftPattern, DraftStop, DraftStopRole, DraftView,
 };
 

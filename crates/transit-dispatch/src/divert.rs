@@ -413,3 +413,68 @@ fn path_length_m(points: &[DetourPoint]) -> f64 {
         .map(|w| transit_geo::distance_m(w[0].lat, w[0].lon, w[1].lat, w[1].lon))
         .sum()
 }
+
+/// The block's instances on `date` that start at `from_secs` or later, each
+/// as its own trip cancel, in block order: one record for each instance,
+/// `{record_id}-{trip}-{start}`, a draft. An instance that an in-force
+/// cancel already takes away gets none. A block cancel that takes nothing away
+/// is refused.
+pub fn cancel_block(
+    network: &Network,
+    records: &[EditRecord],
+    record_id: &str,
+    block_id: &str,
+    from_secs: u32,
+    date: &str,
+    now_ms: u64,
+) -> Result<Vec<EditRecord>, String> {
+    let on = transit_date::Date::read(date)?;
+    let block = network
+        .blocks
+        .get(block_id)
+        .ok_or_else(|| format!("unknown block {block_id}"))?;
+    let held = |trip: &str, start: u32| {
+        records.iter().any(|r| {
+            r.status.in_force()
+                && r.cancel
+                    .as_ref()
+                    .is_some_and(|c| c.covers(on) && c.cancels(trip, start))
+        })
+    };
+    let mut next = records.to_vec();
+    let mut any = false;
+    for trip_ref in &block.trips {
+        let Some((_, pattern_trips, trip)) = network.trip(&trip_ref.trip) else {
+            continue;
+        };
+        let runs = network
+            .service_types
+            .get(&pattern_trips.service_type)
+            .is_some_and(|t| t.rule.runs_on(on));
+        if !runs {
+            continue;
+        }
+        for start in trip.departs.instances() {
+            if start < from_secs || held(&trip_ref.trip, start) {
+                continue;
+            }
+            let id = format!("{record_id}-{}-{start}", trip_ref.trip);
+            // A held record is re-proposed, and keeps its domain id, as `cancel` does.
+            let domain = next
+                .iter()
+                .find(|r| r.id == id)
+                .and_then(|r| r.cancel.as_ref())
+                .map(|c| c.id.clone())
+                .unwrap_or_else(|| format!("cancel-{}-{start}-{now_ms}", trip_ref.trip));
+            let cancel = cancel_of(network, &domain, &trip_ref.trip, Some(start), date)?;
+            next = transit_sync::propose_cancel(&next, &id, cancel, now_ms);
+            any = true;
+        }
+    }
+    if !any {
+        return Err(format!(
+            "block {block_id} has no trip on {date} at or after {from_secs} that is not already cancelled"
+        ));
+    }
+    Ok(next)
+}

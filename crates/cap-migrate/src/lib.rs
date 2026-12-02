@@ -83,6 +83,7 @@ pub const KINDS: &[(&str, u32)] = &[
         transit_requests::version::KIND,
         transit_requests::SCHEMA_VERSION,
     ),
+    (transit_notes::version::KIND, transit_notes::SCHEMA_VERSION),
 ];
 
 fn current(kind: &str) -> Result<u32, String> {
@@ -106,6 +107,7 @@ fn version_of(kind: &str, doc: &serde_json::Value) -> Result<u32, String> {
         transit_rider::watchlist::KIND => transit_rider::watchlist::schema_version_of(doc),
         transit_alerts::version::KIND => transit_alerts::version::schema_version_of(doc),
         transit_requests::version::KIND => transit_requests::version::schema_version_of(doc),
+        transit_notes::version::KIND => transit_notes::version::schema_version_of(doc),
         _ => current(kind),
     }
 }
@@ -156,6 +158,16 @@ fn migrate(
             });
             Ok((doc, notes.collect()))
         }
+        transit_notes::version::KIND => {
+            let (doc, notes) = transit_notes::version::migrate_to(doc, to)?;
+            let notes = notes.into_iter().map(|n| MigrationNote {
+                from: n.from,
+                kind: n.kind,
+                field: n.field,
+                count: n.count,
+            });
+            Ok((doc, notes.collect()))
+        }
         // No step of this chain loses anything.
         transit_requests::version::KIND => {
             Ok((transit_requests::version::migrate_to(doc, to)?, Vec::new()))
@@ -186,6 +198,7 @@ fn canonical(kind: &str, doc: &serde_json::Value) -> Result<(String, String), St
         transit_rider::watchlist::KIND => typed::<transit_rider::watchlist::Watchlist>(doc),
         transit_alerts::version::KIND => typed::<transit_alerts::ServiceAlerts>(doc),
         transit_requests::version::KIND => typed::<transit_requests::StopRequests>(doc),
+        transit_notes::version::KIND => typed::<transit_notes::Notes>(doc),
         _ => loose(doc),
     }
 }
@@ -274,6 +287,7 @@ cap_abi::capability! {
         ("watchlist", &[1, 2]),
         ("service_alerts", &[1, transit_alerts::ALERTS_VERSION]),
         ("stop_requests", &[1, transit_requests::SCHEMA_VERSION]),
+        ("notes", &[1, transit_notes::SCHEMA_VERSION]),
     ],
     migrates: &[
         ("network", &[(1, 2)]),
@@ -281,5 +295,6 @@ cap_abi::capability! {
         ("watchlist", &[(1, 2)]),
         ("service_alerts", &[(1, 2)]),
         ("stop_requests", &[(1, 2)]),
+        ("notes", &[(1, 2)]),
     ],
 }

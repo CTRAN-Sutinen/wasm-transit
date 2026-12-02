@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod load;
+pub mod version;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -13,7 +14,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "bindings")]
 use ts_rs::TS;
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 transit_version::kind_tag!(NotesKind = "notes");
 
@@ -34,7 +35,7 @@ pub struct Notes {
     pub kind: NotesKind,
     #[serde(default)]
     #[cfg_attr(feature = "bindings", ts(type = "number"))]
-    pub schema_version: transit_version::Version<1>,
+    pub schema_version: transit_version::Version<2>,
     pub notes: BTreeMap<String, Note>,
     #[serde(flatten)]
     #[cfg_attr(feature = "bindings", ts(skip))]
@@ -92,6 +93,18 @@ pub enum NoteTarget {
         #[cfg_attr(feature = "bindings", schemars(extend("x-references" = "stop")))]
         stop: String,
     },
+    Route {
+        #[cfg_attr(feature = "bindings", schemars(extend("x-references" = "network.route")))]
+        route: String,
+    },
+    /// A block on one service date.
+    Block {
+        #[cfg_attr(feature = "bindings", schemars(extend("x-references" = "network.block")))]
+        block: String,
+        date: String,
+    },
+    /// The service day as a whole.
+    Day { date: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -131,7 +144,7 @@ impl fmt::Display for NoteRefusal {
             NoteProblem::BlankText => "the text is blank",
             NoteProblem::NoWriter => "the writer is blank",
             NoteProblem::NoTarget => "the target names no id",
-            NoteProblem::BadDate => "the trip's date is not YYYY-MM-DD",
+            NoteProblem::BadDate => "the target's date is not YYYY-MM-DD",
             NoteProblem::EditedBeforeWritten => "the edit is earlier than the note",
             NoteProblem::TargetChanged => "a note's target cannot change",
         };
@@ -155,17 +168,24 @@ fn check(id: &str, n: &Note) -> Vec<NoteProblem> {
         out.push(NoteProblem::NoWriter);
     }
     let target_id = match &n.target {
-        NoteTarget::Trip { trip, .. } => trip,
-        NoteTarget::Edit { id } | NoteTarget::Alert { id } => id,
-        NoteTarget::Stop { stop } => stop,
+        NoteTarget::Trip { trip, .. } => Some(trip),
+        NoteTarget::Edit { id } | NoteTarget::Alert { id } => Some(id),
+        NoteTarget::Stop { stop } => Some(stop),
+        NoteTarget::Route { route } => Some(route),
+        NoteTarget::Block { block, .. } => Some(block),
+        NoteTarget::Day { .. } => None,
     };
-    if blank(target_id) {
+    if target_id.is_some_and(|id| blank(id)) {
         out.push(NoteProblem::NoTarget);
     }
-    if let NoteTarget::Trip { date, .. } = &n.target {
-        if date.len() != 10 || transit_date::Date::parse(date).is_err() {
-            out.push(NoteProblem::BadDate);
-        }
+    let date = match &n.target {
+        NoteTarget::Trip { date, .. }
+        | NoteTarget::Block { date, .. }
+        | NoteTarget::Day { date } => Some(date),
+        _ => None,
+    };
+    if date.is_some_and(|d| d.len() != 10 || transit_date::Date::parse(d).is_err()) {
+        out.push(NoteProblem::BadDate);
     }
     if n.edited.as_ref().is_some_and(|e| e.at < n.written.at) {
         out.push(NoteProblem::EditedBeforeWritten);

@@ -83,7 +83,8 @@ import type { Disruption } from "../../types/Disruption";
 import type { DirectoryStop } from "../../types/cap_directory/DirectoryStop";
 import type { EditDocument } from "../../types/EditDocument";
 import type { EntityRow } from "../../types/EntityRow";
-import type { LateTrip } from "../../types/LateTrip";
+import type { BlockChainTrip } from "../../types/BlockChainTrip";
+import type { DayBlock } from "../../types/DayBlock";
 import type { LiveDay } from "../../types/LiveDay";
 import type { Network } from "../../types/Network";
 import type { NoteRow } from "../../types/NoteRow";
@@ -136,7 +137,10 @@ export const dz = $state({
   status_: null as Today | null,
   day: null as Today | null,
   live: null as LiveDay | null,
-  late: [] as LateTrip[],
+  // The cancel form's block, the day's blocks, and the block's chain today.
+  cancelBlock: "",
+  blocks: [] as DayBlock[],
+  blockTrips: [] as BlockChainTrip[],
   notes: [] as NoteRow[],
   open: null as AlertSource | null,
   // Null while the day does not hold it, such as a cancel that the feed
@@ -153,7 +157,6 @@ export const dz = $state({
   busPick: null as BusPick | null,
   busTrip: null as BusTrip | null,
   busPath: [] as Coord[],
-  bus: null as { lat: number; lon: number } | null,
   // The host's clock in Unix seconds, as of the last poll.
   now: 0,
   alerts: null as AlertList | null,
@@ -192,6 +195,9 @@ const logOf = (kind: string, otherwise: string) => kindLogs[kind] ?? otherwise;
 let network: Doc<Network> | null = null;
 let boundary: Doc<Boundary> | null = null;
 let edits: Doc<EditDocument> | null = null;
+// The edit document as the server answered it, empty or not: a cancel is
+// written over it.
+let editDocument: EditDocument | null = null;
 let stops: Doc | null = null;
 let alerts: Doc | null = null;
 let notes: Doc | null = null;
@@ -253,8 +259,12 @@ const request = declaredGraph(
         dz.status_ = today;
       },
     },
-    late: {
+    blocks: {
       visible: () => dz.view === "dispatch",
+    },
+    block_trips: {
+      visible: () => dz.view === "dispatch",
+      clear: () => (dz.blockTrips = []),
     },
     route_buses: {
       visible: () => dz.view === "status",
@@ -287,7 +297,7 @@ const request = declaredGraph(
       },
     },
     gaps: {
-      visible: () => dz.view === "alerts",
+      visible: () => dz.view === "alerts" || dz.view === "dispatch",
     },
     form_put: {
       clear: () => ((dz.refusals = []), (dz.flags = [])),
@@ -298,7 +308,7 @@ const request = declaredGraph(
       apply: (a) => void (dz.flags = a.flags),
     },
     all_stops: {
-      visible: () => !!dz.form,
+      visible: () => !!dz.form || dz.view === "dispatch",
     },
     reach: {
       clear: () => (dz.reach = null),
@@ -353,6 +363,7 @@ const request = declaredGraph(
     pickStop: () => (dz.pick?.kind === "stop" ? dz.pick.id : null),
     open: () => dz.open,
     busPick: () => dz.busPick,
+    cancelBlock: () => dz.cancelBlock || null,
     openTrip: () => {
       const d = dz.openItem;
       return d?.trip && d.start_secs != null
@@ -580,6 +591,7 @@ const readers: Record<string, Reader<any>> = {
     adopt: async (
       got: { document: EditDocument; over: Doc<Network> } | null,
     ) => {
+      editDocument = got?.document ?? null;
       edits =
         got && got.document?.records?.length > 0
           ? new Doc("edits", { value: got.document }, { over: got.over })
@@ -710,13 +722,127 @@ export function pickBus(bus: BusPick | null): Promise<void> {
 
 export function openDisruption(source: AlertSource | null): Promise<void> {
   dz.open = source;
-  dz.bus = null;
   writeHash();
   return request("open");
 }
 
-export function showBus(at: { lat: number; lon: number }): void {
-  dz.bus = at;
+export function setCancelBlock(block: string): Promise<void> {
+  dz.cancelBlock = block;
+  return request("cancel");
+}
+
+// Dispatch's cancels are ordinary trip cancels in the edit document (D-213),
+// sent whole (POST /edits), and their reason is a note on each record. The
+// two writes wait in the outbox on their own.
+export async function cancelTrips(
+  picks: { trip: string; start_secs: number }[],
+  reason: string,
+): Promise<boolean> {
+  return cancelWith(reason, async (doc, at) => {
+    const ids: string[] = [];
+    for (const p of picks) {
+      const id = newId("cancel");
+      const answer = await ask("divert", "cancel", {
+        network_hash: network!,
+        edits: doc,
+        record_id: id,
+        trip_id: p.trip,
+        start_secs: p.start_secs,
+        date: dz.date,
+        now_ms: at,
+      });
+      doc = answer.edits;
+      ids.push(id);
+    }
+    return { doc, ids };
+  });
+}
+
+export async function cancelBlockFrom(
+  from_secs: number,
+  reason: string,
+): Promise<boolean> {
+  const block = dz.cancelBlock;
+  return cancelWith(reason, async (doc, at) => {
+    const id = newId("cancel");
+    const answer = await ask("divert", "cancel_block", {
+      network_hash: network!,
+      edits: doc,
+      record_id: id,
+      block_id: block,
+      from_secs,
+      date: dz.date,
+      now_ms: at,
+    });
+    const held = new Set(doc.records.map((r) => r.id));
+    const ids = answer.edits.records
+      .map((r) => r.id)
+      .filter((r) => !held.has(r));
+    return { doc: answer.edits, ids };
+  });
+}
+
+// An undo is the record's tombstone (divert `retire`), so the trip runs
+// again and sync carries the change.
+export async function restoreCancel(recordId: string): Promise<boolean> {
+  return cancelWith(
+    "",
+    async (doc, at) => {
+      const answer = await ask("divert", "retire", {
+        edits: doc,
+        record_id: recordId,
+        now_ms: at,
+      });
+      return { doc: answer.edits, ids: [] };
+    },
+    "Restore a cancelled trip",
+  );
+}
+
+async function cancelWith(
+  reason: string,
+  write: (
+    doc: EditDocument,
+    at: number,
+  ) => Promise<{ doc: EditDocument; ids: string[] }>,
+  label = "",
+): Promise<boolean> {
+  if (!network || !editDocument) {
+    dz.writeError = "The edit document has not loaded";
+    return false;
+  }
+  dz.busy = true;
+  dz.writeError = "";
+  try {
+    const { doc, ids } = await write(editDocument, Date.now());
+    const outcome = await queueWrite({
+      url: "edits",
+      body: doc,
+      label:
+        label || `Cancel ${ids.length} ${ids.length === 1 ? "trip" : "trips"}`,
+    });
+    if (outcome.state === "held") {
+      const w = outbox.held.find((h) => h.key === outcome.key);
+      await discardWrite(outcome.key);
+      dz.writeError = w ? heldReason(w) : `Not saved (${outcome.status})`;
+      return false;
+    }
+    // The notes name the new records, so they are written after the page
+    // reads the seq that holds them (D-233).
+    if (outcome.state === "sent") await afterWrite();
+    if (reason.trim())
+      await writeNotes(
+        ids.map((id) => ({ kind: "edit", id })),
+        reason,
+      );
+    if (outcome.state !== "sent") say(waitingText());
+    return true;
+  } catch (e) {
+    dz.writeError = messageOf(e);
+    return false;
+  } finally {
+    dz.busy = false;
+  }
 }
 
 export async function newAlert(
@@ -758,7 +884,11 @@ export function editAlert(id: string, alert: ServiceAlert): Promise<void> {
   );
 }
 
+// The view the form was opened from, which Cancel goes back to.
+let formFrom: View = "alerts";
+
 async function openForm(form: AlertForm, stop: string | null): Promise<void> {
+  if (!dz.form) formFrom = dz.view;
   dz.form = form;
   dz.writeError = "";
   dz.refusals = [];
@@ -820,6 +950,11 @@ export function closeForm(): Promise<void> {
   dz.form = null;
   dz.writeError = "";
   return request("form");
+}
+
+export async function cancelForm(): Promise<void> {
+  await closeForm();
+  if (formFrom !== dz.view) await setView(formFrom);
 }
 
 export async function changeAlert(alert: ServiceAlert): Promise<void> {
@@ -998,8 +1133,17 @@ async function settled(
 // names the writer and the time.
 
 // The note keeps the id it was made with through every resend.
-export async function writeNote(
+export function writeNote(
   target: NoteTarget,
+  text: string,
+  id: string | null = null,
+): Promise<boolean> {
+  return writeNotes([target], text, id);
+}
+
+// One write, so the notes of one cancel land in one entry.
+async function writeNotes(
+  targets: NoteTarget[],
   text: string,
   id: string | null = null,
 ): Promise<boolean> {
@@ -1007,16 +1151,16 @@ export async function writeNote(
   dz.writeError = "";
   dz.noteRefusals = [];
   try {
-    const op = {
+    const ops = targets.map((target) => ({
       cap: "notes",
       op: "write",
       args: { id: id ?? newId("note"), target, text },
-    };
+    }));
     const log = logOf("notes", "notes");
     const outcome = await queueWrite({
       log,
       kind: "notes",
-      ops: [op],
+      ops,
       readSeq: logSeqs[log],
       readSeqs: logSeqs,
       label: `${id ? "Edit note" : "Note"}: ${text.trim().slice(0, 60)}`,

@@ -4,7 +4,7 @@ What the agency has noted about its day of service (library: transit-notes). The
 
 A note has these parts:
 
-- its target: a trip instance (`trip`: the model's trip id, its service date, and its start), an edit record (`edit`: a diversion or a trip cancel, by record id), a service alert (`alert`, by id), or a stop (`stop`, by its lasting id). A trip that the live feed cancels is a trip instance, so a note can name it. The target never changes.
+- its target: a trip instance (`trip`: the model's trip id, its service date, and its start), an edit record (`edit`: a diversion or a trip cancel, by record id), a service alert (`alert`, by id), a stop (`stop`, by its lasting id), a route (`route`, by the model's route id), a block on one service date (`block`: the model's block id and the date), or the service day as a whole (`day`: the date). A trip that the live feed cancels is a trip instance, so a note can name it. The target never changes.
 - its text, which is not blank.
 - `written`: who wrote it first, and when.
 - `edited`: who changed the text last, and when. It is absent until an edit.
@@ -19,7 +19,7 @@ A notes document registers on the kernel's `load_notes`. The load is refused unl
 
 What a write must pass. The answer is every refusal, each naming its note and its problem, or the canonical document and its hash. A host stores exactly those bytes.
 
-A note is refused when its id, text, or writer is blank, when its target names a blank id, when a trip instance's date is not "YYYY-MM-DD", or when its edit is earlier than the note. Nothing else is refused.
+A note is refused when its id, text, or writer is blank, when its target names a blank id, when the date of a trip instance, a block, or a day is not "YYYY-MM-DD", or when its edit is earlier than the note. Nothing else is refused.
 
 ## write
 
@@ -33,7 +33,7 @@ Every other note stays as it was. A refused write answers its refusals and no do
 
 ## on
 
-The notes about one `target`, oldest first: by when each was written, then by id. Use it for one trip's, edit's, alert's, or stop's notes. A document absent is an empty one.
+The notes about one `target`, oldest first: by when each was written, then by id. Use it for the notes of one trip, edit, alert, stop, route, block, or day. A document absent is an empty one.
 
 ## between
 

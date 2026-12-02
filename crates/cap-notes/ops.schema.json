@@ -396,6 +396,62 @@
               "stop"
             ],
             "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "route",
+                "type": "string"
+              },
+              "route": {
+                "type": "string",
+                "x-references": "network.route"
+              }
+            },
+            "required": [
+              "kind",
+              "route"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A block on one service date.",
+            "properties": {
+              "block": {
+                "type": "string",
+                "x-references": "network.block"
+              },
+              "date": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "block",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "block",
+              "date"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The service day as a whole.",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "day",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "date"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -414,7 +470,7 @@
           },
           "schema_version": {
             "$ref": "#/$defs/SchemaVersion",
-            "default": 1
+            "default": 2
           }
         },
         "required": [
@@ -1050,6 +1106,62 @@
               "stop"
             ],
             "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "route",
+                "type": "string"
+              },
+              "route": {
+                "type": "string",
+                "x-references": "network.route"
+              }
+            },
+            "required": [
+              "kind",
+              "route"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A block on one service date.",
+            "properties": {
+              "block": {
+                "type": "string",
+                "x-references": "network.block"
+              },
+              "date": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "block",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "block",
+              "date"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The service day as a whole.",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "day",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "date"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -1068,7 +1180,7 @@
           },
           "schema_version": {
             "$ref": "#/$defs/SchemaVersion",
-            "default": 1
+            "default": 2
           }
         },
         "required": [

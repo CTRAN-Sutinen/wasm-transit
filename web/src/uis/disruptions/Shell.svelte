@@ -6,13 +6,17 @@
     setPick,
     pickBus,
     openDisruption,
-    showBus,
+    setCancelBlock,
+    cancelTrips,
+    cancelBlockFrom,
     retry,
     why,
     newAlert,
     editAlert,
     endAlert,
     closeForm,
+    cancelForm,
+    restoreCancel,
     changeAlert,
     fillTemplate,
     saveAlert,
@@ -42,6 +46,7 @@
   import AlertsBoard from "../../system/renderers/AlertsBoard.svelte";
   import AlertEditor from "./AlertEditor.svelte";
   import AlertPreview from "./AlertPreview.svelte";
+  import CancelTrips from "./CancelTrips.svelte";
   import AlertReach from "../../system/renderers/AlertReach.svelte";
   import DisruptionsMap from "./DisruptionsMap.svelte";
   import RouteStatus from "../../system/renderers/RouteStatus.svelte";
@@ -150,7 +155,7 @@
           onchange={changeAlert}
           ontemplate={fillTemplate}
           onsave={saveAlert}
-          oncancel={closeForm}
+          oncancel={cancelForm}
           onstartsnow={setStartsNow}
           onpreview={() => openPreview(true)}
         />
@@ -265,17 +270,36 @@
         {#if dz.frames.Day}
           <Unavailable title="Today" state={dz.frames.Day} onretry={retry} />
         {/if}
+        {#snippet cancel()}
+          <CancelTrips
+            blocks={dz.blocks}
+            block={dz.cancelBlock}
+            trips={dz.blockTrips}
+            busy={dz.busy}
+            error={dz.writeError}
+            off={why("Blocks")}
+            onblock={setCancelBlock}
+            oncancel={cancelTrips}
+            oncancelfrom={cancelBlockFrom}
+          />
+        {/snippet}
         <DispatchBoard
-          late={dz.late}
-          live={dz.live}
+          gaps={dz.gaps}
+          gapsOff={why("Gaps")}
           day={dz.day}
+          routes={dz.routes}
+          blocks={dz.blocks}
+          stops={dz.allStops}
           notes={dz.notes}
           zone={dz.zone}
           date={dz.date}
-          lateOff={why("Late")}
           notesOff={why("Notes")}
-          onbus={showBus}
+          busy={dz.busy}
+          {cancel}
           onopen={openDisruption}
+          onstart={newAlert}
+          onnote={(target, text) => writeNote(target, text)}
+          onrestore={restoreCancel}
         />
       {/if}
     </aside>
@@ -286,11 +310,7 @@
         {focus}
         path={dz.open ? dz.openPath : dz.busPick ? dz.busPath : []}
         open={dz.openItem}
-        bus={dz.open
-          ? dz.bus
-          : dz.busPick
-            ? (dz.busTrip?.vehicle ?? null)
-            : dz.bus}
+        bus={!dz.open && dz.busPick ? (dz.busTrip?.vehicle ?? null) : null}
         ondisruption={openDisruption}
       />
     </section>

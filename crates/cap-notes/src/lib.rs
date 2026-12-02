@@ -203,7 +203,24 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
         }
         Request::Receive { write, heads, ops } => receive(write, heads, ops),
         Request::LogDocument { records, document } => {
-            let template = serde_json::json!({"kind": "notes", "schema_version": transit_notes::SCHEMA_VERSION});
+            // The log keeps each record in the version it was written in.
+            let version = transit_notes::SCHEMA_VERSION;
+            let forward = |kind: &str,
+                           held: &transit_log::Held|
+             -> Result<transit_log::Held, String> {
+                let value =
+                    transit_notes::version::record_forward(kind, held.value.clone(), held.version)?;
+                Ok(transit_log::Held { version, value })
+            };
+            let records = records
+                .iter()
+                .map(|(id, held)| Ok((id.clone(), forward("note", held)?)))
+                .collect::<Result<_, String>>()?;
+            let document = document
+                .as_ref()
+                .map(|held| forward("notes", held))
+                .transpose()?;
+            let template = serde_json::json!({"kind": "notes", "schema_version": version});
             let notes: Notes =
                 transit_log::assemble(template, document.as_ref(), "notes", &records, false)?;
             let bytes = cap_abi::canonical_bytes(&notes)?;

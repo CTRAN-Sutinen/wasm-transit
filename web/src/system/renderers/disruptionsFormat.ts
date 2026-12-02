@@ -3,6 +3,7 @@
 /// the agency's zone.
 
 import { zonedParts } from "../../clock";
+import type { AlertGap } from "../../types/AlertGap";
 import type { Disruption } from "../../types/Disruption";
 import type { Origin } from "../../types/Origin";
 
@@ -106,4 +107,14 @@ export function openText(secs: number): string {
   const hours = Math.floor(secs / 3600);
   if (hours >= 1) return `Open ${hours} ${hours === 1 ? "hour" : "hours"}`;
   return `Open ${Math.max(1, Math.floor(secs / 60))} min`;
+}
+
+export function gapText(g: AlertGap, routeName: (id: string) => string): string {
+  if (g.source.kind === "stop")
+    return `Stop ${g.stops?.[0] ?? g.source.stop} closed`;
+  const id = g.informed.find((e) => e.route)?.route;
+  const route = id ? routeName(id) : "";
+  if (g.trip)
+    return `${route} · ${g.start_secs != null ? timeText(g.start_secs) : "Every"} trip cancelled`;
+  return `${route} detour · ${g.stops?.length ?? 0} stops not served`;
 }

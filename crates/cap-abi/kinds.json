@@ -410,6 +410,10 @@
         {
           "version": 1,
           "schema": "sha256:6be7ba0a850c2d7647d49be6ad84ad1350f56a28646031203d184a690fe3c6b2"
+        },
+        {
+          "version": 2,
+          "schema": "sha256:5391b830347f528c19060201bb1606c2ba365323f61cd9c10ce7b20739dc8d9b"
         }
       ],
       "write": "route",
@@ -445,8 +449,16 @@
           "target": "service_alert"
         },
         {
+          "path": "/notes/*/target[kind=block]/block",
+          "target": "network.block"
+        },
+        {
           "path": "/notes/*/target[kind=edit]/id",
           "target": "edit_record"
+        },
+        {
+          "path": "/notes/*/target[kind=route]/route",
+          "target": "network.route"
         },
         {
           "path": "/notes/*/target[kind=stop]/stop",

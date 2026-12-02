@@ -57,18 +57,20 @@ async function seedEdits(request) {
   expect(posted.ok()).toBeTruthy();
 }
 
-async function open(page, hash = "") {
+// `served` leaves the edit document to the server, for a spec that writes it.
+async function open(page, hash = "", { served = false } = {}) {
   await page.clock.setFixedTime(new Date("2026-10-23T07:55:00-04:00"));
-  await page.route("**/edits", (route) =>
-    route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        kind: "edit_records",
-        schema_version: 2,
-        records: edits,
+  if (!served)
+    await page.route("**/edits", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          kind: "edit_records",
+          schema_version: 2,
+          records: edits,
+        }),
       }),
-    }),
-  );
+    );
   await page.route(/\/rt\?url=/, (route) =>
     route.fulfill({
       contentType: "application/octet-stream",
@@ -138,7 +140,11 @@ test("the day's disruptions: status, a note, a stop, and dispatch", async ({
     .getByRole("button", { name: "Dispatch" })
     .click();
   const board = page.getByTestId("dispatch-board");
-  await expect(board.getByTestId("late-row").first()).toContainText("Bus 4201");
+  await expect(board.locator("section").first()).toHaveAttribute(
+    "data-testid",
+    "dispatch-gaps",
+  );
+  await expect(board.getByTestId("late-now")).toHaveCount(0);
   await expect(board.getByTestId("detours")).toContainText("Skips 1 stop");
   await expect(board.getByTestId("cancel-row")).toContainText("8:40 AM");
   await expect(board.getByTestId("day-notes")).toContainText("No notes today");
@@ -298,4 +304,133 @@ test("an alert from a gap, published and ended, and a note written", async ({
     "Crew says 4 hours.",
   );
   await expect(detail.getByTestId("detail-notes")).toContainText("Edited");
+});
+
+// The trips are block B1's: t10 at 8:00 AM (route 10) and t20 at 8:20 AM
+// (route 20). The server's clock stamps a note, on another day than the
+// page's, so a note is checked in its write and the server's answer.
+test("dispatch: the gaps first, trips and a block cancelled, and notes on a route, a block, and the day", async ({
+  page,
+  request,
+}) => {
+  await seedEdits(request);
+  await open(page, "#view=dispatch", { served: true });
+  const board = page.getByTestId("dispatch-board");
+
+  const detour = board
+    .getByTestId("gap-row")
+    .filter({ hasText: "detour · 1 stops not served" });
+  await expect(detour).toHaveCount(1, { timeout: 15_000 });
+  await detour.getByTestId("gap-note").click();
+  await expect(page.getByTestId("disruption-detail")).toContainText("Detour");
+  await expect(page.getByTestId("note-box")).toBeVisible();
+  await page
+    .getByTestId("disruption-detail")
+    .getByRole("button", { name: "‹ Back" })
+    .click();
+  await detour.getByTestId("gap-start-alert").click();
+  await expect(
+    page.getByTestId("alert-editor").getByTestId("applies-to"),
+  ).toContainText("Route 10");
+  await page
+    .getByTestId("alert-editor")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await expect(board.getByTestId("dispatch-gaps")).toBeVisible();
+
+  await expect(board.getByTestId("cancels")).toContainText("CAD feed");
+  await expect(board.getByTestId("cancel-row")).toHaveCount(1);
+
+  const form = board.getByTestId("cancel-form");
+  await form.getByRole("combobox", { name: "Block" }).click();
+  await form.getByRole("option", { name: /B1/ }).click();
+  const trips = form.getByTestId("block-trip");
+  await expect(trips).toHaveCount(2);
+  await form.getByRole("checkbox", { name: /8:00 AM/ }).check();
+  await form.getByTestId("cancel-reason").fill("No operator.");
+  const edited = page.waitForRequest(
+    (r) => r.url().endsWith("/edits") && r.method() === "POST",
+  );
+  const noted = page.waitForResponse(
+    (r) => r.url().includes("/notes") && r.request().method() === "POST",
+  );
+  await form.getByTestId("cancel-picked").click();
+  const sent = (await edited).postDataJSON();
+  const mine = sent.records.filter((r) => r.cancel?.trip_id === "t10");
+  expect(mine).toHaveLength(1);
+  expect(mine[0].cancel.start_secs).toBe(28800);
+  const note = await noted;
+  expect(note.ok()).toBeTruthy();
+  expect(note.request().postData()).toContain(mine[0].id);
+  expect(note.request().postData()).toContain("No operator.");
+  await expect(board.getByTestId("cancel-row")).toHaveCount(2);
+  await expect(
+    board.getByTestId("cancel-row").filter({ hasText: "8:00 AM" }),
+  ).toHaveCount(1);
+  await expect(trips).toHaveCount(1);
+
+  await form.getByTestId("cancel-from").selectOption({ label: "8:20 AM" });
+  const blockEdited = page.waitForRequest(
+    (r) => r.url().endsWith("/edits") && r.method() === "POST",
+  );
+  await form.getByTestId("cancel-block-from").click();
+  const blockSent = (await blockEdited).postDataJSON();
+  expect(
+    blockSent.records.filter(
+      (r) => r.cancel?.trip_id === "t20" && r.cancel.start_secs === 30000,
+    ),
+  ).toHaveLength(1);
+  await expect(form).toContainText("No trip of this block still runs today");
+  await expect(board.getByTestId("cancel-row")).toHaveCount(3);
+
+  // A cancel made by mistake is restored: its record is retired.
+  const restored = page.waitForRequest(
+    (r) => r.url().endsWith("/edits") && r.method() === "POST",
+  );
+  await board
+    .getByTestId("cancel-row")
+    .filter({ hasText: "8:20 AM" })
+    .getByTestId("restore-cancel")
+    .click();
+  const back = (await restored).postDataJSON();
+  expect(
+    back.records.find(
+      (r) => r.cancel?.trip_id === "t20" && r.cancel.start_secs === 30000,
+    ).status,
+  ).toBe("retired");
+  await expect(board.getByTestId("cancel-row")).toHaveCount(2);
+  await expect(trips).toHaveCount(1);
+
+  const notes = board.getByTestId("day-notes");
+  const write = async (text) => {
+    const posted = page.waitForResponse(
+      (r) => r.url().includes("/notes") && r.request().method() === "POST",
+    );
+    await notes.getByTestId("dispatch-note-text").fill(text);
+    await notes.getByTestId("dispatch-add-note").click();
+    const r = await posted;
+    expect(r.ok()).toBeTruthy();
+    return r.request().postData();
+  };
+  expect(await write("Snow on the east side.")).toContain(
+    '"target":{"kind":"day","date":"2026-10-23"}',
+  );
+  await notes.getByTestId("note-about").selectOption("route");
+  await notes.getByRole("combobox", { name: "Route" }).click();
+  await notes.getByRole("option", { name: "10", exact: true }).click();
+  expect(await write("Detour signs are up.")).toContain(
+    '"target":{"kind":"route","route":"10"}',
+  );
+  await notes.getByTestId("note-about").selectOption("block");
+  await notes.getByRole("combobox", { name: "Block" }).click();
+  await notes.getByRole("option", { name: /B1/ }).click();
+  expect(await write("Short an operator this morning.")).toContain(
+    '"target":{"kind":"block","block":"B1","date":"2026-10-23"}',
+  );
+  await notes.getByTestId("note-about").selectOption("stop");
+  await notes.getByRole("combobox", { name: "Stop" }).fill("3rd");
+  await notes.getByRole("option", { name: /Main & 3rd/ }).click();
+  expect(await write("Shelter glass broken.")).toContain(
+    '"target":{"kind":"stop","stop":"C"}',
+  );
 });

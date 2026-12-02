@@ -592,7 +592,7 @@ branch: `/notes/*/target[kind=edit]/id`. A target is one of these:
 - a log record kind: `stop`, `stop_request`, `service_alert`,
   `edit_record`;
 - a thing of the network, by its model id: `network.route`,
-  `network.stop`, `network.trip`;
+  `network.stop`, `network.trip`, `network.block`;
 - `trip_instance`: a trip, its service date, and its start;
 - a document by its content hash, by its kind's name in the kind list:
   `network`, `streets`, `feed`;
@@ -813,7 +813,7 @@ Every persisted kind, by what a version change does to it:
 | `stop_requests` | transit-requests | authored | `kind`, `schema_version` (v2: `routes` are names the planner writes, not a reference; v1 comes forward unchanged) |
 | `service_alerts` | transit-alerts | authored | `kind`, `schema_version` (v2: `explains` names a trip instance; v1 comes forward unchanged) |
 | `alert_templates` | transit-alerts | authored | `kind`, `schema_version` |
-| `notes` | transit-notes | authored | `kind`, `schema_version` |
+| `notes` | transit-notes | authored | `kind`, `schema_version` (v2: a note's target can be a route, a block on a date, or the day; v1 comes forward unchanged) |
 | `diversion_draft` | transit-dispatch | authored | no tag (never persisted yet) |
 | `recent_places` (a rider's recent places, on one device) | transit-rider | authored | `kind`, `schema_version` |
 | `live_feeds` (a rider's own live-feed URLs, on one device) | transit-rider | authored | `kind`, `schema_version` |

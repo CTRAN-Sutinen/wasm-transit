@@ -13,7 +13,7 @@ A diversion draft holds these parts: a route, the pattern anchored against, two 
 
 A cancel names a trip on one date its service runs. It names one instance or every instance. The day views take the trip out. Boards list it as cancelled, and plans never ride it.
 
-`propose`, `cancel`, `retire`, and `restore` answer the edit document's next state under the envelope rules: the rev is bumped, and the host clock is stamped. Retirement is the tombstone.
+`propose`, `cancel`, `cancel_block`, `retire`, and `restore` answer the edit document's next state under the envelope rules: the rev is bumped, and the host clock is stamped. Retirement is the tombstone.
 
 Every op takes the edit document whole as `edits` and answers the next one, tagged. So a host persists or posts the answer as given. An older edit document is refused, and the error names the migration op. A newer one is refused, and the error names both versions. Reading a received document is the sync capability's `read_edits`.
 
@@ -99,6 +99,16 @@ The op refuses in these cases, and the error names the reason:
 - a date on which its service does not run.
 
 Partial cancel is not an edit yet. Cover, hold, and swap are the dispatcher's day, which CAD/AVL holds. They are not edits.
+
+## cancel_block
+
+The edit document with block `block_id` cancelled on `date` from `from_secs` on (seconds after the service-day anchor). Each instance of the block that runs that day and starts at `from_secs` or later becomes its own trip cancel, as `cancel` writes one for a single instance. Every record lands in the one answer, so the host writes them in one log entry. The op stamps `now_ms`.
+
+- Each record's id is `{record_id}-{trip_id}-{start_secs}`. A new id appends a draft at rev 1. A known id is replaced whole, its rev is bumped, and its domain id is kept, as in `cancel`. A new domain id is `cancel-{trip_id}-{start_secs}-{now_ms}`.
+- An instance that an in-force cancel already takes away on that date gets no record.
+- A trip of the block whose service does not run that day gets no record.
+
+The op refuses, and the error names the reason, for an unknown block, a date that is not "YYYY-MM-DD", and a cancel that takes nothing away: no instance at or after the time, or every one already cancelled.
 
 ## retire
 

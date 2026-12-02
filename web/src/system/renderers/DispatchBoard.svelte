@@ -1,44 +1,64 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import {
-    minutesText,
+    gapText,
     originText,
     stampText,
     timeText,
     titleText,
     whoText,
   } from "./disruptionsFormat";
+  import type { AlertGap } from "../../types/AlertGap";
   import type { AlertSource } from "../../types/AlertSource";
+  import type { DayBlock } from "../../types/DayBlock";
+  import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
+  import type { DirectoryStop } from "../../types/cap_directory/DirectoryStop";
   import type { Disruption } from "../../types/Disruption";
-  import type { LateTrip } from "../../types/LateTrip";
-  import type { LiveDay } from "../../types/LiveDay";
   import type { NoteRow } from "../../types/NoteRow";
   import type { NoteTarget } from "../../types/NoteTarget";
   import type { Today } from "../../types/Today";
-  import Table from "../primitives/Table.svelte";
+  import Button from "../primitives/Button.svelte";
+  import Combobox from "../primitives/Combobox.svelte";
+  import Field from "../primitives/Field.svelte";
 
   let {
-    late,
-    live,
+    gaps,
+    gapsOff,
     day,
+    routes,
+    blocks,
+    stops,
     notes,
     zone,
     date,
-    lateOff,
     notesOff,
-    onbus,
+    busy,
+    cancel,
     onopen,
+    onstart,
+    onnote,
+    onrestore,
   }: {
-    late: LateTrip[];
-    live: LiveDay | null;
+    gaps: AlertGap[];
+    gapsOff: string;
     day: Today | null;
+    routes: DirectoryRoute[];
+    blocks: DayBlock[];
+    stops: DirectoryStop[];
     notes: NoteRow[];
     zone: string | undefined;
     date: string;
-    lateOff: string;
     notesOff: string;
-    onbus: (at: { lat: number; lon: number }) => void;
+    busy: boolean;
+    cancel: Snippet;
     onopen: (source: AlertSource) => void;
+    onstart: (source: AlertSource) => void;
+    onnote: (target: NoteTarget, text: string) => Promise<boolean>;
+    onrestore: (recordId: string) => Promise<boolean>;
   } = $props();
+
+  const routeName = (id: string) =>
+    routes.find((r) => r.route_id === id)?.name ?? id;
 
   type Row = { route: string; d: Disruption };
   const rows = (pick: (d: Disruption) => boolean): Row[] =>
@@ -46,7 +66,8 @@
       r.disruptions.filter(pick).map((d) => ({ route: r.name, d })),
     );
   const detours = $derived(rows((d) => d.from !== "stops" && !d.trip));
-  const cancels = $derived(rows((d) => !!d.trip));
+  const feedCancels = $derived(rows((d) => !!d.trip && d.from === "feed"));
+  const ownCancels = $derived(rows((d) => !!d.trip && d.from === "edits"));
 
   function about(target: NoteTarget): string {
     switch (target.kind) {
@@ -56,57 +77,129 @@
         return `Record ${target.id}`;
       case "alert":
         return `Alert ${target.id}`;
-      default:
+      case "stop":
         return `Stop ${target.stop}`;
+      case "route":
+        return `Route ${routeName(target.route)}`;
+      case "block":
+        return `Block ${target.block}`;
+      case "day":
+        return "The day";
     }
+  }
+
+  const opens = (t: NoteTarget): t is AlertSource =>
+    t.kind === "trip" || t.kind === "edit" || t.kind === "stop";
+
+  type About = "day" | "route" | "block" | "stop";
+  let noteAbout = $state<About>("day");
+  let noteRoute = $state("");
+  let noteBlock = $state("");
+  let noteStop = $state("");
+  let draft = $state("");
+  const target = $derived<NoteTarget | null>(
+    noteAbout === "day"
+      ? { kind: "day", date }
+      : noteAbout === "route"
+        ? noteRoute
+          ? { kind: "route", route: noteRoute }
+          : null
+        : noteAbout === "block"
+          ? noteBlock
+            ? { kind: "block", block: noteBlock, date }
+            : null
+          : noteStop
+            ? { kind: "stop", stop: noteStop }
+            : null,
+  );
+
+  async function addNote(): Promise<void> {
+    if (!target || !draft.trim()) return;
+    if (await onnote(target, draft.trim())) draft = "";
   }
 </script>
 
+{#snippet cancelRows(list: Row[], testid: string)}
+  {#each list as { route, d } (JSON.stringify(d.source))}
+    {@const source = d.source}
+    <div class="cancel-row" data-testid={testid}>
+      <button type="button" class="item" onclick={() => onopen(source)}>
+        <span class="route">{route}</span>
+        <span>
+          {titleText(d)}{#if d.next_start_secs != null}<span class="sub">
+              Next trip {timeText(d.next_start_secs)}
+            </span>{/if}
+        </span>
+        <span class="told" class:none={!d.explained_by.length}>
+          {d.explained_by.length ? "Alert" : "No alert"}
+        </span>
+      </button>
+      {#if source.kind === "edit"}
+        <Button
+          size="sm"
+          disabled={busy}
+          onclick={() => onrestore(source.id)}
+          data-testid="restore-cancel"
+        >
+          Restore
+        </Button>
+      {/if}
+    </div>
+  {/each}
+{/snippet}
+
 <div class="board" data-testid="dispatch-board">
-  <section data-testid="late-now">
-    <h2>Late now <span class="count">{late.length}</span></h2>
-    {#if lateOff}
-      <p class="muted">{lateOff}</p>
-    {:else if !live}
-      <p class="muted">No live feed</p>
-    {:else if late.length === 0}
-      <p class="muted">Nothing late</p>
-    {:else}
-      <Table scroll={false}>
-        <table class="rows">
-          <tbody>
-            {#each late as t, i (i)}
-              <tr
-                class:dark={!t.has_position}
-                onclick={() =>
-                  t.lat != null &&
-                  t.lon != null &&
-                  onbus({ lat: t.lat, lon: t.lon })}
-                data-testid="late-row"
-              >
-                <td class="route">{t.route_name ?? t.route_id ?? ""}</td>
-                <td>
-                  {[
-                    t.start_secs != null ? timeText(t.start_secs) : "",
-                    t.headsign ? `to ${t.headsign}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  <span class="sub">
-                    {t.near_stop ? `Near ${t.near_stop.name}` : "No position"}
-                  </span>
-                </td>
-                <td class="bus">
-                  {#if t.vehicle_label ?? t.vehicle_id}Bus {t.vehicle_label ??
-                      t.vehicle_id}{/if}
-                </td>
-                <td class="delay">{minutesText(t.worst_delay_secs)}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </Table>
+  <section data-testid="dispatch-gaps">
+    <h2>No alert <span class="count">{gaps.length}</span></h2>
+    {#if gapsOff}
+      <p class="muted">{gapsOff}</p>
+    {:else if gaps.length === 0}
+      <p class="muted">Every disruption has an alert</p>
     {/if}
+    {#each gaps as g (JSON.stringify(g.source))}
+      <div class="row" data-testid="gap-row">
+        <span>{gapText(g, routeName)}</span>
+        <span class="acts">
+          <Button
+            size="sm"
+            onclick={() => onopen(g.source)}
+            data-testid="gap-note"
+          >
+            Add note
+          </Button>
+          <Button
+            size="sm"
+            onclick={() => onstart(g.source)}
+            data-testid="gap-start-alert"
+          >
+            Start alert
+          </Button>
+        </span>
+      </div>
+    {/each}
+  </section>
+
+  <section data-testid="cancel-trips">
+    <h2>Cancel trips</h2>
+    {@render cancel()}
+  </section>
+
+  <section data-testid="cancels">
+    <h2>
+      Cancelled trips <span class="count">
+        {feedCancels.length + ownCancels.length}
+      </span>
+    </h2>
+    <h3>
+      {originText("feed")} <span class="count">{feedCancels.length}</span>
+    </h3>
+    {#if feedCancels.length === 0}<p class="muted">None today</p>{/if}
+    {@render cancelRows(feedCancels, "feed-cancel-row")}
+    <h3>
+      {originText("edits")} <span class="count">{ownCancels.length}</span>
+    </h3>
+    {#if ownCancels.length === 0}<p class="muted">None today</p>{/if}
+    {@render cancelRows(ownCancels, "cancel-row")}
   </section>
 
   <section data-testid="detours">
@@ -123,54 +216,100 @@
     {/each}
   </section>
 
-  <section data-testid="cancels">
-    <h2>Cancelled trips <span class="count">{cancels.length}</span></h2>
-    {#if cancels.length === 0}<p class="muted">None today</p>{/if}
-    {#each cancels as { route, d } (JSON.stringify(d.source))}
-      <button
-        type="button"
-        class="item"
-        onclick={() => onopen(d.source)}
-        data-testid="cancel-row"
-      >
-        <span class="route">{route}</span>
-        <span>
-          {titleText(d)}<span class="sub">
-            {originText(d.from)}{#if d.next_start_secs != null}
-              · Next trip {timeText(d.next_start_secs)}{/if}
-          </span>
-        </span>
-        <span class="told" class:none={!d.explained_by.length}>
-          {d.explained_by.length ? "Alert" : "No alert"}
-        </span>
-      </button>
-    {/each}
-  </section>
-
   <section data-testid="day-notes">
     <h2>Notes <span class="count">{notes.length}</span></h2>
+    <div class="write" data-testid="dispatch-note-box">
+      <div class="about">
+        <Field label="About">
+          <select bind:value={noteAbout} data-testid="note-about">
+            <option value="day">The day</option>
+            <option value="route">A route</option>
+            <option value="block">A block</option>
+            <option value="stop">A stop</option>
+          </select>
+        </Field>
+        {#if noteAbout === "route"}
+          <Combobox
+            label="Route"
+            bind:value={noteRoute}
+            options={routes.map((r) => ({ value: r.route_id, label: r.name }))}
+            placeholder="Route"
+          />
+        {:else if noteAbout === "block"}
+          <Combobox
+            label="Block"
+            bind:value={noteBlock}
+            options={blocks.map((b) => ({
+              value: b.block_id,
+              label: b.block_id,
+              sub: `${b.trip_count} trips`,
+            }))}
+            placeholder="Block"
+          />
+        {:else if noteAbout === "stop"}
+          <Combobox
+            label="Stop"
+            bind:value={noteStop}
+            options={stops.map((st) => ({
+              value: st.stop_id,
+              label: st.name,
+              sub: st.stop_id,
+            }))}
+            placeholder="Stop"
+          />
+        {/if}
+      </div>
+      <textarea
+        rows="2"
+        placeholder="Note"
+        aria-label="Note"
+        bind:value={draft}
+        data-testid="dispatch-note-text"></textarea>
+      <Button
+        variant="primary"
+        size="sm"
+        disabled={busy || !target || !draft.trim()}
+        onclick={addNote}
+        data-testid="dispatch-add-note"
+      >
+        Add note
+      </Button>
+    </div>
     {#if notesOff}
       <p class="muted">{notesOff}</p>
     {:else if notes.length === 0}
       <p class="muted">No notes today</p>
     {/if}
     {#each notes as n (n.id)}
-      <button
-        type="button"
-        class="note"
-        onclick={() =>
-          n.note.target.kind !== "alert" &&
-          onopen(n.note.target as AlertSource)}
-      >
-        <span class="sub">
-          {whoText(n.note.written.by)} · {stampText(
-            n.note.written.at,
-            zone,
-            date,
-          )} · {about(n.note.target)}
-        </span>
-        <span>{n.note.text}</span>
-      </button>
+      {@const t = n.note.target}
+      {#if opens(t)}
+        <button
+          type="button"
+          class="note"
+          onclick={() => onopen(t)}
+          data-testid="day-note"
+        >
+          <span class="sub">
+            {whoText(n.note.written.by)} · {stampText(
+              n.note.written.at,
+              zone,
+              date,
+            )} · {about(t)}
+          </span>
+          <span>{n.note.text}</span>
+        </button>
+      {:else}
+        <div class="note" data-testid="day-note">
+          <span class="sub">
+            {whoText(n.note.written.by)} · {stampText(
+              n.note.written.at,
+              zone,
+              date,
+            )} · {about(t)}
+          </span>
+          <span>{n.note.text}</span>
+        </div>
+      {/if}
     {/each}
   </section>
 </div>
@@ -187,6 +326,14 @@
     gap: var(--space-2);
     align-items: center;
   }
+  h3 {
+    font-size: var(--type-sm);
+    color: var(--muted);
+    margin: var(--space-2) 0 var(--space-1);
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
   .count {
     font-weight: 600;
     background: var(--hover);
@@ -194,38 +341,27 @@
     padding: 0 var(--space-2);
     font-size: var(--type-sm);
   }
-  .rows tr {
-    cursor: pointer;
-    border-top: 1px solid var(--line);
-  }
-  .rows tr:hover {
-    background: var(--hover);
-  }
-  .rows td {
-    vertical-align: top;
-  }
-  .rows tr.dark td {
-    color: var(--muted);
-  }
   .route {
     font-weight: 700;
     min-width: 2.6rem;
-  }
-  .bus {
-    color: var(--muted);
-    white-space: nowrap;
-    font-size: var(--type-sm);
-  }
-  .delay {
-    text-align: right;
-    font-weight: 600;
-    color: var(--warn);
-    white-space: nowrap;
   }
   .sub {
     display: block;
     color: var(--muted);
     font-size: var(--type-sm);
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--line);
+  }
+  .acts {
+    display: flex;
+    gap: var(--space-1);
+    flex-shrink: 0;
   }
   .item,
   .note {
@@ -236,17 +372,25 @@
     border-top: 1px solid var(--line);
     background: none;
     padding: var(--space-2) var(--space-1);
-    cursor: pointer;
     font: inherit;
     color: inherit;
+  }
+  button.item,
+  button.note {
+    cursor: pointer;
+  }
+  .cancel-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   .item {
     grid-template-columns: 2.8rem 1fr auto;
     gap: var(--space-2);
     align-items: start;
   }
-  .item:hover,
-  .note:hover {
+  button.item:hover,
+  button.note:hover {
     background: var(--hover);
   }
   .told {
@@ -256,5 +400,30 @@
   }
   .told.none {
     color: var(--warn);
+  }
+  .write {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .about {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2);
+    align-items: end;
+  }
+  .write textarea {
+    font: inherit;
+    padding: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    resize: vertical;
+  }
+  .write :global(.btn) {
+    justify-self: end;
+  }
+  /* A field in a row sits on the row's baseline. */
+  .about :global(.field) {
+    margin: 0;
   }
 </style>

@@ -48,6 +48,14 @@ pub fn examples() -> Vec<Example> {
         Example {
             bytes: None,
             kinds: vec![],
+            op: "cancel_block",
+            loads: loads(),
+            request: json!({ "op": "cancel_block", "network_hash": net.network_hash, "edits": edits, "record_id": "e3",
+                             "block_id": "B1", "from_secs": 0, "date": "2026-10-23", "now_ms": now_ms }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
             op: "retire",
             loads: vec![],
             request: json!({ "op": "retire", "edits": edits, "record_id": "e1", "now_ms": 1_770_000_060_000u64 }),

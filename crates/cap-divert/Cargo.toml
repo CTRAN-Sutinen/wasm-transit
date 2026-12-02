@@ -1,6 +1,6 @@
 [package]
 name = "cap-divert"
-description = "The diversion-authoring capability: what does this diversion draft amount to over the network, and what is the edit document after proposing, retiring, or restoring a record? The editor's rules (the default pattern, the stops between the anchors skipped unless served, the traced path flattened, the record and its envelope) answered once for a UI, a script, and an agent."
+description = "The diversion-authoring capability: what does this diversion draft amount to over the network, and what is the edit document after proposing a record, cancelling a trip or a block from a time on, or retiring or restoring a record? The editor's rules (the default pattern, the stops between the anchors skipped unless served, the traced path flattened, the record and its envelope) answered once for a UI, a script, and an agent."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

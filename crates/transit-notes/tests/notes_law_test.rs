@@ -159,6 +159,83 @@ fn a_write_refuses_what_makes_a_note_wrong() {
 }
 
 #[test]
+fn a_route_a_block_and_the_day_are_targets_held_to_the_same_rules() {
+    let empty = Notes::default();
+    let route = |r: &str| NoteTarget::Route { route: r.into() };
+    let block = |b: &str, d: &str| NoteTarget::Block {
+        block: b.into(),
+        date: d.into(),
+    };
+    let day = |d: &str| NoteTarget::Day { date: d.into() };
+    for ok in [route("4"), block("B12", "2026-11-19"), day("2026-11-19")] {
+        assert!(empty.write("n1", ok, "Short on operators.", "r.alvarez", 1).is_ok());
+    }
+    assert_eq!(
+        problems(empty.write("n1", route(" "), "Detour.", "r.alvarez", 1)),
+        vec![NoteProblem::NoTarget]
+    );
+    assert_eq!(
+        problems(empty.write("n1", block("", "2026-11-19"), "Out.", "r.alvarez", 1)),
+        vec![NoteProblem::NoTarget]
+    );
+    assert_eq!(
+        problems(empty.write("n1", block("B12", "2026-11-1"), "Out.", "r.alvarez", 1)),
+        vec![NoteProblem::BadDate]
+    );
+    assert_eq!(
+        problems(empty.write("n1", day("Nov 19"), "Snow.", "r.alvarez", 1)),
+        vec![NoteProblem::BadDate]
+    );
+}
+
+#[test]
+fn a_block_and_a_day_are_one_target_for_each_date() {
+    let notes = Notes::default()
+        .write("a", NoteTarget::Day { date: "2026-11-19".into() }, "Snow.", "k.moore", 1)
+        .unwrap()
+        .write("b", NoteTarget::Day { date: "2026-11-20".into() }, "Ice.", "k.moore", 2)
+        .unwrap()
+        .write(
+            "c",
+            NoteTarget::Block { block: "B12".into(), date: "2026-11-19".into() },
+            "No operator after 14:00.",
+            "r.alvarez",
+            3,
+        )
+        .unwrap();
+    let on = |t: NoteTarget| -> Vec<String> { notes.on(&t).into_iter().map(|r| r.id).collect() };
+    assert_eq!(on(NoteTarget::Day { date: "2026-11-19".into() }), vec!["a"]);
+    assert_eq!(
+        on(NoteTarget::Block { block: "B12".into(), date: "2026-11-20".into() }),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_v1_document_comes_forward_unchanged() {
+    let v1 = serde_json::json!({
+        "kind": "notes",
+        "schema_version": 1,
+        "notes": {"n1": {"target": {"kind": "stop", "stop": "S1"}, "text": "Closed.",
+                         "written": {"by": "j.tran", "at": 1}}}
+    });
+    let (v2, lost) = version::migrate_to(v1.clone(), 2).unwrap();
+    assert!(lost.is_empty());
+    let mut want = v1.clone();
+    want["schema_version"] = 2.into();
+    assert_eq!(v2, want);
+    let untagged = serde_json::json!({"notes": {}});
+    assert_eq!(version::schema_version_of(&untagged), Ok(1));
+    assert!(version::migrate_to(want.clone(), 2).is_err(), "nothing to migrate");
+    assert!(version::migrate_to(v1, 3).is_err(), "newer than this build");
+    let record = v2["notes"]["n1"].clone();
+    assert_eq!(version::record_forward("note", record.clone(), 1), Ok(record.clone()));
+    assert_eq!(version::record_forward("notes", serde_json::json!({"kind": "notes", "schema_version": 1}), 1),
+               Ok(serde_json::json!({"kind": "notes", "schema_version": 2})));
+    assert!(version::record_forward("note", record, 3).is_err());
+}
+
+#[test]
 fn a_target_the_network_does_not_have_is_not_refused() {
     let notes = Notes::default().write("n1", trip("no-such-trip", 0), "Odd one.", "r.alvarez", 1);
     assert!(notes.is_ok());
@@ -240,6 +317,16 @@ fn any_target() -> impl Strategy<Value = NoteTarget> {
         }),
         (0u8..3).prop_map(|s| NoteTarget::Stop {
             stop: format!("s{s}")
+        }),
+        (0u8..3).prop_map(|r| NoteTarget::Route {
+            route: format!("r{r}")
+        }),
+        (0u8..3, 0u8..2).prop_map(|(b, d)| NoteTarget::Block {
+            block: format!("b{b}"),
+            date: format!("2026-11-1{d}"),
+        }),
+        (0u8..2).prop_map(|d| NoteTarget::Day {
+            date: format!("2026-11-1{d}")
         }),
     ]
 }

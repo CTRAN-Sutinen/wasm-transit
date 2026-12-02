@@ -34,7 +34,7 @@ fn trip() -> Value {
 
 fn sample() -> Value {
     json!({
-        "kind": "notes", "schema_version": 1,
+        "kind": "notes", "schema_version": 2,
         "notes": {
             "n1": { "target": trip(), "text": "No operator.", "written": { "by": "r.alvarez", "at": 1000 } },
             "n2": { "target": { "kind": "alert", "id": "a1" }, "text": "Alert posted.", "written": { "by": "j.tran", "at": 900 },
@@ -145,6 +145,25 @@ fn the_document_round_trips_through_the_log_records() {
     let document = held(&next[1])["document"].clone();
     let back = ok(json!({ "op": "log_document", "records": records, "document": document }));
     assert_eq!(back["document_hash"], notes_hash);
+}
+
+/// The log keeps a record in the version it was written in, so a v1 note
+/// reads forward to the same document.
+#[test]
+fn the_log_brings_a_v1_record_forward_and_refuses_a_newer_one() {
+    let notes_hash = ok(json!({ "op": "load_notes", "notes": sample() }))["notes_hash"].clone();
+    let doc = |version: u32| json!({ "version": version, "value": {"kind": "notes", "schema_version": version} });
+    let records = |version: u32| {
+        let mut all = serde_json::Map::new();
+        for (id, v) in sample()["notes"].as_object().unwrap() {
+            all.insert(id.clone(), json!({ "version": version, "value": v }));
+        }
+        Value::Object(all)
+    };
+    let back = ok(json!({ "op": "log_document", "records": records(1), "document": doc(1) }));
+    assert_eq!(back["document_hash"], notes_hash);
+    let refused = err(json!({ "op": "log_document", "records": records(3), "document": doc(2) }));
+    assert!(refused.contains("v3"), "{refused}");
 }
 
 #[test]

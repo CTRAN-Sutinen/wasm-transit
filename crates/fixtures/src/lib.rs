@@ -275,7 +275,7 @@ pub const NOTES_DAY: (u64, u64) = (1_792_728_000, 1_792_814_400);
 /// is on the detour alert.
 pub fn fixture_notes() -> transit_notes::Notes {
     serde_json::from_value(serde_json::json!({
-        "kind": "notes", "schema_version": 1,
+        "kind": "notes", "schema_version": 2,
         "notes": {
             "n1": {
                 "target": {"kind": "trip", "trip": "t10", "date": "2026-10-23", "start_secs": 28800},
@@ -287,6 +287,16 @@ pub fn fixture_notes() -> transit_notes::Notes {
                 "target": {"kind": "alert", "id": "detour-10"},
                 "text": "Posted. The end time follows when the crew reports.",
                 "written": {"by": "comms-1", "at": 1_792_760_400}
+            },
+            "n3": {
+                "target": {"kind": "block", "block": "B1", "date": "2026-10-23"},
+                "text": "No operator after 14:00. Its trips from then are cancelled.",
+                "written": {"by": "dispatch-1", "at": 1_792_761_000}
+            },
+            "n4": {
+                "target": {"kind": "day", "date": "2026-10-23"},
+                "text": "Snow on the east side. Expect late trips on 7 and 71.",
+                "written": {"by": "dispatch-1", "at": 1_792_740_000}
             }
         }
     }))
