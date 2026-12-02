@@ -237,3 +237,48 @@ test("a node may not take an input's name", () => {
   };
   assert.match(problems(d).join(), /also an input/);
 });
+
+test("into puts each named answer field in the page's state, and a clear puts back the field's first value", async () => {
+  const page = { rows: [], total: null, other: "kept" };
+  const d = {
+    inputs: ["a"],
+    nodes: [
+      { id: "x", frame: "F", op: "c.o", args: { v: "$a" }, into: { rows: "routes", total: "count.all" } },
+    ],
+  };
+  let a = "doc";
+  const list = nodes(d, {}, {
+    inputs: { a: () => a },
+    ask: async () => ({ routes: [{ id: "r1" }], count: { all: 3 } }),
+    clock: () => 0,
+    page,
+  });
+  await list[0].run(() => {});
+  assert.deepEqual(page, { rows: [{ id: "r1" }], total: 3, other: "kept" });
+  a = null;
+  await list[0].run(() => {});
+  assert.deepEqual(page, { rows: [], total: null, other: "kept" });
+  page.rows = [{ id: "r2" }];
+  list[0].clear();
+  assert.deepEqual(page.rows, [], "the first value is a copy, never the page's own array");
+});
+
+test("into is refused on a node with no op, and beside a host apply", () => {
+  const hostNode = { inputs: ["a"], nodes: [{ id: "x", frame: "", needs: ["a"], into: { rows: "rows" } }] };
+  assert.match(problems(hostNode).join("\n"), /answer x: into needs an op/);
+  const both = { inputs: ["a"], nodes: [{ id: "x", frame: "F", op: "c.o", args: { v: "$a" }, into: { rows: "rows" } }] };
+  assert.throws(
+    () => nodes(both, { x: { apply: () => {} } }, { inputs: { a: () => 1 }, ask: async () => ({}), clock: () => 0, page: { rows: [] } }),
+    /answer x: into and the host's apply both place the answer/,
+  );
+  assert.throws(
+    () => nodes(both, {}, { inputs: { a: () => 1 }, ask: async () => ({}), clock: () => 0 }),
+    /answer x: into needs the page's state/,
+  );
+});
+
+test("caps-run's steps are the same with or without into", () => {
+  const plain = { inputs: ["a"], nodes: [{ id: "x", frame: "F", op: "c.o", args: { v: "$a" } }] };
+  const placed = { inputs: ["a"], nodes: [{ ...plain.nodes[0], into: { rows: "rows" } }] };
+  assert.deepEqual(steps(placed, { a: 1 }), steps(plain, { a: 1 }));
+});

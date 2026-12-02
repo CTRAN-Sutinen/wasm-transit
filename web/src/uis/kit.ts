@@ -12,6 +12,8 @@ import {
   produced,
   readJournal,
   served,
+  servedNetwork,
+  servedNetworkPin,
   startJournal,
   type CapId,
   type DeploymentManifest,
@@ -128,6 +130,25 @@ export function answerGraph(
   });
 }
 
+// A write as the outbox sends it: the op the server replays. The local
+// check asks the same op with the document under its hash field.
+export type Intent = { cap: string; op: string; args: Record<string, unknown> };
+
+// The local check's arguments, built from the intent so the two cannot
+// differ. `optional` leaves the hash field out while there is no document
+// yet (a first write that the intent sends without it).
+export function checkArgs(
+  hashField: string,
+  doc: unknown,
+  intent: Intent,
+  optional = false,
+): Record<string, unknown> {
+  return {
+    ...(doc || !optional ? { [hashField]: doc ?? undefined } : {}),
+    ...intent.args,
+  };
+}
+
 // The answers that a UI's `ui.json` declares (docs/architecture/generated-uis.md,
 // "The answers"). `binds` says where each answer goes. `values` reads the
 // host's inputs when a node asks. `?answers` in the address keeps every
@@ -139,6 +160,8 @@ export function declaredGraph(
   frames: Record<string, FrameState>,
   onerror: (e: unknown) => void,
   inputs?: Record<string, InputState>,
+  // The page's `$state` object, where a node's `into` puts its answer.
+  page?: Record<string, unknown>,
 ): Request {
   const seen =
     typeof location !== "undefined" &&
@@ -166,6 +189,7 @@ export function declaredGraph(
               ? nowSecs()
               : previousDay(),
         record: seen ? (id, answer) => void (seen[id] = answer) : undefined,
+        page,
       },
     ),
     frames,
@@ -417,6 +441,58 @@ export function liveFeedReader(
   };
 }
 
+// The live feeds' latest snapshots, one slot for each feed in LIVE_FEEDS.
+export type LiveSnapshots = Record<(typeof LIVE_FEEDS)[number], Doc | null>;
+
+export function emptySnapshots(): LiveSnapshots {
+  return { trips: null, vehicles: null, alerts: null };
+}
+
+export type ServedNetwork = {
+  network: Doc<Network>;
+  boundary: Doc<Boundary>;
+  pin: string;
+};
+
+export async function readServedNetwork(
+  readers: CapId[],
+  {
+    manifest,
+    held,
+    signal,
+  }: {
+    manifest: DeploymentManifest;
+    held: ServedNetwork | null;
+    signal: AbortSignal;
+  },
+): Promise<{ value: ServedNetwork; key: string } | null> {
+  const pin = await servedNetworkPin(today(), { manifest, signal });
+  if (!pin) return null;
+  if (held?.pin === pin) return { value: held, key: pin };
+  const found = await servedNetwork(today(), readers, { manifest, signal });
+  if (!found) return null;
+  // A deployment that names its GTFS URL: the zip's zone.
+  setAgencyZone(found.timezone);
+  // The pin of an imported zip is the network the page now holds.
+  const now = (await servedNetworkPin(today(), { manifest, signal })) ?? pin;
+  return {
+    value: { network: found.network, boundary: found.boundary, pin: now },
+    key: now,
+  };
+}
+
+export async function feedNameOf(
+  network: Doc<Network> | null,
+): Promise<string> {
+  if (!network) return "";
+  const about = (await available("directory"))
+    ? await ask("directory", "about", { network_hash: network }).catch(
+        () => null,
+      )
+    : null;
+  return about?.name || network.value?.name || "the agency's network";
+}
+
 export const NO_NETWORK =
   "The network capability is unavailable — a GTFS zip cannot be imported without it.";
 
@@ -495,6 +571,16 @@ export function messageOf(e: unknown): string {
 }
 
 // The state that a page's host writes. A page's `$state` object has these.
+export function followHash(
+  writing: () => boolean,
+  readHash: () => string[],
+  request: (...names: string[]) => Promise<unknown>,
+): void {
+  if (writing()) return;
+  const changed = readHash();
+  if (changed.length) void request(...changed);
+}
+
 export type PageState = {
   status: string;
   alert: boolean;

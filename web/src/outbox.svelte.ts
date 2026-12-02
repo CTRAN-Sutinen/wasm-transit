@@ -207,3 +207,26 @@ export function referenceWarning(r: BrokenReference): string {
   const what = words(r.kind);
   return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${r.id} names ${words(r.target)} ${r.names}, which ${r.rule ?? "isn't on record"}.`;
 }
+
+export function heldWrites(): { key: string; label: string; reason: string }[] {
+  return outbox.held.map((w) => ({
+    key: w.key,
+    label: w.label,
+    reason: heldReason(w),
+  }));
+}
+
+export function waitingText(): string {
+  return outbox.needsSignIn
+    ? "Saved on this device. Sign in to send it."
+    : "Saved on this device. It is sent when the server answers.";
+}
+
+// A write that waits reads the manifest first, so one that waited through
+// a move of a log's boundary goes to the log that holds its kind now.
+export async function sendFollowing(
+  readManifest: () => Promise<unknown>,
+): Promise<void> {
+  if (outbox.waiting > 0) await readManifest().catch(() => {});
+  await sendWaiting();
+}

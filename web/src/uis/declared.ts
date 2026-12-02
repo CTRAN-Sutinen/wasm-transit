@@ -20,6 +20,9 @@ export type Declaration = {
   args?: Record<string, unknown>;
   // Inputs that must be present although no argument names them.
   requires?: string[];
+  // Where the answer goes in the page's state: a state field for each
+  // answer path (`{ "routeRows": "rows" }`). caps-run ignores it.
+  into?: Record<string, string>;
 };
 
 export type Declared = {
@@ -61,6 +64,8 @@ export type Scope = {
   record?: (id: string, answer: unknown) => void;
   // A node with no frame is silent where its capability did not assemble.
   available?: (cap: string) => Promise<boolean>;
+  // The page's `$state` object, which `into` writes.
+  page?: Record<string, unknown>;
 };
 
 export const CLOCK = ["TODAY", "NOW_SECS", "PREVIOUS_DAY"];
@@ -105,6 +110,11 @@ export function problems(declared: Declared): string[] {
     if (known.has(d.id)) out.push(here("the id is also an input"));
     if (d.op !== undefined && !/^[a-z_]+\.[a-z_]+$/.test(d.op))
       out.push(here(`op ${d.op} is not capability.op`));
+    if (d.into !== undefined && d.op === undefined)
+      out.push(here("into needs an op"));
+    for (const [field, path] of Object.entries(d.into ?? {}))
+      if (!field || typeof path !== "string" || !path)
+        out.push(here(`into ${field}: ${String(path)} is not an answer path`));
     for (const need of [...(d.needs ?? []), ...(d.requires ?? [])])
       if (!known.has(need) && !ids.has(need))
         out.push(here(`needs ${need}, which is no input and no earlier answer`));
@@ -152,6 +162,37 @@ function arguments_(
   return missing === null ? { args } : { missing };
 }
 
+// A copy of a state field's first value, so a clear never hands back an
+// array or a record that the page has since replaced.
+const firstValue = (v: unknown) =>
+  v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+
+// The binding with `into`'s apply and clear, where the declaration has one.
+function placed(
+  d: Declaration,
+  b: Binding,
+  page: Record<string, unknown> | undefined,
+): Binding {
+  if (!d.into) return b;
+  const here = (what: string) => `answer ${d.id}: ${what}`;
+  if (b.apply) throw new Error(here("into and the host's apply both place the answer"));
+  if (!page) throw new Error(here("into needs the page's state"));
+  const fields = Object.entries(d.into);
+  const first = Object.fromEntries(fields.map(([f]) => [f, firstValue(page[f])]));
+  return {
+    ...b,
+    apply: (answer) => {
+      for (const [field, path] of fields)
+        page[field] = walk(answer, path.split("."), `${d.id}.${path}`, true);
+    },
+    clear:
+      b.clear ??
+      (() => {
+        for (const [field] of fields) page[field] = firstValue(first[field]);
+      }),
+  };
+}
+
 export function nodes(
   declared: Declared,
   binds: Record<string, Binding>,
@@ -172,7 +213,7 @@ export function nodes(
       : walk(base, path.split(".").filter((s) => s.length), ref, true);
   };
   return declared.nodes.map((d): AnswerNode => {
-    const b = binds[d.id] ?? {};
+    const b = placed(d, binds[d.id] ?? {}, scope.page);
     const refs = referencesOf(d).map(rootOf);
     const needs = [
       ...new Set([...(d.needs ?? []), ...(d.requires ?? []), ...refs]),

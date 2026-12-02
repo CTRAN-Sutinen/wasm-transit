@@ -59,6 +59,11 @@ Add one thing. Each of these is one thing a planner does, and each carries its o
   - The line is drawn stop to stop.
   - It is an error when there are fewer than two stops, a stop is unknown, a stop appears twice in a row, the route or direction is unknown, or the run time is zero.
   - The new pattern has no trips. Give it trips with `set_headway` and its `pattern`.
+- `create_route {id, name, long_name?, directions, trips}`: a whole new bus route in one edit. Each of `directions` is `{id, name, stops, run_secs}`, and each of `trips` is `{direction, service_type, first_secs, last_secs, every_secs}`.
+  - It is `add_route`, `upsert_route` (its `name` and `long_name`), a `set_direction` for each direction, an `add_pattern_through` for each (pattern id `<id>-<direction>`), and a `set_headway` for each of `trips` on that pattern, in that order. The network and `created` are the same as those edits give.
+  - Each of `trips` departs every `every_secs` from `first_secs` through `last_secs`.
+  - Stops that it visits must be in the network first. Put the edits that bring them in (cap-stops `take_stops`) before it.
+  - When one part fails, the edit fails, with that part's reason.
 - `add_service_type {id?, from}`: add a weekday service type that runs for a year from `from`.
 - `add_pattern_trips {id?, pattern?, service_type?}`: add pattern trips for `pattern` and `service_type` (the first of each when absent). It holds one trip at 08:00, timed by the pattern's profile.
 - `add_block {id?}`: add an empty block.

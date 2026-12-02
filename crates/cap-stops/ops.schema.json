@@ -2312,6 +2312,48 @@
           },
           {
             "properties": {
+              "directions": {
+                "items": {
+                  "$ref": "#/$defs/NewRouteDirection"
+                },
+                "type": "array"
+              },
+              "edit": {
+                "const": "create_route",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "long_name": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "trips": {
+                "items": {
+                  "$ref": "#/$defs/NewRouteTrips"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "edit",
+              "id",
+              "name",
+              "long_name",
+              "directions",
+              "trips"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
               "edit": {
                 "const": "add_service_type",
                 "type": "string"
@@ -3515,6 +3557,69 @@
             "type": "object"
           }
         ]
+      },
+      "NewRouteDirection": {
+        "description": "One way of a route that `create_route` lays.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "run_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stops",
+          "run_secs"
+        ],
+        "type": "object"
+      },
+      "NewRouteTrips": {
+        "description": "One way's trips on one service type: a departure every `every_secs`\nfrom `first_secs` through `last_secs`.",
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "every_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "first_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "service_type",
+          "first_secs",
+          "last_secs",
+          "every_secs"
+        ],
+        "type": "object"
       },
       "Operator": {
         "additionalProperties": true,
@@ -6721,6 +6826,13 @@
           "op": {
             "const": "stops_on",
             "type": "string"
+          },
+          "outside_network_hash": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "statuses": {
             "default": null,

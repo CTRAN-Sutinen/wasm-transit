@@ -200,6 +200,9 @@
         "op": "directory.routes",
         "args": {
           "network_hash": "$active"
+        },
+        "into": {
+          "routes": "routes"
         }
       },
       {
@@ -210,6 +213,9 @@
         "args": {
           "network_hash": "$active",
           "members": "$group.members"
+        },
+        "into": {
+          "frequency": "frequency"
         }
       },
       {
@@ -220,6 +226,9 @@
         "args": {
           "network_hash": "$active",
           "date": "$group.day"
+        },
+        "into": {
+          "hourly": "hours"
         }
       },
       {
@@ -233,6 +242,9 @@
           "include_routes": false,
           "include_stops": false,
           "include_service_types": false
+        },
+        "into": {
+          "dayStats": "stats"
         }
       },
       {
@@ -244,6 +256,9 @@
           "base_hash": "$base",
           "network_hash": "$active",
           "members": "$group.members"
+        },
+        "into": {
+          "comparison": "comparison"
         }
       },
       {
@@ -255,6 +270,9 @@
           "network_hash": "$active",
           "edits_hash": null,
           "date": "$group.day"
+        },
+        "into": {
+          "vehicles": "suggestion"
         }
       },
       {
@@ -285,6 +303,9 @@
           "direction?": "$direction",
           "members": "$group.members",
           "compare_hash?": "$base"
+        },
+        "into": {
+          "timetable": "timetable"
         }
       },
       {
@@ -296,6 +317,9 @@
           "network_hash": "$active",
           "kind": "route",
           "id": "$route"
+        },
+        "into": {
+          "focus": "focus"
         }
       },
       {
@@ -351,6 +375,9 @@
         "args": {
           "network_hash": "$active",
           "limit": null
+        },
+        "into": {
+          "stops": "stops"
         }
       },
       {
@@ -361,6 +388,9 @@
         "args": {
           "network_hash": "$active",
           "date": "$group.day"
+        },
+        "into": {
+          "overlaps": "overlaps"
         }
       },
       {
@@ -372,6 +402,9 @@
           "network_hash": "$active",
           "date": "$group.day",
           "stop_id": "$stop"
+        },
+        "into": {
+          "connections": "connections"
         }
       },
       {
@@ -383,6 +416,9 @@
           "network_hash": "$active",
           "date": "$group.day",
           "stop_id": "$stop"
+        },
+        "into": {
+          "gaps": "gaps"
         }
       },
       {
@@ -394,6 +430,9 @@
           "network_hash": "$active",
           "date": "$group.day",
           "stop_id": "$stop"
+        },
+        "into": {
+          "missed": "missed"
         }
       },
       {
@@ -406,6 +445,9 @@
           "date": "$group.day",
           "window?": "$windowSecs",
           "limit": 25
+        },
+        "into": {
+          "waits": "waits"
         }
       },
       {

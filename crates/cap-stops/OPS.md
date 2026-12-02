@@ -54,7 +54,7 @@ A document whose `schema_version` this build does not read is an error.
 
 ## stops_on
 
-Which stops exist on a date, and in what state? `stops_on` answers every stop as its events make it on the date, in id order. It answers only the `stop_ids` where given, and only the stops at `statuses` where given.
+Which stops exist on a date, and in what state? `stops_on` answers every stop as its events make it on the date, in id order. It answers only the `stop_ids` where given, only the stops at `statuses` where given, and, with `outside_network_hash`, only the stops that network does not hold (the stops a plan could take from the record).
 
 Each stop answers these fields:
 

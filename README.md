@@ -79,8 +79,9 @@ Deploying the rider apps as static sites (Cloudflare Workers, step by step):
 container image, a bucket, sign-in, a load balancer):
 [DEPLOYMENTS-SERVER.md](DEPLOYMENTS-SERVER.md).
 
-Open http://127.0.0.1:8080. `just test` is the host-side gate,
-`just e2e` the browser runner, `just check` both. `just --list` names
+Open http://127.0.0.1:8080. `just build-fast` builds what the tests
+read. `just test` is the host-side gate, `just e2e` the browser
+runner, and neither builds. `just check` builds, then runs both. `just --list` names
 every recipe, and the comment above each recipe in the justfile
 describes it.
 

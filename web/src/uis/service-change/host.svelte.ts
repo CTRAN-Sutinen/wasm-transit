@@ -397,27 +397,17 @@ const request = declaredGraph(
         syncEditType();
       },
     },
-    routes: {
-      clear: () => (sc.routes = []),
-      apply: (a) => void (sc.routes = a.routes),
-    },
     route_lines: {
       visible: () =>
         (sc.stage === "scan" && sc.scanView === "map") || sc.stage === "stops",
-      clear: () => (sc.lines = []),
-      apply: (a) => void (sc.lines = a.routes),
     },
     type_compare: {
       // Read only where it marks the change. The comparison is the proposal's, so elsewhere it stays quiet.
       visible: () =>
         !!sc.compareKey && (sc.stage === "scan" || sc.stage === "route"),
-      clear: () => (sc.comparison = null),
-      apply: (a) => void (sc.comparison = a.comparison),
     },
     keys: {
       visible: () => sc.stage === "calendar",
-      clear: () => (sc.keys = []),
-      apply: (a) => void (sc.keys = a.keys),
     },
     fleet_summary: {
       visible: () => sc.stage === "resources",
@@ -430,19 +420,13 @@ const request = declaredGraph(
     },
     block_trips: {
       visible: () => sc.stage === "resources" && !!sc.block,
-      clear: () => (sc.blockTrips = null),
-      apply: (a) => void (sc.blockTrips = a.trips),
     },
     plan_compare: {
       visible: () => sc.stage === "proposal",
-      clear: () => (sc.planCompare = null),
-      apply: (a) => void (sc.planCompare = a.day_types),
     },
     frequency: {
       visible: () =>
         (sc.stage === "scan" && sc.scanView === "grid") || sc.stage === "route",
-      clear: () => (sc.frequency = null),
-      apply: (a) => void (sc.frequency = a.frequency),
     },
     route_detail: {
       visible: () => sc.stage === "route" && !!sc.route,
@@ -458,17 +442,9 @@ const request = declaredGraph(
     },
     timetable: {
       visible: () => sc.stage === "route" && !!sc.route,
-      clear: () => (sc.timetable = null),
-      apply: (a) => void (sc.timetable = a.timetable),
-    },
-    stops: {
-      clear: () => (sc.stops = []),
-      apply: (a) => void (sc.stops = a.stops),
     },
     stop_card: {
       visible: () => sc.stage === "stops" && !!sc.stopOpen,
-      clear: () => (sc.stopCard = null),
-      apply: (a) => void (sc.stopCard = a.detail),
     },
     hub_gaps: {
       visible: () => sc.stage === "route" && !!sc.stop,
@@ -549,6 +525,7 @@ const request = declaredGraph(
     console.error(e);
   },
   sc.inputs,
+  sc,
 );
 
 let writing = false;
@@ -946,7 +923,6 @@ async function readNewRouteOptions(): Promise<void> {
     ask("directory", "service_keys", { network_hash: docOf(doc) }),
     ask("directory", "routes", { network_hash: docOf(doc) }),
   ]);
-  const inPlan = new Set(own.stops.map((x) => x.stop_id));
   const stops: NewRouteStop[] = own.stops.map((x) => ({
     value: x.stop_id,
     label: x.name || x.stop_id,
@@ -959,9 +935,9 @@ async function readNewRouteOptions(): Promise<void> {
       stops_hash: record,
       date: periodFrom(),
       statuses: ["planned", "permitted", "built", "in_service"],
+      outside_network_hash: docOf(doc),
     });
     for (const x of theirs.stops) {
-      if (inPlan.has(x.stop_id)) continue;
       const name = x.name || x.stop_id;
       stops.push({
         value: x.stop_id,
@@ -989,24 +965,7 @@ export async function createRoute(spec: NewRouteSpec): Promise<void> {
     return;
   }
   sc.newRouteProblems = [];
-  const edits: NetworkEdit[] = [
-    { edit: "add_route", id: spec.id },
-    {
-      edit: "upsert_route",
-      id: spec.id,
-      route: {
-        name: spec.name,
-        mode: "bus",
-        ...(spec.longName ? { long_name: spec.longName } : {}),
-      },
-    },
-    ...spec.directions.map((d) => ({
-      edit: "set_direction" as const,
-      route: spec.id,
-      id: d.id,
-      name: d.name,
-    })),
-  ];
+  const edits: NetworkEdit[] = [];
   const record = held.stops;
   if (record) {
     try {
@@ -1022,28 +981,25 @@ export async function createRoute(spec: NewRouteSpec): Promise<void> {
       return;
     }
   }
-  for (const d of spec.directions) {
-    edits.push({
-      edit: "add_pattern_through",
-      id: `${spec.id}-${d.id}`,
-      route: spec.id,
-      direction: d.id,
+  edits.push({
+    edit: "create_route",
+    id: spec.id,
+    name: spec.name,
+    long_name: spec.longName,
+    directions: spec.directions.map((d) => ({
+      id: d.id,
+      name: d.name,
       stops: d.stops,
       run_secs: d.runSecs,
-    });
-  }
-  for (const t of spec.trips) {
-    edits.push({
-      edit: "set_headway",
-      route: spec.id,
+    })),
+    trips: spec.trips.map((t) => ({
       direction: t.direction,
       service_type: t.serviceType,
-      from_secs: t.firstSecs,
-      to_secs: t.lastSecs + 1,
-      headway_secs: t.everySecs,
-      pattern: `${spec.id}-${t.direction}`,
-    });
-  }
+      first_secs: t.firstSecs,
+      last_secs: t.lastSecs,
+      every_secs: t.everySecs,
+    })),
+  });
   if (!(await available("author"))) {
     sc.newRouteProblems = [
       "The authoring capability did not load — changes are off.",

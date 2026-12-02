@@ -1,6 +1,7 @@
 <script lang="ts">
   import RouteStopSearch from "./RouteStopSearch.svelte";
-  import { timeText, zonedParts, zonedUnix } from "./disruptionsFormat";
+  import { timeText } from "./disruptionsFormat";
+  import { zonedParts, zonedUnix } from "../clock";
   import type { AlertEntity } from "../types/AlertEntity";
   import type { AlertFlag } from "../types/AlertFlag";
   import type { AlertRefusal } from "../types/AlertRefusal";

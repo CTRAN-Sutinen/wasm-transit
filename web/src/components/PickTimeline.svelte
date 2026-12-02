@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PlanPeriod } from "../types/cap_plans/PlanPeriod";
   import type { PlanIssue } from "../types/cap_plans/PlanIssue";
+  import { monthStartDays } from "../clock";
 
   let {
     periods,
@@ -28,25 +29,19 @@
     return { from: Math.min(...dates) - 30, to: Math.max(...dates) + 90 };
   });
   const pct = (d: number) => ((d - span.from) / (span.to - span.from)) * 100;
-  const months = $derived.by(() => {
-    const out: { label: string; left: number }[] = [];
-    const start = new Date(span.from * 86_400_000);
-    const d = new Date(
-      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1),
-    );
-    while (d.getTime() / 86_400_000 < span.to) {
-      out.push({
+  const months = $derived.by(() =>
+    monthStartDays(span.from, span.to).map((day) => {
+      const d = new Date(day * 86_400_000);
+      return {
         label: d.toLocaleDateString(undefined, {
           month: "short",
           year: d.getUTCMonth() === 0 ? "numeric" : undefined,
           timeZone: "UTC",
         }),
-        left: pct(d.getTime() / 86_400_000),
-      });
-      d.setUTCMonth(d.getUTCMonth() + 1);
-    }
-    return out;
-  });
+        left: pct(day),
+      };
+    }),
+  );
 </script>
 
 <section class="panel" aria-label="Pick timeline" data-testid="pick-timeline">

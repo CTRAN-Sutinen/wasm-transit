@@ -73,6 +73,7 @@ fn edit_kinds() -> Vec<serde_json::Value> {
         json!({ "edit": "add_route", "id": "30" }),
         json!({ "edit": "add_pattern", "id": "pat-30", "route": "30" }),
         json!({ "edit": "add_pattern_through", "id": "pat-10-0-3", "route": "10", "direction": "0", "stops": ["A", "B", "C"], "run_secs": 900 }),
+        json!({ "edit": "create_route", "id": "50", "name": "50", "long_name": "Crosstown", "directions": [{ "id": "0", "name": "East", "stops": ["A", "B", "C"], "run_secs": 900 }, { "id": "1", "name": "West", "stops": ["C", "B", "A"], "run_secs": 900 }], "trips": [{ "direction": "0", "service_type": "WK", "first_secs": 25200, "last_secs": 32399, "every_secs": 1800 }, { "direction": "1", "service_type": "WK", "first_secs": 25200, "last_secs": 32399, "every_secs": 1800 }] }),
         json!({ "edit": "add_service_type", "id": "SAT", "from": "2026-10-19" }),
         json!({ "edit": "add_pattern_trips", "id": "SAT:pat-10-0-1", "pattern": "pat-10-0-1", "service_type": "SAT" }),
         json!({ "edit": "update_stop", "id": "D", "name": "Main & 4th", "transfer": true }),

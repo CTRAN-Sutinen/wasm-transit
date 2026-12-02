@@ -3,7 +3,7 @@
 // go forward on 2026-03-08 and back on 2026-11-01.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { previousClock, serviceClock } from "./clock.ts";
+import { dayBoundsSecs, previousClock, serviceClock } from "./clock.ts";
 
 const LA = "America/Los_Angeles";
 const at = (iso) => Date.parse(iso);
@@ -112,3 +112,104 @@ test("the previous date's clock across spring forward: a 23-hour day", () => {
     length_secs: 82800,
   });
 });
+
+// A day is the span from its first instant on the date to the first instant
+// of the next date, in the zone.
+test("a day starts at its first instant on the date: 00:00 on an ordinary day", () => {
+  assert.deepEqual(dayBoundsSecs("2026-01-15", LA), [
+    at("2026-01-15T08:00:00Z") / 1000,
+    at("2026-01-16T08:00:00Z") / 1000,
+  ]);
+});
+
+test("the instant before a day's start is on the previous date", () => {
+  for (const [date, zone] of [
+    ["2026-01-15", LA],
+    ["2026-03-08", LA],
+    ["2026-11-01", LA],
+    ["2026-03-08", "America/Havana"],
+    ["2019-09-08", "America/Santiago"],
+  ]) {
+    const [start] = dayBoundsSecs(date, zone);
+    assert.equal(serviceClock((start - 1) * 1000, zone).date, prevDate(date));
+    assert.equal(serviceClock(start * 1000, zone).date, date);
+  }
+});
+
+test("consecutive dates abut: the end of D is the start of D+1", () => {
+  const firsts = [
+    "2026-03-07",
+    "2026-03-08",
+    "2026-10-31",
+    "2026-11-01",
+    "2026-06-01",
+  ];
+  for (const zone of [LA, "America/Havana", "Asia/Tokyo", undefined]) {
+    for (const date of firsts) {
+      const next = nextDate(date);
+      const [, end] = dayBoundsSecs(date, zone);
+      const [start] = dayBoundsSecs(next, zone);
+      assert.equal(end, start, `${date} to ${next} in ${zone}`);
+    }
+  }
+});
+
+test("a day's length: Los Angeles spring forward is 23 h, fall back 25 h, a normal day 24 h", () => {
+  const hours = (date, zone) => {
+    const [start, end] = dayBoundsSecs(date, zone);
+    return (end - start) / 3600;
+  };
+  assert.equal(hours("2026-03-08", LA), 23);
+  assert.equal(hours("2026-11-01", LA), 25);
+  assert.equal(hours("2026-06-01", LA), 24);
+});
+
+test("in UTC every day is 24 h", () => {
+  for (const date of ["2026-03-08", "2026-11-01", "2026-06-01"]) {
+    const [start, end] = dayBoundsSecs(date, "UTC");
+    assert.equal(start, at(`${date}T00:00:00Z`) / 1000);
+    assert.equal(end - start, 86_400);
+  }
+});
+
+// America/Havana jumps from 00:00 to 01:00 on 2026-03-08 (Node's Intl: at
+// 04:59:59Z the wall clock reads 23:59:59 on 03-07, and 05:00Z reads 01:00 on
+// 03-08). No instant reads 00:00 that day, so the day starts at 05:00Z.
+test("a zone whose midnight does not exist: the day starts at its first instant", () => {
+  assert.deepEqual(dayBoundsSecs("2026-03-08", "America/Havana"), [
+    at("2026-03-08T05:00:00Z") / 1000,
+    at("2026-03-09T04:00:00Z") / 1000,
+  ]);
+});
+
+// America/Santiago jumps from 00:00 to 01:00 on 2019-09-08 (at 04:00Z).
+test("a second zone with a missing midnight: Santiago on 2019-09-08 starts at 04:00Z", () => {
+  assert.equal(
+    dayBoundsSecs("2019-09-08", "America/Santiago")[0],
+    at("2019-09-08T04:00:00Z") / 1000,
+  );
+});
+
+test("day bounds are whole seconds", () => {
+  for (const [date, zone] of [
+    ["2026-01-15", LA],
+    ["2026-03-08", "America/Havana"],
+    ["2019-09-08", "America/Santiago"],
+    ["2026-11-01", "Asia/Kolkata"],
+  ]) {
+    for (const v of dayBoundsSecs(date, zone)) assert.ok(Number.isInteger(v));
+  }
+});
+
+function prevDate(date) {
+  return shiftDate(date, -1);
+}
+
+function nextDate(date) {
+  return shiftDate(date, 1);
+}
+
+function shiftDate(date, days) {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}

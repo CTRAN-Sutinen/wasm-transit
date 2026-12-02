@@ -1077,9 +1077,13 @@ fn host_owned_schema(root: &Path, tag: &str, version: u32) -> serde_json::Value 
 }
 
 /// The sha256 over `"{path}\n{sha256 hex of its bytes}\n"` for every file
-/// that git sees under `crates/`, plus `Cargo.toml` and `Cargo.lock`, in
-/// path order. Ignored files are excluded. `caps-run` recomputes it to say
-/// when the registry was published from another tree. `None` without git.
+/// that git sees among the modules' inputs, in path order: `crates/`,
+/// `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, and what
+/// gen-assemblies links from (`server/capabilities.json`, each UI's
+/// `ui.json`). Ignored files are excluded. `caps-run` recomputes it to say
+/// when the registry was published from another tree, and
+/// `tools/gates/fresh-modules.ts` to refuse a test run over old modules.
+/// `None` without git.
 fn source_digest(root: &Path) -> Option<String> {
     let listing = Command::new("git")
         .args([
@@ -1091,6 +1095,9 @@ fn source_digest(root: &Path) -> Option<String> {
             "crates",
             "Cargo.toml",
             "Cargo.lock",
+            "rust-toolchain.toml",
+            "server/capabilities.json",
+            "web/src/uis/*/ui.json",
         ])
         .current_dir(root)
         .output()

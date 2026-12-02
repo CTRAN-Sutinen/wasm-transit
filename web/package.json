@@ -15,6 +15,7 @@
     "lint:fix": "oxlint --fix"
   },
   "dependencies": {
+    "@fontsource-variable/source-sans-3": "^5.3.1",
     "@protomaps/basemaps": "^5.7.2",
     "maplibre-gl": "^6.15.0",
     "pmtiles": "^4.5.0"

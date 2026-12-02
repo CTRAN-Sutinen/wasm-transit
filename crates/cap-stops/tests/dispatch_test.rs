@@ -1200,3 +1200,36 @@ fn request_warnings_names_each_open_request_on_a_stop_retired_that_day() {
     );
     assert_eq!(other["warnings"], json!([]), "only the requests of 6124");
 }
+
+/// With `outside_network_hash`, `stops_on` answers the stops of its plain
+/// answer that the network does not hold, in the same order, and the counts
+/// are the plain answer's.
+#[test]
+fn stops_on_outside_a_network_leaves_out_the_networks_stops() {
+    let network_hash = sample_network()["network_hash"].clone();
+    let seeded = ok(json!({"op": "seed", "network_hash": network_hash}));
+    let planned = ok(
+        json!({"op": "add_event", "stops_hash": seeded["stops_hash"], "stop_id": "N1",
+        "event": {"on": "2026-10-20", "event": "planned", "lat": 45.58, "lon": -122.348, "name": "Washougal TC"}}),
+    );
+    let ask = |extra: Value| {
+        let mut request = json!({"op": "stops_on", "stops_hash": planned["stops_hash"], "date": "2026-10-20"});
+        request.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        ok(request)
+    };
+    let all = ask(json!({}));
+    let outside = ask(json!({"outside_network_hash": network_hash}));
+    let held: Vec<Value> = all["stops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["stop_id"] == "N1")
+        .cloned()
+        .collect();
+    assert_eq!(outside["stops"], Value::Array(held), "only the stop the network lacks");
+    assert_eq!(outside["counts"], all["counts"]);
+    assert!(
+        err(json!({"op": "stops_on", "stops_hash": planned["stops_hash"], "date": "2026-10-20", "outside_network_hash": "sha256:none"}))
+            .contains("sha256:none")
+    );
+}

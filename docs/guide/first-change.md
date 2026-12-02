@@ -13,10 +13,12 @@ kernel. The [glossary](glossary.md) defines every term.
 
 1. Set up the toolchains and install the web packages, as the
    [README](../../README.md) describes.
-2. Build the modules with `just caps-fast`. This is the fast build for
-   day-to-day work. It takes about 10 seconds after a library change.
+2. Build with `just build-fast`. This is the fast build for day-to-day
+   work: the modules, the TypeScript types, and the pages. Its module
+   build takes about 10 seconds after a library change.
 3. Run the checks with `just test`. They should pass before you change
-   anything.
+   anything. The checks never build. If the modules are older than
+   your code, they stop and tell you which build to run.
 
 ## The example
 
@@ -186,17 +188,18 @@ the new-route form lists the stops the planner picked.
 
 Add or extend the app's browser test in `web/e2e/`. The test for this
 change builds a new route from start to finish. Run one test while you
-work: `just e2e e2e/ui-service-change.spec.mjs`. The path is from
-the `web/` folder.
+work: `just build-fast`, then `just e2e e2e/ui-service-change.spec.mjs`.
+The path is from the `web/` folder.
 
 ## 12. Run all the checks
 
-- While you work: `just test`, and `just e2e` with one test.
-- Before you finish: `just check`. It runs every check, including the
-  browser tests.
-- When a whole piece of work is done: `just check-release`. It runs the
-  same checks on the release build, which takes about an hour to
-  build.
+- While you work: `just build-fast` after each change, then `just
+  test`, and `just e2e` with one test. The checks never build.
+- Before you finish: `just check`. It builds, then runs every check,
+  including the browser tests.
+- When a whole piece of work is done: `just check-release`. It builds
+  the release modules, which takes about an hour, then runs the same
+  checks on them.
 - Try the change on real data. `just qa` starts the apps on C-TRAN's
   schedule.
 

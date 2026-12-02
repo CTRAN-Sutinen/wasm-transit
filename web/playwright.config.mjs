@@ -59,6 +59,17 @@ export default defineConfig({
       stdout: "ignore",
       stderr: "pipe",
     },
+    // The parity spec's own :8084, so no other spec's writes reach the
+    // answers that it holds equal to caps-run's.
+    {
+      command:
+        "bash -c 'exec go run . -addr 127.0.0.1:8091 -today 2026-08-01 -store mem:// -feed ../web/e2e/fixtures/sample-gtfs.zip -work-orders stub:Maintenance -attachments mem://'",
+      cwd: "../server",
+      url: "http://127.0.0.1:8091",
+      reuseExistingServer: false,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
     {
       command: "node e2e/fake-idp.mjs 8089 transit-server",
       url: "http://127.0.0.1:8089/.well-known/openid-configuration",

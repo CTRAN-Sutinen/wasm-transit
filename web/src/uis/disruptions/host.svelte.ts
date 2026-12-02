@@ -13,7 +13,9 @@ import {
   type DeploymentManifest,
 } from "../../engine";
 import {
+  checkArgs,
   declaredGraph,
+  type Intent,
   applyBuild,
   buildWaiting,
   onBuildReady,
@@ -28,6 +30,8 @@ import {
   messageOf,
   pageActions,
   installApp,
+  followHash,
+  emptySnapshots,
   readHeadKept,
   readLiveFeeds,
   reason,
@@ -39,7 +43,9 @@ import {
   type InputState,
   type LiveUrls,
   type Reader,
+  type ServedNetwork,
 } from "../kit";
+import { dayBoundsSecs, zonedParts } from "../../clock";
 import descriptor from "./ui.json";
 import { resumeSignIn } from "../../signin.svelte";
 import {
@@ -49,10 +55,13 @@ import {
   outbox,
   queueWrite,
   retryWrite,
-  sendWaiting,
   setKindLogs,
   type Outcome,
+  heldWrites,
+  sendFollowing,
+  waitingText,
 } from "../../outbox.svelte";
+export { heldWrites };
 import type { AlertFlag } from "../../types/AlertFlag";
 import type { AlertGap } from "../../types/AlertGap";
 import type { AlertList } from "../../types/AlertList";
@@ -171,11 +180,7 @@ let alerts: Doc | null = null;
 let notes: Doc | null = null;
 let templates: Doc | null = null;
 let live: Doc<LiveDay> | null = null;
-const snapshots = {
-  trips: null as Doc | null,
-  vehicles: null as Doc | null,
-  alerts: null as Doc | null,
-};
+const snapshots = emptySnapshots();
 let urls: Partial<LiveUrls> = {};
 
 const { say, offline, asOf } = pageActions(dz);
@@ -233,13 +238,9 @@ const request = declaredGraph(
     },
     late: {
       visible: () => dz.view === "dispatch",
-      clear: () => (dz.late = []),
-      apply: (a) => void (dz.late = a.trips),
     },
     notes_between: {
       visible: () => dz.view === "dispatch",
-      clear: () => (dz.notes = []),
-      apply: (a) => void (dz.notes = a.notes),
     },
     // The two answers land together, so the list never shows one query's routes with another's stops.
     found_routes: {
@@ -250,25 +251,9 @@ const request = declaredGraph(
       clear: () => (dz.found = null),
       apply: (a) => void (dz.found = { routes: foundRoutes, stops: a.stops }),
     },
-    open_notes: {
-      clear: () => (dz.openNotes = []),
-      apply: (a) => void (dz.openNotes = a.notes),
-    },
-    open_stops: {
-      clear: () => (dz.openStops = []),
-      apply: (a) => void (dz.openStops = a.stops),
-    },
-    open_path: {
-      clear: () => (dz.openPath = []),
-      apply: (a) => void (dz.openPath = a.path),
-    },
     preview_found: {
       clear: () => (dz.previewFound = null),
       apply: (a) => void (dz.previewFound = { routes: [], stops: a.stops }),
-    },
-    routes: {
-      clear: () => (dz.routes = []),
-      apply: (a) => void (dz.routes = a.routes),
     },
     alerts_list: {
       visible: () => dz.view === "alerts",
@@ -280,16 +265,6 @@ const request = declaredGraph(
     },
     gaps: {
       visible: () => dz.view === "alerts",
-      clear: () => (dz.gaps = []),
-      apply: (a) => void (dz.gaps = a.gaps),
-    },
-    alert_templates: {
-      clear: () => (dz.templates = []),
-      apply: (a) => void (dz.templates = a.templates),
-    },
-    form_stops: {
-      clear: () => (dz.formStops = []),
-      apply: (a) => void (dz.formStops = a.stops),
     },
     form_put: {
       clear: () => ((dz.refusals = []), (dz.flags = [])),
@@ -301,8 +276,6 @@ const request = declaredGraph(
     },
     all_stops: {
       visible: () => !!dz.form,
-      clear: () => (dz.allStops = []),
-      apply: (a) => void (dz.allStops = a.stops),
     },
     reach: {
       clear: () => (dz.reach = null),
@@ -350,8 +323,8 @@ const request = declaredGraph(
       snapshots.trips || snapshots.vehicles ? true : null,
     date: () => dz.date,
     now: () => dz.now,
-    dayFrom: () => (dz.date ? dayBounds(dz.date)[0] : null),
-    dayTo: () => (dz.date ? dayBounds(dz.date)[1] : null),
+    dayFrom: () => (dz.date ? dayBoundsSecs(dz.date, dz.zone)[0] : null),
+    dayTo: () => (dz.date ? dayBoundsSecs(dz.date, dz.zone)[1] : null),
     queryText: () => dz.query.trim() || null,
     pickRoute: () => (dz.pick?.kind === "route" ? dz.pick.id : null),
     pickStop: () => (dz.pick?.kind === "stop" ? dz.pick.id : null),
@@ -383,6 +356,7 @@ const request = declaredGraph(
   dz.frames,
   (e) => say(`Error: ${messageOf(e)}`, true),
   dz.inputs,
+  dz,
 );
 
 // A closed stop is listed on each route that serves it, so this takes the
@@ -399,34 +373,6 @@ function hold(): void {
         dz.openRoute = d.from === "stops" ? "" : r.name;
         return;
       }
-}
-
-function dayBounds(date: string): [number, number] {
-  const at = (d: string) => {
-    const guess = Date.parse(`${d}T00:00:00Z`);
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: dz.zone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).formatToParts(new Date(guess));
-    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-    const seen = Date.UTC(
-      get("year"),
-      get("month") - 1,
-      get("day"),
-      get("hour"),
-      get("minute"),
-    );
-    return Math.floor((guess - (seen - guess)) / 1000);
-  };
-  const next = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-  return [at(date), at(next)];
 }
 
 let writing = false;
@@ -472,15 +418,10 @@ function readHash(): string[] {
   return changed;
 }
 
-function followHash(): void {
-  if (writing) return;
-  const changed = readHash();
-  if (changed.length) void request(...changed);
-}
-addEventListener("hashchange", followHash);
-addEventListener("popstate", followHash);
+const followHashNow = () => followHash(() => writing, readHash, request);
+addEventListener("hashchange", followHashNow);
+addEventListener("popstate", followHashNow);
 
-type Served = { network: Doc<Network>; boundary: Doc<Boundary>; pin: string };
 type Manifest = DeploymentManifest & {
   log_seqs?: Record<string, number>;
   logs?: Record<string, number>;
@@ -558,7 +499,7 @@ const readers: Record<string, Reader<any>> = {
       held,
     }: {
       signal: AbortSignal;
-      held: Served | null;
+      held: ServedNetwork | null;
     }) => {
       if (!manifest) throw new Error("the deployment's manifest is not read");
       const pin = await servedNetworkPin(today(), { manifest, signal });
@@ -574,7 +515,7 @@ const readers: Record<string, Reader<any>> = {
         key: pin,
       };
     },
-    adopt: async (got: Served | null) => {
+    adopt: async (got: ServedNetwork | null) => {
       network = got?.network ?? null;
       boundary = got?.boundary ?? null;
       await release();
@@ -690,17 +631,10 @@ export async function boot(): Promise<void> {
   }
   clockEvery(POLL_MS, () => {
     tickClock();
-    void sendFollowing();
+    void sendFollowing(() => inputs.read("manifest"));
     dz.updateReady = buildWaiting();
     void request("clock");
   });
-}
-
-// A write that waits reads the manifest first, so one that waited through
-// a move of a log's boundary goes to the log that holds its kind now.
-async function sendFollowing(): Promise<void> {
-  if (outbox.waiting > 0) await inputs.read("manifest").catch(() => {});
-  await sendWaiting();
 }
 
 function tickClock(): void {
@@ -878,7 +812,7 @@ export async function fillTemplate(template: string): Promise<void> {
   if (!form || !network || !templates) return;
   const period = form.alert.communication?.[0];
   const dateOf = (unix: number | null | undefined) =>
-    unix == null ? undefined : zonedDate(unix);
+    unix == null ? undefined : zonedParts(unix, dz.zone).date;
   const { filled } = await ask("alerts", "fill", {
     templates_hash: templates,
     template,
@@ -921,19 +855,14 @@ export function saveAlert(publish: boolean): Promise<boolean> {
     publish ? "Published." : "Saved as a draft.",
     label,
     { cap: "alerts", op: "put", args: { id: form.id, alert } },
-    () =>
-      ask("alerts", "put", {
-        alerts_hash: alerts ?? undefined,
-        id: form.id,
-        alert,
-      }),
+    "alerts_hash",
+    true,
   );
 }
 
 // The time is the person's act, so it travels in the write's arguments.
 export function endAlert(id: string): Promise<boolean> {
   if (!alerts) return Promise.resolve(false);
-  const doc = alerts;
   const at = nowUnix();
   // A period holds through its end second, so the list is read once that
   // second has passed.
@@ -941,7 +870,8 @@ export function endAlert(id: string): Promise<boolean> {
     "Ended.",
     `End alert ${id}`,
     { cap: "alerts", op: "end", args: { id, at } },
-    () => ask("alerts", "end", { alerts_hash: doc, id, at }),
+    "alerts_hash",
+    false,
     at + 1,
   );
 }
@@ -949,14 +879,19 @@ export function endAlert(id: string): Promise<boolean> {
 async function writeAlerts(
   done: string,
   label: string,
-  op: { cap: string; op: string; args: unknown },
-  check: () => Promise<{ refusals: AlertRefusal[]; alerts: unknown | null }>,
+  intent: Intent,
+  hashField: string,
+  optionalDoc: boolean,
   readAt = 0,
 ): Promise<boolean> {
   dz.busy = true;
   dz.writeError = "";
   try {
-    const answer = await check();
+    const answer = (await ask(
+      intent.cap,
+      intent.op,
+      checkArgs(hashField, alerts, intent, optionalDoc),
+    )) as { refusals: AlertRefusal[]; alerts: unknown | null };
     if (answer.refusals.length || !answer.alerts) {
       dz.refusals = answer.refusals;
       dz.writeError = "Not saved";
@@ -966,7 +901,7 @@ async function writeAlerts(
     const outcome = await queueWrite({
       log,
       kind: "service_alerts",
-      ops: [op],
+      ops: [intent],
       readSeq: logSeqs[log],
       readSeqs: logSeqs,
       label,
@@ -984,12 +919,6 @@ async function writeAlerts(
   } finally {
     dz.busy = false;
   }
-}
-
-function waitingText(): string {
-  return outbox.needsSignIn
-    ? "Saved on this device. Sign in to send it."
-    : "Saved on this device. It is sent when the server answers.";
 }
 
 async function afterWrite(): Promise<void> {
@@ -1058,16 +987,8 @@ export async function writeNote(
   }
 }
 
-export function heldWrites(): { key: string; label: string; reason: string }[] {
-  return outbox.held.map((w) => ({
-    key: w.key,
-    label: w.label,
-    reason: heldReason(w),
-  }));
-}
-
 export function sendNow(): Promise<void> {
-  return sendFollowing();
+  return sendFollowing(() => inputs.read("manifest"));
 }
 
 export async function retryHeld(key: string): Promise<void> {
@@ -1093,16 +1014,6 @@ export function applyUpdate(): void {
 
 function newId(kind: string): string {
   return `${kind}-${dz.date}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-function zonedDate(unix: number): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: dz.zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(unix * 1000));
-  return parts;
 }
 
 export function downloadFeed(): void {

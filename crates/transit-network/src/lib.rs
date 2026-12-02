@@ -63,6 +63,7 @@ pub use combinations::{
 };
 pub use edit::{
     apply_edits, apply_edits_reporting, Applied, CreatedEntity, Day, EditError, NetworkEdit,
+    NewRouteDirection, NewRouteTrips,
     Redraw, TouchedEntity,
 };
 pub use error::{NetworkError, NetworkWarning, RecoverySource};

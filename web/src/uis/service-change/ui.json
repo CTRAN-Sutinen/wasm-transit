@@ -193,6 +193,9 @@
         "op": "directory.routes",
         "args": {
           "network_hash": "$active"
+        },
+        "into": {
+          "routes": "routes"
         }
       },
       {
@@ -203,6 +206,9 @@
         "args": {
           "network_hash": "$active",
           "members": "$group.members"
+        },
+        "into": {
+          "lines": "routes"
         }
       },
       {
@@ -214,6 +220,9 @@
           "base_hash": "$base",
           "network_hash": "$active",
           "members": "$group.members"
+        },
+        "into": {
+          "comparison": "comparison"
         }
       },
       {
@@ -223,6 +232,9 @@
         "op": "directory.service_keys",
         "args": {
           "network_hash": "$active"
+        },
+        "into": {
+          "keys": "keys"
         }
       },
       {
@@ -257,6 +269,9 @@
           "edits_hash": null,
           "block_id": "$block",
           "date": "$group.day"
+        },
+        "into": {
+          "blockTrips": "trips"
         }
       },
       {
@@ -268,6 +283,9 @@
           "base_hash": "$base",
           "network_hash": "$active",
           "from": "$periodFrom"
+        },
+        "into": {
+          "planCompare": "day_types"
         }
       },
       {
@@ -278,6 +296,9 @@
         "args": {
           "network_hash": "$active",
           "members": "$group.members"
+        },
+        "into": {
+          "frequency": "frequency"
         }
       },
       {
@@ -308,6 +329,9 @@
           "direction?": "$direction",
           "members": "$group.members",
           "compare_hash?": "$base"
+        },
+        "into": {
+          "timetable": "timetable"
         }
       },
       {
@@ -318,6 +342,9 @@
         "args": {
           "network_hash": "$active",
           "limit": null
+        },
+        "into": {
+          "stops": "stops"
         }
       },
       {
@@ -329,6 +356,9 @@
           "network_hash": "$active",
           "stop_id": "$stopOpen",
           "members": "$group.members"
+        },
+        "into": {
+          "stopCard": "detail"
         }
       },
       {

@@ -12,6 +12,10 @@
 //! 6. A whole route (`add_route`, `set_direction`, `add_pattern_through`, and
 //!    `set_headway`, each way) validates, and its trips are the headway's
 //!    slots.
+//! 7. `create_route` is that whole route as one edit: the same network and
+//!    the same `created` as the edits it stands for, each way's headway
+//!    running from its first departure through its last. A part that fails
+//!    fails the edit, and the document is untouched.
 
 use proptest::prelude::*;
 use transit_network::{
@@ -242,4 +246,84 @@ proptest! {
         prop_assert!(next.trips().filter(|(_, pt, _)| pt.pattern == "20-0").all(|(_, _, t)| t.times.len() == p.stops.len()));
         prop_assert!(validation_issues(&next).is_empty(), "{:?}", validation_issues(&next));
     }
+}
+
+fn create_route_json(stops: &[&str], run_secs: u32, headway: u32, long_name: &str) -> serde_json::Value {
+    let back: Vec<&str> = stops.iter().rev().copied().collect();
+    serde_json::json!({
+        "edit": "create_route",
+        "id": "20",
+        "name": "20",
+        "long_name": long_name,
+        "directions": [
+            {"id": "0", "name": "Outbound", "stops": stops, "run_secs": run_secs},
+            {"id": "1", "name": "Inbound", "stops": back, "run_secs": run_secs},
+        ],
+        "trips": [
+            {"direction": "0", "service_type": "weekday", "first_secs": 7 * 3600, "last_secs": 9 * 3600 - 1, "every_secs": headway},
+            {"direction": "1", "service_type": "weekday", "first_secs": 7 * 3600, "last_secs": 9 * 3600 - 1, "every_secs": headway},
+        ],
+    })
+}
+
+/// The edits that the service-change page sent for a new route before
+/// `create_route`, as it wrote them.
+fn spelled_out_json(stops: &[&str], run_secs: u32, headway: u32, long_name: &str) -> serde_json::Value {
+    let back: Vec<&str> = stops.iter().rev().copied().collect();
+    let mut route = serde_json::json!({"name": "20", "mode": "bus"});
+    if !long_name.is_empty() {
+        route["long_name"] = long_name.into();
+    }
+    let mut edits = vec![
+        serde_json::json!({"edit": "add_route", "id": "20"}),
+        serde_json::json!({"edit": "upsert_route", "id": "20", "route": route}),
+        serde_json::json!({"edit": "set_direction", "route": "20", "id": "0", "name": "Outbound"}),
+        serde_json::json!({"edit": "set_direction", "route": "20", "id": "1", "name": "Inbound"}),
+    ];
+    for (dir, seq) in [("0", stops.to_vec()), ("1", back.clone())] {
+        edits.push(serde_json::json!({"edit": "add_pattern_through", "id": format!("20-{dir}"), "route": "20", "direction": dir, "stops": seq, "run_secs": run_secs}));
+    }
+    for dir in ["0", "1"] {
+        edits.push(serde_json::json!({"edit": "set_headway", "route": "20", "direction": dir, "service_type": "weekday", "from_secs": 7 * 3600, "to_secs": 9 * 3600, "headway_secs": headway, "pattern": format!("20-{dir}")}));
+    }
+    serde_json::Value::Array(edits)
+}
+
+fn edits_of(v: serde_json::Value) -> Vec<NetworkEdit> {
+    match v {
+        serde_json::Value::Array(_) => serde_json::from_value(v).expect("edits parse"),
+        one => vec![serde_json::from_value(one).expect("the edit parses")],
+    }
+}
+
+proptest! {
+    #[test]
+    fn create_route_is_the_edits_it_stands_for(
+        stops in prop::sample::subsequence(vec!["A", "B", "C"], 2..=3).prop_shuffle(),
+        run_secs in 60u32..7200,
+        headway in 300u32..3600,
+        long_name in prop::sample::select(vec!["", "Crosstown"]),
+    ) {
+        let net = network();
+        let one = apply_edits_reporting(&net, &edits_of(create_route_json(&stops, run_secs, headway, long_name)));
+        let many = apply_edits_reporting(&net, &edits_of(spelled_out_json(&stops, run_secs, headway, long_name)));
+        match (one, many) {
+            (Ok(one), Ok(many)) => {
+                prop_assert_eq!(&one.network, &many.network);
+                prop_assert_eq!(one.created, many.created);
+                prop_assert!(validation_issues(&one.network).is_empty());
+            }
+            (one, many) => prop_assert_eq!(one.is_err(), many.is_err()),
+        }
+    }
+}
+
+#[test]
+fn a_create_route_that_cannot_be_laid_fails_whole() {
+    let net = network();
+    let mut bad = create_route_json(&["A", "nowhere"], 600, 900, "");
+    bad["directions"][1]["stops"] = serde_json::json!(["A", "C"]);
+    let err = apply_edits(&net, &edits_of(bad)).expect_err("an unknown stop refuses");
+    assert_eq!(err.index, 0);
+    assert!(err.reason.contains("nowhere"), "{}", err.reason);
 }

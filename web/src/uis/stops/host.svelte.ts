@@ -29,7 +29,9 @@ import {
   type DeploymentManifest,
 } from "../../engine";
 import {
+  checkArgs,
   declaredGraph,
+  type Intent,
   applyBuild,
   buildWaiting,
   onBuildReady,
@@ -48,6 +50,7 @@ import {
   type InputDeclaration,
   type InputState,
   type Reader,
+  followHash,
 } from "../kit";
 import descriptor from "./ui.json";
 import { readFetch, resumeSignIn } from "../../signin.svelte";
@@ -58,10 +61,13 @@ import {
   outbox,
   queueWrite,
   retryWrite,
-  sendWaiting,
   setKindLogs,
   type Outcome,
+  heldWrites,
+  sendFollowing,
+  waitingText,
 } from "../../outbox.svelte";
+export { heldWrites };
 
 // Each document registers once in the page's one linked module.
 assemble("stops");
@@ -173,6 +179,22 @@ let recordedEvents: { stop: string; event: Event }[] = [];
 const request = declaredGraph(
   descriptor.answers as Declared,
   {
+    request_vocabulary: {
+      apply: (a) => {
+        st.requestVocab = {
+          jobs: a.jobs,
+          statuses: a.statuses,
+          openStatuses: a.open_statuses,
+          sides: a.sides,
+          directions: a.directions,
+          markings: a.markings,
+        };
+        st.workStatuses = [...a.open_statuses];
+      },
+    },
+    survey_questions: {
+      apply: (a) => void (st.questions = { site: a.site, amenities: a.amenities }),
+    },
     document_stops: {
       run: async () => {
         if (!(await available("stops"))) return void (stopsDoc = null);
@@ -190,10 +212,6 @@ const request = declaredGraph(
       run: async () => {
         requestsDoc = (await available("requests")) ? heldRequests : null;
       },
-    },
-    requests_for: {
-      clear: () => (st.requests = []),
-      apply: (a) => void (st.requests = a.requests),
     },
     work_list: {
       clear: () => ((st.work = []), (st.workCounts = []), (st.workStops = [])),
@@ -235,10 +253,6 @@ const request = declaredGraph(
     stops_shown: {
       apply: (a) => void (st.shown = a.stops),
     },
-    stops_near: {
-      clear: () => (st.nearby = null),
-      apply: (a) => void (st.nearby = a.stops),
-    },
     request_warnings: {
       clear: () => (st.requestWarnings = {}),
       apply: (a) => {
@@ -261,8 +275,6 @@ const request = declaredGraph(
     },
     served: {
       inputs: ["network"],
-      clear: () => (st.served = null),
-      apply: (a) => void (st.served = a.detail),
     },
   },
   {
@@ -284,6 +296,7 @@ const request = declaredGraph(
   st.frames,
   (e) => say(`Error: ${messageOf(e)}`, true),
   st.inputs,
+  st,
 );
 
 let writing = false;
@@ -353,13 +366,9 @@ async function select(...inputs: string[]): Promise<void> {
   if (inputs.length) await request(...inputs);
 }
 
-function followHash(): void {
-  if (writing) return;
-  const changed = readHash();
-  if (changed.length) void request(...changed);
-}
-addEventListener("hashchange", followHash);
-addEventListener("popstate", followHash);
+const followHashNow = () => followHash(() => writing, readHash, request);
+addEventListener("hashchange", followHashNow);
+addEventListener("popstate", followHashNow);
 
 type Manifest = DeploymentManifest & {
   log_seqs?: Record<string, number>;
@@ -495,26 +504,8 @@ export async function boot(): Promise<void> {
     () => void inputs.read(...WRITTEN).then(() => request("open")),
   );
   // The vocabularies come first: the address names statuses from them.
-  if (await available("requests")) {
-    const v = await ask("requests", "vocabulary", {});
-    st.requestVocab = {
-      jobs: v.jobs,
-      statuses: v.statuses,
-      openStatuses: v.open_statuses,
-      sides: v.sides,
-      directions: v.directions,
-      markings: v.markings,
-    };
-    st.workStatuses = [...v.open_statuses];
-  }
-  if (await available("stops")) {
-    st.statusList = (await ask("stops", "vocabulary", {})).statuses as Status[];
-  }
+  await request("vocabulary");
   readHash();
-  if (await available("stops")) {
-    const q = await ask("stops", "questions", {});
-    st.questions = { site: q.site, amenities: q.amenities };
-  }
   writeHash(true);
   await inputs.start();
   await request("date", "show", "open", "work");
@@ -529,16 +520,9 @@ export async function boot(): Promise<void> {
           : `${st.all.length} stops from the schedule running today. The first change you save keeps them as the stops record.`,
   );
   clockEvery(POLL_MS, () => {
-    void sendFollowing();
+    void sendFollowing(() => inputs.read("manifest"));
     st.updateReady = buildWaiting();
   });
-}
-
-// A write that waits reads the manifest first, so one that waited through
-// a move of a log's boundary goes to the log that holds its kind now.
-async function sendFollowing(): Promise<void> {
-  if (outbox.waiting > 0) await inputs.read("manifest").catch(() => {});
-  await sendWaiting();
 }
 
 const POLL_MS = 30_000;
@@ -695,19 +679,9 @@ export function addEvent(
   const fresh = isNew ? { new: true } : {};
   return write(
     done,
-    (doc) =>
-      ask("stops", "add_event", {
-        stops_hash: doc,
-        stop_id: stopId,
-        event,
-        ...fresh,
-      }),
+    { cap: "stops", op: "add_event", args: { stop_id: stopId, event, ...fresh } },
+    "stops_hash",
     stopId,
-    {
-      cap: "stops",
-      op: "add_event",
-      args: { stop_id: stopId, event, ...fresh },
-    },
     `${eventLabel(event)}: stop ${stopId}`,
   );
 }
@@ -721,19 +695,13 @@ export function correctEvent(
 ): Promise<boolean> {
   return write(
     done,
-    (doc) =>
-      ask("stops", "correct_event", {
-        stops_hash: doc,
-        stop_id: stopId,
-        event_id: eventId,
-        event: event ?? undefined,
-      }),
-    stopId,
     {
       cap: "stops",
       op: "correct_event",
       args: { stop_id: stopId, event_id: eventId, ...(event ? { event } : {}) },
     },
+    "stops_hash",
+    stopId,
     `${event ? "Correction" : "Event taken out"}: stop ${stopId}`,
   );
 }
@@ -762,9 +730,9 @@ export async function survey(
 
 async function write(
   done: string,
-  edit: (doc: Doc) => Promise<{ refusals: Refusal[]; stops: unknown | null }>,
+  intent: Intent,
+  hashField: string,
   stopId: string,
-  op: { cap: string; op: string; args: unknown },
   label: string,
 ): Promise<boolean> {
   if (!stopsDoc) return false;
@@ -774,7 +742,11 @@ async function write(
   st.busy = true;
   say("Saving…");
   try {
-    const answer = await edit(doc);
+    const answer = (await ask(
+      intent.cap,
+      intent.op,
+      checkArgs(hashField, doc, intent),
+    )) as { refusals: Refusal[]; stops: unknown | null };
     if (answer.refusals.length || !answer.stops) {
       st.refusals = answer.refusals;
       say("That change does not fit the stop's history.", true);
@@ -787,7 +759,7 @@ async function write(
       ? await queueWrite({
           log: stopsLog,
           kind: "stops",
-          ops: [op],
+          ops: [intent],
           readSeq: stopsSeq,
           label,
         })
@@ -816,12 +788,6 @@ async function write(
   } finally {
     st.busy = false;
   }
-}
-
-function waitingText(): string {
-  return outbox.needsSignIn
-    ? "Saved on this device. Sign in to send it."
-    : "Saved on this device. It is sent when the server answers.";
 }
 
 /// A write that the server refused at once stays in its task with the server's reasons, so the outbox does not keep a second copy. It returns true when the write was kept.
@@ -888,18 +854,9 @@ export async function putRequest(
     req.stop,
     id,
     done,
-    (doc) =>
-      ask("requests", "put", {
-        ...(doc ? { requests_hash: doc } : {}),
-        id,
-        request: req,
-        ...isNew,
-      }),
-    {
-      cap: "requests",
-      op: "put",
-      args: { id, request: req, ...isNew },
-    },
+    { cap: "requests", op: "put", args: { id, request: req, ...isNew } },
+    "requests_hash",
+    true,
   );
 }
 
@@ -909,22 +866,12 @@ export function recordWorkOrder(
   wo: WorkOrder,
 ): Promise<boolean> {
   if (!requestsDoc) return Promise.resolve(false);
-  const doc = requestsDoc;
   return writeRequests(
     stop,
     id,
     `Work order ${wo.id} recorded on ${id}.`,
-    () =>
-      ask("requests", "record_work_order", {
-        requests_hash: doc,
-        id,
-        work_order: wo,
-      }),
-    {
-      cap: "requests",
-      op: "record_work_order",
-      args: { id, work_order: wo },
-    },
+    { cap: "requests", op: "record_work_order", args: { id, work_order: wo } },
+    "requests_hash",
   );
 }
 
@@ -932,10 +879,9 @@ async function writeRequests(
   stop: string,
   id: string,
   done: string,
-  edit: (
-    doc: Doc | null,
-  ) => Promise<{ refusals: RequestRefusal[]; requests: unknown | null }>,
-  op: { cap: string; op: string; args: unknown },
+  intent: Intent,
+  hashField: string,
+  optionalDoc = false,
 ): Promise<boolean> {
   const doc = requestsDoc;
   st.requestRefusals = [];
@@ -943,7 +889,11 @@ async function writeRequests(
   st.busy = true;
   say("Saving…");
   try {
-    const answer = await edit(doc);
+    const answer = (await ask(
+      intent.cap,
+      intent.op,
+      checkArgs(hashField, doc, intent, optionalDoc),
+    )) as { refusals: RequestRefusal[]; requests: unknown | null };
     if (answer.refusals.length || !answer.requests) {
       st.requestRefusals = answer.refusals;
       say("That request is not complete.", true);
@@ -952,7 +902,7 @@ async function writeRequests(
     const outcome = await queueWrite({
       log: requestsLog,
       kind: "stop_requests",
-      ops: [op],
+      ops: [intent],
       readSeq: requestsSeq,
       label: `Request ${id}: stop ${stop}`,
     });
@@ -1118,16 +1068,8 @@ export function attachmentSrc(hash: string): Promise<string | null> {
   return got;
 }
 
-export function heldWrites(): { key: string; label: string; reason: string }[] {
-  return outbox.held.map((w) => ({
-    key: w.key,
-    label: w.label,
-    reason: heldReason(w),
-  }));
-}
-
 export function sendNow(): Promise<void> {
-  return sendFollowing();
+  return sendFollowing(() => inputs.read("manifest"));
 }
 
 export async function retryHeld(key: string): Promise<void> {

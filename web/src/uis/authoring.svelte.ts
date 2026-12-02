@@ -18,7 +18,7 @@ import {
 import { getAllPlans, putPlan, tookPlan } from "../plans.svelte";
 import {
   discardWrite,
-  heldReason,
+  heldWrites,
   outbox,
   retryWrite,
   sendWaiting,
@@ -314,14 +314,6 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
         page.selectedStop = "";
       }),
   };
-
-  function heldWrites(): { key: string; label: string; reason: string }[] {
-    return outbox.held.map((w) => ({
-      key: w.key,
-      label: w.label,
-      reason: heldReason(w),
-    }));
-  }
 
   function sendNow(): Promise<void> {
     return sendWaiting();

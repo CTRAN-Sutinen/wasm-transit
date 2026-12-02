@@ -2,6 +2,7 @@
 /// after-midnight trip of the same day. Note times are Unix seconds, shown in
 /// the agency's zone.
 
+import { zonedParts } from "../clock";
 import type { Disruption } from "../types/Disruption";
 import type { Origin } from "../types/Origin";
 
@@ -88,37 +89,6 @@ export function datesText(d: Disruption, today: string): string {
 
 export function whoText(by: string): string {
   return by.includes("@") ? by.slice(0, by.indexOf("@")) : by;
-}
-
-export function zonedParts(
-  unix: number,
-  zone: string | undefined,
-): { date: string; time: string } {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(new Date(unix * 1000));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return {
-    date: `${get("year")}-${get("month")}-${get("day")}`,
-    time: `${get("hour")}:${get("minute")}`,
-  };
-}
-
-export function zonedUnix(
-  date: string,
-  time: string,
-  zone: string | undefined,
-): number {
-  const guess = Date.parse(`${date}T${time || "00:00"}:00Z`) / 1000;
-  const seen = zonedParts(guess, zone);
-  const offset = Date.parse(`${seen.date}T${seen.time}:00Z`) / 1000 - guess;
-  return guess - offset;
 }
 
 export function whenText(

@@ -260,7 +260,7 @@ async function pick(page, field, text, name) {
 // disruptions reads the edit document, the live feeds, and the clock. Its
 // view is the page's hash, which caps-run takes as the view's input.
 test.describe("disruptions", () => {
-  test.use({ baseURL: "http://127.0.0.1:8084" });
+  test.use({ baseURL: "http://127.0.0.1:8091" });
 
   const ranDisruptions = (view) => {
     const edits = editsFile(EDITS);
@@ -323,7 +323,7 @@ test.describe("disruptions", () => {
 // stops reads the stops the network in force today seeds (no stops document
 // is kept on the server), and the stop open in its page.
 test.describe("stops", () => {
-  test.use({ baseURL: "http://127.0.0.1:8084" });
+  test.use({ baseURL: "http://127.0.0.1:8091" });
 
   const ranStops = (open) =>
     capsRun(
@@ -502,6 +502,9 @@ test.describe("ride-now's tapped views", () => {
     await openRide(page);
     await page.getByRole("button", { name: "Routes" }).click();
     await page.getByLabel("filter routes").fill("downtown");
+    // The filtered list must land before the route opens, or the page's
+    // last route_rows answer is the unfiltered one.
+    await expect(page.getByTestId("route-list").locator("li button")).toHaveCount(1);
     await page.getByTestId("route-list").locator("li button").first().click();
     await page
       .getByTestId("route-view")

@@ -4,14 +4,10 @@
 // here answers in its place.
 
 import {
-  ask,
   assemble,
-  available,
   keep,
   produced,
   readManifest,
-  servedNetwork,
-  servedNetworkPin,
   together,
   Doc,
   type DeploymentManifest,
@@ -22,7 +18,11 @@ import {
   buildWaiting,
   clockEvery,
   inputGraph,
+  emptySnapshots,
+  feedNameOf,
   liveFeedReader,
+  readServedNetwork,
+  type ServedNetwork,
   inputLabel,
   zipLoader,
   networkStatus,
@@ -79,21 +79,15 @@ export const display = $state({
   nowSecs: nowSecs(),
 });
 
-type Served = { network: Doc<Network>; boundary: Doc<Boundary>; pin: string };
-
 let manifest: DeploymentManifest | null = null;
 let network: Doc<Network> | null = null;
 let boundary: Doc<Boundary> | null = null;
-let byHand: Served | null = null;
+let byHand: ServedNetwork | null = null;
 /// Null when empty. The day views then read the schedule only.
 let edits: Doc<EditDocument> | null = null;
 let live: Doc<LiveDay> | null = null;
 let urls: Partial<LiveUrls> = {};
-const snapshots = {
-  trips: null as Doc | null,
-  vehicles: null as Doc | null,
-  alerts: null as Doc | null,
-};
+const snapshots = emptySnapshots();
 let stopId: string | null = null;
 let query = "";
 
@@ -205,6 +199,7 @@ const request = declaredGraph(
   display.frames,
   fail,
   display.inputs,
+  display,
 );
 
 /// Documents not listed are dropped from every module (the engine's `keep`). The live documents and rt snapshots bound themselves between calls.
@@ -240,43 +235,23 @@ const readers: Record<string, Reader<any>> = {
       held,
     }: {
       signal: AbortSignal;
-      held: Served | null;
+      held: ServedNetwork | null;
     }) => {
       if (byHand) return { value: byHand, key: byHand.pin };
       if (!manifest) throw new Error("the deployment's manifest is not read");
-      const pin = await servedNetworkPin(today(), { manifest, signal });
-      if (!pin) return null;
-      if (held?.pin === pin) return { value: held, key: pin };
-      const served = await servedNetwork(today(), [...NETWORK_READERS], {
+      return readServedNetwork([...NETWORK_READERS], {
         manifest,
+        held,
         signal,
       });
-      if (!served) return null;
-      // A deployment that names its GTFS URL: the zip's zone.
-      setAgencyZone(served.timezone);
-      // The pin of an imported zip is the network the page now holds.
-      const now =
-        (await servedNetworkPin(today(), { manifest, signal })) ?? pin;
-      return {
-        value: { network: served.network, boundary: served.boundary, pin: now },
-        key: now,
-      };
     },
-    adopt: async (got: Served | null) => {
+    adopt: async (got: ServedNetwork | null) => {
       network = got?.network ?? null;
       boundary = got?.boundary ?? null;
       // The zone may have just become known (a loaded zip's).
       display.nowSecs = nowSecs();
       // The directory answers the name, because a published network is bytes that this page never parsed.
-      const about =
-        network && (await available("directory"))
-          ? await ask("directory", "about", { network_hash: network }).catch(
-              () => null,
-            )
-          : null;
-      display.feed = network
-        ? about?.name || network.value?.name || "the agency's network"
-        : "";
+      display.feed = await feedNameOf(network);
       display.status = "";
       await release();
     },

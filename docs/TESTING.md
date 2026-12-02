@@ -37,13 +37,22 @@ to match the implementation, so the tests certified the bug. The rules:
   on an unconfirmed answer is entered there as *Encoded provisionally*
   and names its pins.
 
-There are two runners:
+Builds and tests are separate recipes. `just build-fast` builds what
+the runners read: the wasm-fast modules, the TS bindings, and the
+pages. There are two runners, and neither builds:
 
-- `just test` is the host-side gate (no browser). Run it before you
-  declare any change done.
+- `just test` is the host-side gate (no browser).
 - `just e2e` adds the browser runner, for changes that touch
   user-visible flows.
-- `just check` runs both, for changes that touch both sides.
+- `just check` builds, then runs both. Run it before you declare any
+  change done.
+
+Each runner first refuses modules built from another tree
+(`tools/gates/fresh-modules.ts`): the registry records the digest of
+the source the modules were built from, and the gate compares it with
+the tree's. A refusal names the build to run. The pages are not
+checked this way: after a page edit, `just build-fast` before `just
+e2e`.
 
 `just test` runs a list of commands, each a test file or a gate
 script with its broken fixture first: the gates that span the repo in
@@ -73,15 +82,16 @@ the provider's credentials. That is the operator's check before going
 live (`DEPLOYMENTS-SERVER.md`, "Prepare the bucket").
 
 **The modules the gates run.** `just test` and `just e2e` run over the
-`wasm-fast` modules (`just caps-fast`: release semantics without
-whole-program LTO, incremental). A library change then costs seconds to
-a minute of module build, not an hour. LTO changes a module's size and
-speed, not its answers, so a change passes `just test` (and `just e2e`
-when the UI shows it) before you call it done. `just e2e` passes
+`wasm-fast` modules (`just caps-fast`, which `just build-fast` runs:
+release semantics without whole-program LTO, incremental). A library
+change then costs seconds to a minute of module build, not an hour. LTO
+changes a module's size and speed, not its answers, so a change passes
+`just check` before you call it done. `just e2e` passes
 Playwright's arguments through: one spec (`just e2e
 e2e/ui-stops.spec.mjs`) or one test by name (`-g`) runs alone. The
 release modules, the bytes the registry publishes, run when a unit is
-done: `just test-release`, `just e2e-release`, `just check-release`.
+done: `just build-release`, then `just test-release` and `just
+e2e-release`, or `just check-release` for all three.
 Two more things keep the loop short without testing less:
 
 - Dependencies are optimized in dev and test builds
@@ -103,10 +113,13 @@ For a narrower loop, run one owner's tests directly: `cargo test -p
 build. A `-p` run unifies features over fewer packages, so it builds
 its own copy of a shared dependency and of every crate above it. A
 dependency change or a toolchain upgrade adds new copies of
-everything. `just test` first checks the size of `target/`. Over 40 GB
-(`TARGET_LIMIT_GB`), it runs `cargo clean --workspace`, which deletes
-every copy of the workspace's own crates and keeps the third-party
-dependencies. That gate then rebuilds the workspace crates. After a
+everything. Every module build (`just caps`, and so `caps-fast` and
+the recipes that build on it) first checks the size of `target/`. Over
+40 GB (`TARGET_LIMIT_GB`), it runs `cargo clean --workspace`, which
+deletes every copy of the workspace's own crates and keeps the
+third-party dependencies. That build then rebuilds the workspace
+crates. The check runs before the build, never after, because cargo
+cannot tell an old copy from the one the build just wrote. After a
 toolchain upgrade, run `cargo clean`: every artifact is stale.
 
 Publishing the registry is its own gate. `just registry` runs `cargo
@@ -183,8 +196,8 @@ and before a release.
    `crates/cap-abi/caps-smoke.ts` and a chained session in
    `tools/gates/sessions.ts`. Both spell each request through the
    bindings' types, so `just test` type-checks them before it runs
-   them. `just test` and `just e2e` build
-   `caps` first. The manifest records each op's worked example as the
+   them. Run `just build-fast` first: the runners read the modules
+   and the manifest that it writes. The manifest records each op's worked example as the
    module answers it: add the example to the capability's
    `src/examples.rs` (its `examples` feature), the documents to load and
    the request. The generator runs it through the capability's own
@@ -451,7 +464,9 @@ page, control by control, and checks each answer against `caps-run`.
   `?answers` at a fixed instant, reads each node's answer from
   `transitAnswers`, runs the same declaration through
   `caps-run ui <id>` over the same fixture (`CAPS_RUN_NOW` pins the
-  instant), and compares every node that both ran. It covers all six
+  instant), and compares every node that both ran. Its server pages
+  (disruptions, stops) use a server of their own (`:8091`), so no other
+  spec's writes reach them. It covers all six
   UIs, and ride-now's stop, route, and bus views. A node that needs a
   document the fixture lacks (notes, stop requests, a stored plan) or a
   person's input that the case does not give is not compared.

@@ -139,6 +139,15 @@ pub enum NetworkEdit {
         stops: Vec<String>,
         run_secs: u32,
     },
+    CreateRoute {
+        id: String,
+        name: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        long_name: Option<String>,
+        directions: Vec<NewRouteDirection>,
+        trips: Vec<NewRouteTrips>,
+    },
     AddServiceType {
         #[serde(default)]
         #[cfg_attr(feature = "bindings", ts(optional))]
@@ -445,6 +454,78 @@ pub struct Applied {
     pub touched: Vec<TouchedEntity>,
 }
 
+/// One way of a route that `create_route` lays.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct NewRouteDirection {
+    pub id: String,
+    pub name: String,
+    pub stops: Vec<String>,
+    pub run_secs: u32,
+}
+
+/// One way's trips on one service type: a departure every `every_secs`
+/// from `first_secs` through `last_secs`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct NewRouteTrips {
+    pub direction: String,
+    pub service_type: String,
+    pub first_secs: u32,
+    pub last_secs: u32,
+    pub every_secs: u32,
+}
+
+/// The edits that a `create_route` stands for, in the order they apply.
+fn create_route_edits(
+    id: &str,
+    name: &str,
+    long_name: Option<&str>,
+    directions: &[NewRouteDirection],
+    trips: &[NewRouteTrips],
+) -> Vec<NetworkEdit> {
+    let pattern = |direction: &str| format!("{id}-{direction}");
+    let mut edits = vec![
+        NetworkEdit::AddRoute {
+            id: Some(id.to_string()),
+        },
+        NetworkEdit::UpsertRoute {
+            id: id.to_string(),
+            route: Route {
+                name: name.to_string(),
+                long_name: long_name.filter(|l| !l.is_empty()).map(str::to_string),
+                mode: Mode::Bus,
+                ..Default::default()
+            },
+        },
+    ];
+    edits.extend(directions.iter().map(|d| NetworkEdit::SetDirection {
+        route: id.to_string(),
+        id: d.id.clone(),
+        name: d.name.clone(),
+    }));
+    edits.extend(directions.iter().map(|d| NetworkEdit::AddPatternThrough {
+        id: Some(pattern(&d.id)),
+        route: id.to_string(),
+        direction: Some(d.id.clone()),
+        name: None,
+        stops: d.stops.clone(),
+        run_secs: d.run_secs,
+    }));
+    edits.extend(trips.iter().map(|t| NetworkEdit::SetHeadway {
+        route: id.to_string(),
+        direction: Some(t.direction.clone()),
+        service_type: t.service_type.clone(),
+        from_secs: t.first_secs,
+        to_secs: t.last_secs + 1,
+        headway_secs: t.every_secs,
+        pattern: Some(pattern(&t.direction)),
+    }));
+    edits
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export))]
@@ -479,6 +560,23 @@ pub fn apply_edits_reporting(
     let mut created = Vec::new();
     let mut touched = Vec::new();
     for (index, edit) in edits.iter().enumerate() {
+        if let NetworkEdit::CreateRoute {
+            id,
+            name,
+            long_name,
+            directions,
+            trips,
+        } = edit
+        {
+            for part in create_route_edits(id, name, long_name.as_deref(), directions, trips) {
+                if let Some(entity) =
+                    apply_one(&mut next, &part).map_err(|reason| EditError { index, reason })?
+                {
+                    created.push(entity);
+                }
+            }
+            continue;
+        }
         let entity = match edit {
             NetworkEdit::DrawAlignment {
                 pattern,

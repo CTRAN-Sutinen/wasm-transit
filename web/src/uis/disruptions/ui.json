@@ -269,6 +269,9 @@
           "rt_hash": "$trips",
           "vp_hash?": "$vehicles",
           "min_delay_secs": "$rt_live.live.window.late_secs"
+        },
+        "into": {
+          "late": "trips"
         }
       },
       {
@@ -280,6 +283,9 @@
           "notes_hash": "$notes",
           "from": "$dayFrom",
           "to": "$dayTo"
+        },
+        "into": {
+          "notes": "notes"
         }
       },
       {
@@ -312,6 +318,9 @@
         "args": {
           "notes_hash": "$notes",
           "target": "$open"
+        },
+        "into": {
+          "openNotes": "notes"
         }
       },
       {
@@ -325,6 +334,9 @@
           "trip": "$openTrip.trip",
           "date": "$date",
           "start_secs": "$openTrip.start_secs"
+        },
+        "into": {
+          "openStops": "stops"
         }
       },
       {
@@ -338,6 +350,9 @@
           "trip": "$openTrip.trip",
           "date": "$date",
           "start_secs": "$openTrip.start_secs"
+        },
+        "into": {
+          "openPath": "path"
         }
       },
       {
@@ -357,6 +372,9 @@
         "op": "directory.routes",
         "args": {
           "network_hash": "$network"
+        },
+        "into": {
+          "routes": "routes"
         }
       },
       {
@@ -383,6 +401,9 @@
           "notes_hash?": "$notes",
           "date": "$date",
           "now": "$now"
+        },
+        "into": {
+          "gaps": "gaps"
         }
       },
       {
@@ -392,6 +413,9 @@
         "op": "alerts.templates",
         "args": {
           "templates_hash?": "$templates"
+        },
+        "into": {
+          "templates": "templates"
         }
       },
       {
@@ -402,6 +426,9 @@
         "args": {
           "network_hash": "$network",
           "ids": "$formStopIds"
+        },
+        "into": {
+          "formStops": "stops"
         }
       },
       {
@@ -435,6 +462,9 @@
         "args": {
           "network_hash": "$network",
           "limit": null
+        },
+        "into": {
+          "allStops": "stops"
         }
       },
       {

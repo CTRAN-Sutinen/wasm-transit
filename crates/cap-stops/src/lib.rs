@@ -43,6 +43,9 @@ pub enum Request {
         #[serde(default)]
         #[cfg_attr(feature = "bindings", ts(optional))]
         statuses: Option<Vec<Status>>,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        outside_network_hash: Option<String>,
     },
     StopsNear {
         stops_hash: String,
@@ -385,9 +388,13 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             date,
             stop_ids,
             statuses,
+            outside_network_hash,
         } => {
             let date = transit_date::Date::read(&date)?;
             let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+            let network = outside_network_hash
+                .map(|h| kind::<transit_network::Network>().require(&h))
+                .transpose()?;
             let listed = match stop_ids {
                 None => stops.on_date(date),
                 Some(ids) => {
@@ -403,6 +410,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 stops: listed
                     .into_iter()
                     .filter(|s| statuses.as_ref().is_none_or(|w| w.contains(&s.status)))
+                    .filter(|s| network.as_ref().is_none_or(|n| !n.stops.contains_key(&s.stop_id)))
                     .collect(),
                 counts: stops.counts_on(date),
             })

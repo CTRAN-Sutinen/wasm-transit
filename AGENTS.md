@@ -76,12 +76,15 @@ read, and what each UI links, from the code.
 comment above each recipe says what it does. Read it before you run a
 recipe for the first time. Build and test through the recipes.
 
-- `just test` is the host-side gate. Run it before you say any change
-  is done. `just e2e` adds the browser gate, for a change that the UI
-  shows. `just check` runs both.
-- The gates build the wasm-fast modules, which behave as the release
-  modules do. The `-release` recipes take about an hour. Run them when
-  a unit is done, not for each change.
+- Builds and tests are separate recipes. `just build-fast` builds the
+  wasm-fast modules (they behave as the release modules do) and the
+  pages. `just test` is the host-side gate, and `just e2e` adds the
+  browser gate, for a change that the UI shows. Neither builds: each
+  refuses modules built from another tree and names the build to run.
+  `just check` builds, then runs both. Run it before you say any
+  change is done.
+- The `-release` recipes take about an hour. Run them when a unit is
+  done, not for each change.
 - `node tools/caps-run.mjs` is the agent runner. `node tools/ui-shot.mjs
   <ui>` takes a screenshot of a UI with its status and page errors.
 - `carto` is the code graph. Ask it before you read across files: who

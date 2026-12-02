@@ -307,32 +307,14 @@ const request = declaredGraph(
         syncEditType();
       },
     },
-    routes: {
-      clear: () => (sd.routes = []),
-      apply: (a) => void (sd.routes = a.routes),
-    },
     frequency: {
       visible: on("network", "route"),
-      clear: () => (sd.frequency = null),
-      apply: (a) => void (sd.frequency = a.frequency),
     },
     hourly: {
       visible: on("network"),
-      clear: () => (sd.hourly = null),
-      apply: (a) => void (sd.hourly = a.hours),
     },
     stats: {
       visible: on("network"),
-      clear: () => (sd.dayStats = null),
-      apply: (a) => void (sd.dayStats = a.stats),
-    },
-    type_compare: {
-      clear: () => (sd.comparison = null),
-      apply: (a) => void (sd.comparison = a.comparison),
-    },
-    vehicles: {
-      clear: () => (sd.vehicles = null),
-      apply: (a) => void (sd.vehicles = a.suggestion),
     },
     route_detail: {
       visible: on("route"),
@@ -348,13 +330,9 @@ const request = declaredGraph(
     },
     timetable: {
       visible: on("route"),
-      clear: () => (sd.timetable = null),
-      apply: (a) => void (sd.timetable = a.timetable),
     },
     focus: {
       visible: on("route"),
-      clear: () => (sd.focus = null),
-      apply: (a) => void (sd.focus = a.focus),
     },
     coverage: {
       visible: on("coverage"),
@@ -372,33 +350,21 @@ const request = declaredGraph(
     },
     stops: {
       visible: on("hubs", "route"),
-      clear: () => (sd.stops = []),
-      apply: (a) => void (sd.stops = a.stops),
     },
     overlap: {
       visible: on("hubs"),
-      clear: () => (sd.overlaps = null),
-      apply: (a) => void (sd.overlaps = a.overlaps),
     },
     connections: {
       visible: on("hubs"),
-      clear: () => (sd.connections = null),
-      apply: (a) => void (sd.connections = a.connections),
     },
     gaps: {
       visible: on("hubs"),
-      clear: () => (sd.gaps = null),
-      apply: (a) => void (sd.gaps = a.gaps),
     },
     missed: {
       visible: on("hubs"),
-      clear: () => (sd.missed = null),
-      apply: (a) => void (sd.missed = a.missed),
     },
     waits: {
       visible: on("hubs"),
-      clear: () => (sd.waits = null),
-      apply: (a) => void (sd.waits = a.waits),
     },
     plan_in_force: {
       clear: () => ((sd.chain = null), (chainParts = null)),
@@ -482,6 +448,7 @@ const request = declaredGraph(
     console.error(e);
   },
   sd.inputs,
+  sd,
 );
 
 function planStatus(): void {

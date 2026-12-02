@@ -18,11 +18,8 @@
   "ops": [
     "stops.add_event",
     "stops.correct_event",
-    "stops.questions",
-    "stops.vocabulary",
     "requests.put",
     "requests.record_work_order",
-    "requests.vocabulary",
     "network.validate"
   ],
   "components": [
@@ -136,9 +133,34 @@
       "feedNetwork",
       "network",
       "datedNetwork",
-      "seedNetwork"
+      "seedNetwork",
+      "vocabulary"
     ],
     "nodes": [
+      {
+        "id": "status_vocabulary",
+        "frame": "",
+        "needs": ["vocabulary"],
+        "op": "stops.vocabulary",
+        "args": {},
+        "into": {
+          "statusList": "statuses"
+        }
+      },
+      {
+        "id": "request_vocabulary",
+        "frame": "",
+        "needs": ["vocabulary"],
+        "op": "requests.vocabulary",
+        "args": {}
+      },
+      {
+        "id": "survey_questions",
+        "frame": "",
+        "needs": ["vocabulary"],
+        "op": "stops.questions",
+        "args": {}
+      },
       {
         "id": "document_stops",
         "frame": "",
@@ -166,6 +188,9 @@
         "args": {
           "requests_hash": "$requestsDoc",
           "stop": "$open"
+        },
+        "into": {
+          "requests": "requests"
         }
       },
       {
@@ -244,6 +269,9 @@
           "lon": "$near.lon",
           "limit": 12,
           "statuses": "$show"
+        },
+        "into": {
+          "nearby": "stops"
         }
       },
       {
@@ -289,6 +317,9 @@
           "network_hash": "$datedNetwork",
           "stop_id": "$open",
           "members": "$served_day.services"
+        },
+        "into": {
+          "served": "detail"
         }
       }
     ]

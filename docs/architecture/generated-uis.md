@@ -55,6 +55,13 @@ Shared by every generated UI:
   - `previousDay()` is the same instant on the previous date's clock and
     that date's length. A board takes it as `previous` (the previous
     date's after-midnight trips, and the fall-back hour read truly).
+  - The zone math is all in `src/clock.ts`. `dayBoundsSecs(date, zone)`
+    is a date's first instant and the next date's, in the zone (a date
+    filter's `dayFrom` and `dayTo`). A zone whose midnight is missing
+    starts the day at its first instant. `zonedParts(unix, zone)` and
+    `zonedUnix(date, time, zone)` convert between a unix time and a
+    zone's date and time. `monthStartDays(from, to)` lists a day axis's
+    month starts.
   - The readers an input uses. `readHead()` reads a head that the server
     serves with no hash (`GET edits`), with the server's age.
     `readHeadKept()` does the same and keeps it on the device, for a
@@ -121,9 +128,15 @@ Shared by every generated UI:
     the node: it asks nothing, and its host binding clears. A node with
     no `op` is the host's: it reads or holds a document. The declaration
     holds no condition, loop, or expression. A rule that changes an
-    answer is an op. The host binds each node: `apply` puts the answer
-    in the page's state, `clear` and `starved` empty it, `visible` says
-    when the frame shows, and `failed` sees a failure. The host's input
+    answer is an op. A node's `into` names where its answer goes in the
+    page's state, a state field for each answer path
+    (`{"routeRows": "rows"}`). The runner writes those fields on an
+    answer, and puts back each field's first value on a clear. caps-run
+    ignores `into`. Where placing the answer is more than that, the host
+    binds the node instead: `apply` puts the answer in the page's state,
+    `clear` and `starved` empty it, `visible` says when the frame shows,
+    and `failed` sees a failure. A node has `into` or an `apply`, never
+    both. The host's input
     getters read its state. `caps-run ui <id> --input name=value`
     (`tools/caps-run.mjs`) runs the same declaration as a session. The
     ops that a declaration names link into the UI's assembly.
@@ -161,7 +174,16 @@ Shared by every generated UI:
     when. `messageOf(e)` is a failure's message.
   - The live feeds a board reads (`LIVE_FEEDS`). `liveAtOf(inputs)` is the
     latest answer's clock label, and `liveErrorOf(inputs)` names the failed
-    feeds. Both take the host's `inputs` record.
+    feeds. Both take the host's `inputs` record. `emptySnapshots()` makes
+    the slots for each feed's latest snapshot (`LiveSnapshots`).
+  - `readServedNetwork(readers, { manifest, held, signal })` is a network
+    input's read: the pin, the held network while the pin has not moved,
+    otherwise the network the readers assemble, and the zone it names.
+    `feedNameOf(network)` is the name a page shows for its network (the
+    directory's `about`, then the network's own name).
+  - `followHash(writing, readHash, request)` is a page's hash listener: it
+    skips the change the page wrote itself, and requests the inputs the
+    hash names.
   - `loggedReader(manifest, kind, adopt)` reads a logged document (the
     manifest's `<kind>_hash` pin) again only when the pin moved.
   - The rider pages' network: `zipLoader(ui, fail, take)` makes the load

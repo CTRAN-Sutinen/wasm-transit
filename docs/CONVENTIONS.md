@@ -368,8 +368,9 @@ visible.
   manifest first, and the frame that skipped then assembles nothing.
 - **Build before you run Playwright.** Playwright serves the built
   bundle (`web/dist` through the Go server). After a source change,
-  `npx playwright test` alone runs the previous build. `just e2e`
-  builds first. You can also run `npx vite build`.
+  `npx playwright test` alone runs the previous build, and so does
+  `just e2e`: it refuses old modules, but it never builds. Run `just
+  build-fast` first.
 - **Playwright e2e runs its own server on :8081** with
   `reuseExistingServer: false`. This keeps the tests hermetic, because
   a shared server carries a live edit document, and test records must

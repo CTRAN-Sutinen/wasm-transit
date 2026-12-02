@@ -13,8 +13,6 @@ import {
   load,
   produced,
   readManifest,
-  servedNetwork,
-  servedNetworkPin,
   servedStreets,
   servedWalks,
   Doc,
@@ -34,6 +32,10 @@ import {
   clockEvery,
   inputGraph,
   LIVE_FEEDS,
+  emptySnapshots,
+  feedNameOf,
+  readServedNetwork,
+  type ServedNetwork,
   liveAtOf,
   liveErrorOf,
   liveFeedReader,
@@ -215,11 +217,7 @@ let boundary: Doc<Boundary> | null = null;
 let edits: Doc<EditDocument> | null = null;
 let watchlist: Doc<Watchlist> | null = null;
 let live: Doc<LiveDay> | null = null;
-const snapshots = {
-  trips: null as Doc | null,
-  vehicles: null as Doc | null,
-  alerts: null as Doc | null,
-};
+const snapshots = emptySnapshots();
 let streets: Doc | null = null;
 let walks: Doc | null = null;
 /// The ends and the time are fixed when asked. A "now" plan asks again on every poll.
@@ -359,22 +357,14 @@ const request = declaredGraph(
     },
     saved_boards: {
       visible: () => ride.view === "home",
-      clear: () => (ride.savedBoards = null),
-      apply: (a) => void (ride.savedBoards = a.stops),
     },
     focus_route: {
       run: async () => {
         ride.focusRoute = focusRoute();
       },
     },
-    route_focus: {
-      clear: () => (ride.routeFocus = null),
-      apply: (a) => void (ride.routeFocus = a.focus),
-    },
     route_rows: {
       visible: () => ride.view === "routes",
-      clear: () => (ride.routeRows = null),
-      apply: (a) => void (ride.routeRows = a.rows),
     },
     route_info: {
       visible: () => ride.view === "route",
@@ -416,10 +406,6 @@ const request = declaredGraph(
         ride.plan = { itinerary: a.itinerary, notice: null };
       },
     },
-    paths: {
-      clear: () => (ride.paths = null),
-      apply: (a) => void (ride.paths = a.paths),
-    },
   },
   {
     network: () => network,
@@ -453,9 +439,8 @@ const request = declaredGraph(
   ride.frames,
   fail,
   ride.inputs,
+  ride,
 );
-
-type Served = { network: Doc<Network>; boundary: Doc<Boundary>; pin: string };
 
 /// The first module that assembles checks the network's pin.
 const NETWORK_READERS = ["directory", "board", "rt"] as const;
@@ -463,7 +448,7 @@ const NETWORK_READERS = ["directory", "board", "rt"] as const;
 let manifest:
   | (DeploymentManifest & { services?: Record<string, { path: string }> })
   | null = null;
-let byHand: Served | null = null;
+let byHand: ServedNetwork | null = null;
 /// The rider's feed URLs win over the deployment's.
 let deployedUrls: Partial<LiveUrls> = {};
 let riderUrls: LiveUrls | null = null;
@@ -524,40 +509,21 @@ const readers: Record<string, Reader<any>> = {
       held,
     }: {
       signal: AbortSignal;
-      held: Served | null;
+      held: ServedNetwork | null;
     }) => {
       if (byHand) return { value: byHand, key: byHand.pin };
       if (!manifest) throw new Error("the deployment's manifest is not read");
-      const pin = await servedNetworkPin(today(), { manifest, signal });
-      if (!pin) return null;
-      if (held?.pin === pin) return { value: held, key: pin };
-      const served = await servedNetwork(today(), [...NETWORK_READERS], {
+      return readServedNetwork([...NETWORK_READERS], {
         manifest,
+        held,
         signal,
       });
-      if (!served) return null;
-      // A deployment that names its GTFS URL: the zip's zone.
-      setAgencyZone(served.timezone);
-      const now =
-        (await servedNetworkPin(today(), { manifest, signal })) ?? pin;
-      return {
-        value: { network: served.network, boundary: served.boundary, pin: now },
-        key: now,
-      };
     },
-    adopt: async (got: Served | null) => {
+    adopt: async (got: ServedNetwork | null) => {
       network = got?.network ?? null;
       boundary = got?.boundary ?? null;
       // The directory answers the name, because a published network is bytes that this page never parsed.
-      const about =
-        network && (await available("directory"))
-          ? await ask("directory", "about", { network_hash: network }).catch(
-              () => null,
-            )
-          : null;
-      ride.feed = network
-        ? about?.name || network.value?.name || "the agency's network"
-        : "";
+      ride.feed = await feedNameOf(network);
       await release();
     },
   },

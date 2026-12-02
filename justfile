@@ -29,8 +29,9 @@ default:
 # web/pkg/kinds.json (-kinds) and the
 # schemas it names in web/pkg/schemas/ (D-202). The
 # registry also publishes every document kind's JSON Schema and a
-# worked example (registry/documents.json, docs/FORMATS.md).
-caps:
+# worked example (registry/documents.json, docs/FORMATS.md). First,
+# `_target-limit` keeps target/ under its size limit.
+caps: _target-limit
     #!/usr/bin/env bash
     set -e
     profile="${CAPS_PROFILE:-release}"
@@ -60,9 +61,8 @@ caps:
 # library rebuilds its modules in seconds to a minute, not an hour. They
 # behave as the release modules do; only their size differs. The pages,
 # e2e specs, and caps-run read them the same way (the local registry's
-# evidence says `profile: wasm-fast`). `just test` and `just e2e` build
-# them; `just test-release`, `just e2e-release`, and `just registry`
-# build release themselves.
+# evidence says `profile: wasm-fast`). `just build-fast` builds them
+# with the pages; `just registry` builds release itself.
 caps-fast:
     CAPS_PROFILE=wasm-fast just caps
 
@@ -163,6 +163,18 @@ build: types
     cd web && npm run typecheck
     cd web && npm run build
 
+# Everything `test`, `e2e`, and `qa` read, over the wasm-fast modules:
+# the modules, the TS bindings, the server's pages (web/dist), and the
+# UIs the e2e specs serve alone (web/dist-ui/). The test recipes build
+# nothing, and refuse modules built from another tree.
+build-fast: caps-fast types
+    cd web && npm run typecheck && npm run build
+    cd web && for ui in ride-now stop-display stops service-change; do UI=$ui npx vite build || exit 1; done
+
+# The same over the release modules (`caps`: whole-program LTO), for
+# `test-release` and `e2e-release`.
+build-release: caps build (build-ui "ride-now") (build-ui "stop-display") (build-ui "stops") (build-ui "service-change")
+
 # Regenerate web/src/types/*.ts from the Rust model (ts-rs). The TS
 # contract is generated, never hand-written, and never committed
 # (gitignored). The directory is wiped first: a type deleted from the
@@ -180,21 +192,27 @@ types:
 # test
 # ---------------------------------------------------------------
 
-# The host-side runner, and the check a change runs before it is
-# called done: Rust suites, Go -race, artifact smoke in Node,
+# The host-side runner: Rust suites, Go -race, artifact smoke in Node,
 # capability-module smoke (hash-pinned modules and the manifest the
 # smoke verifies against), the runner's sessions, the source and web gates. No
 # browser — pair with a real-data caps-run session (docs/TESTING.md,
-# dogfood QA). Browser cover is `e2e`. It builds the wasm-fast modules
-# (`caps-fast`: no whole-program LTO, incremental), which behave as the
-# release modules do, so a library change costs a minute of module
-# build, not an hour of LTO. `test-release` runs the same over the
-# release modules. TS_RS_EXPORT_DIR keeps the ts-rs bindings
-# regenerating into web/src/types on every run (.cargo/config.toml
-# pins the same path for plain cargo runs; without either, ts-rs
-# scatters them into crates/*/bindings). First, `_target-limit` keeps
-# target/ under its size limit.
-test: _target-limit caps-fast _host-tests
+# dogfood QA). Browser cover is `e2e`. It builds no modules: it runs
+# the ones `build-fast` (or `build-release`) wrote, and first refuses
+# them when they were built from another tree (`_fresh`). `check`
+# builds, then runs both runners: the check before a change is called
+# done. `test-release` runs the same over the release modules.
+# TS_RS_EXPORT_DIR keeps the ts-rs bindings regenerating into
+# web/src/types on every run (.cargo/config.toml pins the same path for
+# plain cargo runs; without either, ts-rs scatters them into
+# crates/*/bindings).
+test: _fresh _host-tests
+
+# Refuse modules built from another tree, or under another profile than
+# PROFILE when one is named (tools/gates/fresh-modules.ts). Its broken
+# fixtures run first.
+_fresh profile="":
+    @node --test --test-reporter=dot tools/gates/fresh-modules.test.mjs
+    node tools/gates/fresh-modules.ts {{ profile }}
 
 # Keep target/ under a size limit (TARGET_LIMIT_GB, 40 by default).
 # Cargo never deletes an old copy of a build: a `-p` run, a dependency
@@ -202,9 +220,9 @@ test: _target-limit caps-fast _host-tests
 # and cargo has no stable way to delete only the old ones. Over the
 # limit, `cargo clean --workspace` deletes every copy of the
 # workspace's own crates (nearly all of target/) and keeps the
-# third-party dependencies, the slow part of a cold build. The gate
-# then rebuilds the workspace crates, a few minutes. It runs first, so
-# it never deletes a tree that the gate just built.
+# third-party dependencies, the slow part of a cold build. The build
+# then rebuilds the workspace crates, a few minutes. It runs before the
+# build, so it never deletes a tree that the build just wrote.
 _target-limit:
     #!/usr/bin/env bash
     set -e
@@ -218,8 +236,9 @@ _target-limit:
 
 # The same suites and gates over the release modules (`caps`: whole-
 # program LTO, the bytes the registry publishes). Run it when a unit
-# is done, and before a release; `registry` builds release itself.
-test-release: caps _host-tests
+# is done, and before a release, after `build-release`; `registry`
+# builds release itself.
+test-release: (_fresh "release") _host-tests
 
 # The host-side suites and gates over whichever modules were built
 # last (`test` and `test-release` build them first).
@@ -408,8 +427,8 @@ schema-lock:
     cargo run --quiet -p gen-manifest -- --lock
 
 # Browser e2e (Chromium via Playwright, against the Go server), over
-# the wasm-fast modules (`caps-fast`), the pages, and the UIs the specs
-# serve alone (the two rider UIs, and the stops and service-change UIs
+# what `build-fast` wrote: the wasm-fast modules, the pages, and the
+# UIs the specs serve alone (the two rider UIs, and the stops and service-change UIs
 # at their own origins). The runner starts the server unless :8080 is
 # taken. For UI-visible changes: each generated UI's spec, the picker,
 # and the published-network spec (module surfaces as the UIs read
@@ -417,21 +436,19 @@ schema-lock:
 # name, or every spec when none is given:
 #   just e2e e2e/ui-stops.spec.mjs
 #   just e2e e2e/ui-service-change.spec.mjs -g "a published pick"
-e2e *args: caps-fast types
-    cd web && npm run typecheck && npm run build
-    cd web && for ui in ride-now stop-display stops service-change; do UI=$ui npx vite build || exit 1; done
+e2e *args: _fresh
     cd web && npx playwright test {{ args }}
 
-# Every spec over the release modules (`caps`). Run it when a unit is
-# done, and before a release.
-e2e-release: caps build (build-ui "ride-now") (build-ui "stop-display") (build-ui "stops") (build-ui "service-change")
+# Every spec over the release modules, after `build-release`. Run it
+# when a unit is done, and before a release.
+e2e-release: (_fresh "release")
     cd web && npx playwright test
 
-# Both runners — for changes that touch both sides.
-check: test e2e
+# Build, then both runners: the check before a change is called done.
+check: build-fast test e2e
 
-# Both runners over the release modules: when a unit is done.
-check-release: test-release e2e-release
+# Build, then both runners over the release modules: when a unit is done.
+check-release: build-release test-release e2e-release
 
 # Browser performance baselines (docs/TESTING.md, "Performance
 # baselines"): the real feed and recorded live feeds through a UI,
@@ -719,10 +736,11 @@ dev: caps types
 # fetched, else the e2e fixture) from an in-memory store, so publishing
 # works, on :8091 (logs: /tmp/transit-qa.log); vite serves the pages with
 # hot reload on :5174 — ports of its own, beside `just serve` and `just
-# dev`. A page edit shows without a build; after a Rust
-# change, `just caps-fast` and reload — the server stays up. Drive it
-# with tools/ui-shot.mjs (one browser profile, so a forked plan stays).
-qa feed="": caps-fast types
+# dev`. It builds nothing: run `just build-fast` first. A page edit
+# shows without a build; after a Rust change, `just caps-fast` and
+# reload — the server stays up. Drive it with tools/ui-shot.mjs (one
+# browser profile, so a forked plan stays).
+qa feed="": _fresh
     #!/usr/bin/env bash
     set -e
     feed="{{feed}}"

@@ -18,7 +18,11 @@ holds:
 
 `caps-run` recomputes the source digest on every run. It says on stderr
 when the registry was published from another tree, once for each
-registry in a session. `just test` gates the agreement.
+registry in a session. `just test`, `just e2e`, and `just qa` refuse
+to run when the two differ (`tools/gates/fresh-modules.ts`). The digest
+covers every input of the modules that git sees: `crates/`, the Cargo
+manifest and lock, the toolchain pin, `server/capabilities.json`, and
+each UI's `ui.json`.
 
 Agents and people pull sandboxed compute from the registry.
 `tools/caps-run.mjs` is a front end on the one TypeScript host

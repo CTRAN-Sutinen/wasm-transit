@@ -88,7 +88,10 @@ They share one lifecycle:
   answers. The server stays the authority on writes.
   - `src/outbox.ts` is the core, and `outbox.test.mjs` holds its properties.
     `src/outbox.svelte.ts` keeps the list in IndexedDB (`outbox/<ui>`),
-    and sends through `writeFetch`.
+    and sends through `writeFetch`. Its `heldWrites()`, `waitingText()`,
+    and `sendFollowing(readManifest)` are the write helpers that each
+    staff page's host shares; `sendFollowing` reads the manifest first
+    when a write waits.
   - A write is made when the person saves, with an idempotency key.
     Every attempt sends the same key. A log's write is its intent,
     `{key, ops, read_seq}` to `POST /logs/<log>` (stops, alerts, notes;

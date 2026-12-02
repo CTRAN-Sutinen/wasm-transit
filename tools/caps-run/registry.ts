@@ -77,15 +77,25 @@ export function registryManifest(): CapManifest {
   };
 }
 
-// The digest must match what gen-manifest records (`source_digest`): every
-// file that git sees under crates/ plus Cargo.toml and Cargo.lock, sha256
-// over "{path}\n{sha256 hex}\n" in path order. It is null without git.
+// The digest must match what gen-manifest records (`source_digest`, the
+// same path list): every file that git sees among the modules' inputs,
+// sha256 over "{path}\n{sha256 hex}\n" in path order. It is null without
+// git.
+const DIGEST_PATHS = [
+  "crates",
+  "Cargo.toml",
+  "Cargo.lock",
+  "rust-toolchain.toml",
+  "server/capabilities.json",
+  "web/src/uis/*/ui.json",
+];
+
 export async function sourceDigest(): Promise<string | null> {
   let listing: string;
   try {
     listing = execFileSync(
       "git",
-      ["ls-files", "-co", "--exclude-standard", "-z", "--", "crates", "Cargo.toml", "Cargo.lock"],
+      ["ls-files", "-co", "--exclude-standard", "-z", "--", ...DIGEST_PATHS],
       { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 },
     ).toString("utf8");
   } catch {
