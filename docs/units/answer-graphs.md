@@ -89,6 +89,15 @@ and grep:
 
 ## Constraints
 
+- **The declaration holds no logic.** A node is a capability, an op,
+  the inputs and nodes it needs, and arguments that are plain
+  references (`$group.members`, `$service_groups.groups`). It has no
+  conditions, loops, expressions, or formatting. Logic that changes
+  an answer is an op. Logic about what the person sees (whether a
+  frame shows, a default selection, a reset) stays in the host. A
+  declaration language that grows logic becomes a second, weaker
+  programming language, and two runners can no longer be trusted to
+  evaluate it the same way. This rule is what lets both runners agree.
 - **The person still routes.** Which question to ask is the person's
   choice (`docs/architecture/hosts.md`, "A host routes, and applies no
   rule"). A declaration names the inputs the person sets. It never

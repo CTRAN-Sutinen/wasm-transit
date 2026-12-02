@@ -346,7 +346,7 @@ visible.
     The map is a labelled region, and the corner controls are a
     `<header>`.
   - A radio group or a tab list takes the arrow keys. Use the `roving`
-    action (`components/roving.ts`). The selected item has
+    action (`components/primitives/roving.ts`). The selected item has
     `tabindex="0"`, and the others have `-1`. A tab list names its
     panel (`aria-controls`, `role="tabpanel"`).
   - A combobox option is the `role="option"` element itself, not a

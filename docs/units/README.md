@@ -105,6 +105,12 @@ work; a group is only a way to find them.
 | [answer-graphs.md](answer-graphs.md) | each page's questions as data that the browser and caps-run both run: rules out of the hosts into ops, one runner in the engine core, `caps-run ui`, and a parity gate per UI |
 | [go-typed-ops.md](go-typed-ops.md) | every op the Go server calls typed, from schemas of the Rust types: a generated client, strict answers, and a startup check of the module |
 
+### The UI system
+
+| unit | what it is |
+|---|---|
+| [ui-system.md](ui-system.md) | one system for the generated UIs: tokens, primitives, answer renderers keyed to answer types, and shells; density for each UI |
+
 ### The code the agency owns
 
 | unit | what it is |
