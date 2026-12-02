@@ -182,7 +182,7 @@ pub fn generator_files(root: &Path) -> Vec<(String, String)> {
     );
     let main = format!("{generated}//!\n//! gen-manifest: the generator over every capability (`just caps`).\n\nfn main() {{\n    generator::main(&gen_manifest::capabilities());\n}}\n");
     let tests = format!(
-        "{generated}//!\n//! The checks that run every capability's dispatch over the locked\n//! schemas (`generator::checks`).\n\n#[test]\nfn every_document_a_capability_answers_matches_its_locked_schema() {{\n    generator::checks::real_output(&gen_manifest::capabilities());\n}}\n\n#[test]\nfn the_agencys_feed_answers_documents_that_match_their_schemas() {{\n    generator::checks::soak(&gen_manifest::capabilities());\n}}\n"
+        "{generated}//!\n//! The checks that run every capability's dispatch over the locked\n//! schemas (`generator::checks`).\n\n#[test]\nfn every_document_a_capability_answers_matches_its_locked_schema() {{\n    generator::checks::real_output(&gen_manifest::capabilities());\n}}\n\n#[test]\nfn the_agencys_feed_answers_documents_that_match_their_schemas() {{\n    generator::checks::soak(&gen_manifest::capabilities());\n}}\n\n#[test]\nfn every_worked_example_matches_its_op_schemas() {{\n    generator::checks::op_examples(&gen_manifest::capabilities());\n}}\n\n#[test]\nfn the_op_schemas_and_the_go_client_are_current() {{\n    generator::checks::op_files(&gen_manifest::capabilities());\n}}\n"
     );
     vec![
         ("Cargo.toml".to_string(), cargo),

@@ -13,6 +13,7 @@ import (
 const (
 	OpLoadNetwork = 256
 	OpEvict       = 257
+	OpLoadWalks   = 262
 	OpLoadStreets = 263
 	OpLoadFeed    = 266
 )

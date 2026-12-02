@@ -101,15 +101,14 @@ work; a group is only a way to find them.
 
 | unit | what it is |
 |---|---|
-| [one-ts-host.md](one-ts-host.md) | caps-run's `--op` field check read from the registry's request schemas, once go-typed-ops step 1 writes them |
+| [one-ts-host.md](one-ts-host.md) | op schemas for every capability, and caps-run's `--op` field check read from the registry's request schemas |
 | [answer-graphs.md](answer-graphs.md) | each page's questions as data that the browser and caps-run both run: rules out of the hosts into ops, one runner in the engine core, `caps-run ui`, and a parity gate per UI |
-| [go-typed-ops.md](go-typed-ops.md) | every op the Go server calls typed, from schemas of the Rust types: a generated client, strict answers, and a startup check of the module |
 
 ### The UI system
 
 | unit | what it is |
 |---|---|
-| [ui-system.md](ui-system.md) | one system for the generated UIs: tokens, primitives, answer renderers keyed to answer types, and shells; density for each UI |
+| [ui-system.md](ui-system.md) | one system for the generated UIs: tokens, primitives, answer renderers keyed to answer types, and shells; a profile for each UI (distance, density, input, attention, change, screens) |
 
 ### The code the agency owns
 
@@ -129,9 +128,9 @@ work; a group is only a way to find them.
 Ideas with a direction but no unit yet. Scope one into a file
 before starting it.
 
-- **The HTTP contract, generated** — each answer type derives
-  `JsonSchema` (the op schemas come from
-  [go-typed-ops.md](go-typed-ops.md), step 1), and `server/openapi.json` is generated from the mux,
+- **The HTTP contract, generated** — the op schemas
+  (`docs/architecture/bus.md`, "The op schemas") describe each answer,
+  and `server/openapi.json` is generated from the mux,
   the kind table, those schemas, and one hand-written overlay for the
   prose and the answers Go composes (D-249). A gate fails a hand edit.
   Start it when an outside system first calls the HTTP API, or when

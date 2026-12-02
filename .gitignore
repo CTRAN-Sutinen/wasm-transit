@@ -39,6 +39,13 @@ registry/
 web/public/caps/
 web/public/schemas/
 
+# The op schemas' outputs (`gen-manifest --ops`, the first step of `just
+# caps`): the server's Go client and each module's schema digest. Each
+# capability's ops.schema.json stays checked in, so a changed request or
+# answer shows in a review's diff.
+/server/ops/ops.go
+/crates/cap-*/ops.digest
+
 # The assembly crates (gen-assemblies, `just caps`): generated from the
 # capability crates and each web/src/uis/<id>/ui.json, never committed.
 # The .gitkeep keeps the directory, so the workspace glob

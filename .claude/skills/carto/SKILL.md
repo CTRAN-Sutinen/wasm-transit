@@ -149,16 +149,22 @@ current state.
 
 ## Known gaps
 
-Last checked against cartograph 0.5.0 (ae42dad) on 2026-12-01, by
+Last checked against cartograph 0.5.0 (a068846) on 2026-12-01, by
 comparing carto's callers with grep on a sample of functions. When you
 find a gap fixed, delete its line. When you find a new gap, add it
 with the commit that you checked. `carto version` prints the commit.
 
 - Go: none found.
+- Rust: a call inside a struct literal's field value has no edge
+  (`Response::RouteOverlap { overlaps: transit_analysis::route_overlap(..) }`):
+  39 of 40 sampled. Every capability wraps its library calls this way,
+  so `deps`, `impact`, and `coverage` stop at the library. `coverage`
+  of a library function misses the capability's dispatch tests: run
+  `cargo test -p cap-<id>` too.
 - TypeScript: a call through a re-export has no edge, for both
   `export * from` and `export { f } from`. `web/src/engine.ts`
   re-exports `src/core/engine.ts` with `export *`, so a page's `ask`,
-  `load`, and `keep` calls have no edge (353 unresolved sites in the
+  `load`, and `keep` calls have no edge (354 unresolved sites in the
   files that import it). Use grep for callers of anything in
   `web/src/core/`.
 - Rust: a call through a glob re-export (`pub use m::*`) has no edge,
@@ -166,18 +172,14 @@ with the commit that you checked. `carto version` prints the commit.
   re-export (`pub use m::f`) and a glob import (`use m::*`) resolve.
 - Rust: a call in a `proptest!` parameter strategy (`a in lat()`) has
   no edge, and is not counted in `unresolved_sites`.
-- Rust: a call to a local closure (`let record = |..| ..; record(..)`)
-  can match a function of the same name in another crate, even a
-  private one in a `#[cfg(test)]` module. The edge is `inferred`, with
-  reason `imported-name-match`.
+- Field reads (regression in a068846): 57% of all edges are `reads`
+  edges that are `inferred` with reason `field-name-ambiguous`. They
+  match a field by its name alone, so `RouteStats::name` has 302
+  "readers", among them Go files and e2e specs that cannot read a Rust
+  field. A query that walks edges spreads through them: `impact` from
+  that field reaches 2,160 nodes, and `suggest` reaches the whole
+  graph (14,699). Pass `--type calls,constructs` to `impact` and
+  `deps`, and read a `reads` edge only when it is `certain` or
+  `field-type-match`. Ignore `suggest`'s `wide-blast-radius` line.
 - Svelte: a call in markup has an edge from the `.svelte` file, not
   from a function in it.
-- `search` answers `id`, `kind`, a lowercased `label`, and `score`,
-  with no `path`. Filter on `.id`. It does not index struct fields:
-  use `rg` for a field name.
-- `trace adapt cargo-test` matches a test by its bare name, so a name
-  that more than one crate uses (`json_seam_round_trips_the_tagged_form`)
-  stays unresolved.
-- `coverage <id> --observed` with no call evidence prints its
-  `zero-observed` line and then a second line saying `observed: true`.
-  Trust the first.

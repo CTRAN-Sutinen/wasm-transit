@@ -1,0 +1,1427 @@
+{
+  "answers": {
+    "$defs": {
+      "Broken": {
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EntryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "names": {
+            "type": "string"
+          },
+          "rule": {
+            "description": "Set when the target is held but a rule of the kinds at both ends\ndoes not accept its state (D-233). It ends the sentence \"… names stop\nB, which \" on a page, as in \"was retired on 2026-10-01\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "kind",
+          "id",
+          "field",
+          "target",
+          "names"
+        ],
+        "type": "object"
+      },
+      "Conflict": {
+        "description": "Nothing is written, and the writer reads again.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "type": "object"
+      },
+      "DetourPoint": {
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "Diversion": {
+        "additionalProperties": true,
+        "properties": {
+          "added_secs": {
+            "default": 0,
+            "description": "Seconds of running time, added from the last kept stop onward.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "detour": {
+            "default": null,
+            "description": "`None` skips the stops and leaves the alignment unchanged.",
+            "items": {
+              "$ref": "#/$defs/DetourPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "direction_id": {
+            "default": null,
+            "description": "`None` means both directions.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "end_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "first_kept_stop": {
+            "description": "The detour runs between the kept stops, and they stay served.",
+            "type": "string",
+            "x-references": "network.stop"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_kept_stop": {
+            "type": "string",
+            "x-references": "network.stop"
+          },
+          "route_id": {
+            "type": "string",
+            "x-references": "network.route"
+          },
+          "skipped_stops": {
+            "default": [],
+            "description": "Never includes the kept stops.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-references": "network.stop"
+          },
+          "start_date": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "route_id",
+          "direction_id",
+          "first_kept_stop",
+          "last_kept_stop",
+          "skipped_stops",
+          "detour",
+          "added_secs",
+          "start_date",
+          "end_date"
+        ],
+        "type": "object"
+      },
+      "EditRecord": {
+        "additionalProperties": true,
+        "description": "Exactly one of `diversion` and `cancel`. [`sanitize_records`] drops a\nrecord with neither or both. An absent payload is omitted, never `null`,\nso a diversion record keeps its bytes and its hash.",
+        "properties": {
+          "cancel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TripCancel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diversion": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Diversion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "rev": {
+            "description": "Monotonic per id. The writer bumps it on every change.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/$defs/EditStatus"
+          },
+          "updated_at": {
+            "description": "Unix epoch milliseconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "rev",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "EditStatus": {
+        "description": "`Retired` is the tombstone: the record stays so that sync sees the\ndeletion, and the UI hides it.",
+        "enum": [
+          "draft",
+          "submitted",
+          "accepted",
+          "retired"
+        ],
+        "type": "string"
+      },
+      "EntryRef": {
+        "properties": {
+          "log": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "log",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "Failed": {
+        "properties": {
+          "error": {
+            "$ref": "#/$defs/Refusal"
+          },
+          "op": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "error"
+        ],
+        "type": "object"
+      },
+      "KindRecords": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "records"
+        ],
+        "type": "object"
+      },
+      "MadeDocument": {
+        "description": "`pointer` is absent for a blob only.",
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "pointer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      "Moved": {
+        "properties": {
+          "current": {
+            "description": "Empty means no head.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current"
+        ],
+        "type": "object"
+      },
+      "Overlap": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "Received": {
+        "description": "`entry` is absent when the write changes nothing, landed before, hit an\noverlap, a refusal, a moved head, or a conflict. `unknown_fields` names\nthe fields that a written document carries and this build does not know.",
+        "properties": {
+          "answer": true,
+          "broken": {
+            "description": "The write is refused and no entry comes back (`Write::read`, D-233).",
+            "items": {
+              "$ref": "#/$defs/Broken"
+            },
+            "type": "array"
+          },
+          "changes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conflict": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Conflict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Failed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heads": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "landed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "made": {
+            "description": "The host stores these before the entry, so the entry never names a\ndocument that the store does not hold.",
+            "items": {
+              "$ref": "#/$defs/MadeDocument"
+            },
+            "type": "array"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Moved"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overlap": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Overlap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "references": {
+            "description": "The write's warnings, for a person (`Write::now`).",
+            "items": {
+              "$ref": "#/$defs/Broken"
+            },
+            "type": "array"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Refused"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unknown_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "type": "object"
+      },
+      "Refusal": {
+        "anyOf": [
+          {
+            "oneOf": [
+              {
+                "description": "The module does not hold the document. The host registers it with\n`load` and asks again.",
+                "properties": {
+                  "code": {
+                    "const": "unknown_document",
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "load": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "kind",
+                  "hash",
+                  "load"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "A newer build wrote the document. `read` is true when this build read\nit one version ahead and refused only a write over it.",
+                "properties": {
+                  "code": {
+                    "const": "newer_version",
+                    "type": "string"
+                  },
+                  "found": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "type": "boolean"
+                  },
+                  "reads": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "code",
+                  "kind",
+                  "found",
+                  "reads",
+                  "read"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {}
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "Refused": {
+        "properties": {
+          "op": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refusals": true
+        },
+        "required": [
+          "op",
+          "refusals"
+        ],
+        "type": "object"
+      },
+      "TripCancel": {
+        "additionalProperties": true,
+        "description": "The boards list a cancelled trip among the visits that the edits of the\nday took away (D-100). It cancels the whole trip, never from a stop on.\nCover, hold, and swap belong to CAD/AVL.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "start_secs": {
+            "default": null,
+            "description": "Seconds after the service-day anchor. `None` cancels every instance.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trip_id": {
+            "type": "string",
+            "x-references": "network.trip"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "start_secs",
+          "date"
+        ],
+        "type": "object"
+      },
+      "Written": {
+        "description": "For a kind whose merge would bring the state before back over the revert\n(D-193).",
+        "properties": {
+          "after": true,
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "sync_edits",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          },
+          "unknown_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "records",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "dropped": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "read_edits",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "records",
+          "dropped",
+          "schema_version",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "dropped": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "compact_edits",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "records",
+          "document",
+          "document_hash",
+          "dropped"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "next": {
+            "items": {
+              "$ref": "#/$defs/KindRecords"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "log_records",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "next"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "log_document",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "$ref": "#/$defs/Received",
+        "properties": {
+          "op": {
+            "const": "receive",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "log_revert",
+            "type": "string"
+          },
+          "written": {
+            "items": {
+              "$ref": "#/$defs/Written"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "written"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "sync",
+  "intents": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "client": true,
+          "from": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "sync",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "client"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "horizon_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "compact",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "horizon_ms"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "migrate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Intent"
+  },
+  "requests": {
+    "$defs": {
+      "DetourPoint": {
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "Diversion": {
+        "additionalProperties": true,
+        "properties": {
+          "added_secs": {
+            "default": 0,
+            "description": "Seconds of running time, added from the last kept stop onward.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "detour": {
+            "default": null,
+            "description": "`None` skips the stops and leaves the alignment unchanged.",
+            "items": {
+              "$ref": "#/$defs/DetourPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "direction_id": {
+            "default": null,
+            "description": "`None` means both directions.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "end_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "first_kept_stop": {
+            "description": "The detour runs between the kept stops, and they stay served.",
+            "type": "string",
+            "x-references": "network.stop"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_kept_stop": {
+            "type": "string",
+            "x-references": "network.stop"
+          },
+          "route_id": {
+            "type": "string",
+            "x-references": "network.route"
+          },
+          "skipped_stops": {
+            "default": [],
+            "description": "Never includes the kept stops.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-references": "network.stop"
+          },
+          "start_date": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "route_id",
+          "first_kept_stop",
+          "last_kept_stop",
+          "start_date",
+          "end_date"
+        ],
+        "type": "object"
+      },
+      "EditDocument": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/EditsKind"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "records"
+        ],
+        "type": "object"
+      },
+      "EditRecord": {
+        "additionalProperties": true,
+        "description": "Exactly one of `diversion` and `cancel`. [`sanitize_records`] drops a\nrecord with neither or both. An absent payload is omitted, never `null`,\nso a diversion record keeps its bytes and its hash.",
+        "properties": {
+          "cancel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TripCancel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diversion": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Diversion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "rev": {
+            "description": "Monotonic per id. The writer bumps it on every change.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/$defs/EditStatus"
+          },
+          "updated_at": {
+            "description": "Unix epoch milliseconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "rev",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "EditStatus": {
+        "description": "`Retired` is the tombstone: the record stays so that sync sees the\ndeletion, and the UI hides it.",
+        "enum": [
+          "draft",
+          "submitted",
+          "accepted",
+          "retired"
+        ],
+        "type": "string"
+      },
+      "EditsKind": {
+        "const": "edit_records"
+      },
+      "Header": {
+        "properties": {
+          "at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "intent": {
+            "$ref": "#/$defs/Intent"
+          },
+          "log": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "seq": {
+            "description": "From 1.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "writer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "seq",
+          "writer",
+          "at_ms",
+          "module",
+          "intent"
+        ],
+        "type": "object"
+      },
+      "Held": {
+        "description": "A record as the entry that wrote it stored it.",
+        "properties": {
+          "value": true,
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Intent": {
+        "additionalProperties": true,
+        "properties": {
+          "args_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claimed_at_ms": {
+            "description": "A claim beside the host's `at_ms`, never the entry's time.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      "OpCall": {
+        "properties": {
+          "args": {
+            "default": null
+          },
+          "cap": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cap",
+          "op"
+        ],
+        "type": "object"
+      },
+      "RevertState": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prior": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "Stored": {
+        "properties": {
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "text"
+        ],
+        "type": "object"
+      },
+      "TripCancel": {
+        "additionalProperties": true,
+        "description": "The boards list a cancelled trip among the visits that the edits of the\nday took away (D-100). It cancels the whole trip, never from a stop on.\nCover, hold, and swap belong to CAD/AVL.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "start_secs": {
+            "default": null,
+            "description": "Seconds after the service-day anchor. `None` cancels every instance.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trip_id": {
+            "type": "string",
+            "x-references": "network.trip"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "date"
+        ],
+        "type": "object"
+      },
+      "Write": {
+        "properties": {
+          "checkpoint": true,
+          "header": {
+            "$ref": "#/$defs/Header"
+          },
+          "unread": {
+            "items": {
+              "$ref": "#/$defs/Stored"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "header"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "client": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          },
+          "now_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "sync_edits",
+            "type": "string"
+          },
+          "server": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "client",
+          "server",
+          "now_ms"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": true,
+          "op": {
+            "const": "read_edits",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "document"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "horizon_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "now_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "compact_edits",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/$defs/EditRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "records",
+          "now_ms",
+          "horizon_ms"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "$ref": "#/$defs/EditDocument"
+          },
+          "op": {
+            "const": "log_records",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "document"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "op": {
+            "const": "log_document",
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Held"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "op",
+          "records"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "documents": {
+            "additionalProperties": true,
+            "default": {},
+            "type": "object"
+          },
+          "op": {
+            "const": "receive",
+            "type": "string"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/$defs/OpCall"
+            },
+            "type": "array"
+          },
+          "write": {
+            "$ref": "#/$defs/Write"
+          }
+        },
+        "required": [
+          "op",
+          "write",
+          "ops"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "now_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "log_revert",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/$defs/RevertState"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "states",
+          "now_ms"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

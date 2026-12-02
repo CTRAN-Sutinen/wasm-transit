@@ -25,6 +25,7 @@ pub const FROZEN_DOCUMENT: &str = "frozen_versions";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_plans/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
@@ -135,6 +136,7 @@ pub enum Request {
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_plans/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Response {
@@ -491,8 +493,9 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[serde(tag = "op", rename_all = "snake_case")]
-enum Intent {
+pub enum Intent {
     Freeze {
         plan: PlanInfo,
         network_hash: String,
@@ -832,6 +835,8 @@ cap_abi::capability! {
     bytes: dispatch_bytes,
     documents: [transit_network::Network, transit_stops::Stops],
     request: Request,
+    response: Response,
+    intents: Intent,
     consumes: &[("network", "network")],
     speaks: &[
         ("plans", &[1]),

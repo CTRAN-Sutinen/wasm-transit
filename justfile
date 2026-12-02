@@ -39,6 +39,12 @@ caps:
     # lock does not list yet: record it (offline; only the workspace's
     # own entries change), so the --locked build below finds it.
     cargo update --workspace --offline --quiet
+    # The op schemas first (`gen-manifest --ops`): each capability's
+    # ops.schema.json and ops.digest, which its module answers in
+    # `about`, and the server's Go client, server/ops/ops.go. A changed
+    # request or answer in Rust changes the client, so a call it breaks
+    # fails the Go build. A hand edit of the client stops here.
+    cargo run --quiet -p gen-manifest -- --ops
     just _modules target "$profile"
     # gen-manifest: the generator's binary, which gen-assemblies wrote
     # beside the modules (every capability, with its worked examples).

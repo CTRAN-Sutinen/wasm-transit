@@ -23,6 +23,7 @@ import (
 
 	"rustwasm/server/kinds"
 	"rustwasm/server/move"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -53,7 +54,7 @@ func realTable(t *testing.T) (*kinds.Table, []byte) {
 
 func recordsAt(t *testing.T, m *logModule, s *store.Store, log string, seq int64) string {
 	t.Helper()
-	cp, err := move.FoldAt(s, m.op, log, seq)
+	cp, err := move.FoldAt(s, m, log, seq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,14 +167,12 @@ func TestAMergeLeftHalfDoneIsFinishedWithTheSameBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	seals := 0
-	crashing := func(req map[string]any, out any) error {
-		if req["op"] == "seal" {
-			if seals++; seals == 2 {
-				return errors.New("the process stopped")
-			}
+	crashing := crashingLog{m, func() error {
+		if seals++; seals == 2 {
+			return errors.New("the process stopped")
 		}
-		return m.op(req, out)
-	}
+		return nil
+	}}
 	module := "cap-log@" + host.Hash()
 	if err := move.Finish(s, crashing, plan.Seal(), "operator", module); err == nil {
 		t.Fatal("the crash between the two seals")
@@ -185,24 +184,22 @@ func TestAMergeLeftHalfDoneIsFinishedWithTheSameBytes(t *testing.T) {
 	if now, waiting, _ := move.Follow(other, "a", "a"); now != "a" || waiting == nil {
 		t.Fatalf("a's writes wait on the move: %s %v", now, waiting)
 	}
-	if err := move.Finish(other, m.op, *mustSealed(t, other, "a"), "a second process", module); err != nil {
+	if err := move.Finish(other, m, *mustSealed(t, other, "a"), "a second process", module); err != nil {
 		t.Fatalf("the second process finishes it: %v", err)
 	}
 	written, err := other.Entries("ab", 0, 1)
 	if err != nil || len(written) != 1 {
 		t.Fatalf("the log that continues both: %v %v", written, err)
 	}
-	var sources []map[string]any
+	var sources []ops.StartSource
 	for _, log := range []string{"a", "b"} {
 		sealed := mustSealed(t, other, log)
-		cp, _ := move.FoldAt(other, m.op, log, sealed.Seq)
+		cp, _ := move.FoldAt(other, m, log, sealed.Seq)
 		entry, _ := other.Entries(log, sealed.Seq-1, sealed.Seq)
-		sources = append(sources, map[string]any{"checkpoint": rawJSON(cp), "seal": entry[0]})
+		sources = append(sources, ops.StartSource{Checkpoint: json.RawMessage(cp), Seal: ops.Stored{Seq: uint64(entry[0].Seq), Text: entry[0].Text}})
 	}
-	var again struct {
-		Entry string `json:"entry"`
-	}
-	if err := m.op(map[string]any{"op": "start", "log": "ab", "sources": sources}, &again); err != nil || again.Entry != written[0].Text {
+	again, err := m.Start(context.Background(), ops.LogStartArgs{Log: "ab", Sources: sources})
+	if err != nil || again.Entry != written[0].Text {
 		t.Fatalf("any process writes the same start:\n%s\n%s %v", again.Entry, written[0].Text, err)
 	}
 	for _, kind := range []string{"a", "b"} {
@@ -285,4 +282,17 @@ func TestAMoveOverABrokenReferenceRunsAndListsIt(t *testing.T) {
 	if err != nil || !r.Applied || r.Verify.References == nil || len(r.Verify.References.Broken) != 1 {
 		t.Fatalf("the move runs and lists R-1's stop: %+v %v", r.Verify.References, err)
 	}
+}
+
+// crashingLog stops the process before a seal when stop says so.
+type crashingLog struct {
+	move.Log
+	stop func() error
+}
+
+func (c crashingLog) Seal(ctx context.Context, args ops.LogSealArgs) (ops.LogSealAnswer, error) {
+	if err := c.stop(); err != nil {
+		return ops.LogSealAnswer{}, err
+	}
+	return c.Log.Seal(ctx, args)
 }

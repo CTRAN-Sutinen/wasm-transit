@@ -6,7 +6,7 @@
 
 import { sha256 } from "./sha256.ts";
 
-export const KERNEL_VERSION = 1;
+export const KERNEL_VERSION = 2;
 
 export type Module = WebAssembly.Module;
 

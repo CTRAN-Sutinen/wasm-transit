@@ -187,6 +187,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-alerts",
@@ -235,6 +236,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-authz",
@@ -349,6 +351,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-log",
@@ -361,6 +364,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-alerts",
@@ -377,6 +381,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",
@@ -392,6 +397,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-log",
@@ -406,6 +412,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-date",
@@ -423,6 +430,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-log",
@@ -510,6 +518,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-date",
@@ -528,6 +537,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-network",
@@ -541,6 +551,7 @@ version = "0.1.0"
 dependencies = [
  "cap-abi",
  "fixtures",
+ "schemars",
  "serde",
  "serde_json",
  "transit-date",

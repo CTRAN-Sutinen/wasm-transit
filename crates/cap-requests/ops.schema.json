@@ -1,0 +1,1364 @@
+{
+  "answers": {
+    "$defs": {
+      "Attachment": {
+        "additionalProperties": true,
+        "description": "The deployment names the bucket, the server hands out the link, and only\na signed-in person may read the file.",
+        "properties": {
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hash": {
+            "description": "\"sha256:\" and the 64 hex digits of the file.",
+            "type": "string",
+            "x-references": "attachment"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taken_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "type"
+        ],
+        "type": "object"
+      },
+      "IdRequest": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/$defs/StopRequest"
+          }
+        },
+        "required": [
+          "id",
+          "request"
+        ],
+        "type": "object"
+      },
+      "KindRecords": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "records"
+        ],
+        "type": "object"
+      },
+      "Locate": {
+        "additionalProperties": true,
+        "properties": {
+          "called_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "called_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ticket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "RequestCount": {
+        "properties": {
+          "requests": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "requests"
+        ],
+        "type": "object"
+      },
+      "RequestProblem": {
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "no_id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "no_stop",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "unknown",
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "bad_date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "date"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "negative_offset",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "no_work_order",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "no_completion",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "completed_before_requested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "hash": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "bad_attachment",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "hash"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "id_taken",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "RequestRefusal": {
+        "properties": {
+          "problem": {
+            "$ref": "#/$defs/RequestProblem"
+          },
+          "request": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "SchemaVersion": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "StopRequest": {
+        "additionalProperties": true,
+        "description": "C-TRAN's Bus Stop Sign & Shelter Installation Worksheet.",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/$defs/Attachment"
+            },
+            "type": "array"
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "county": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cross_street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "One of [`JOBS`].",
+            "type": "string"
+          },
+          "locate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Locate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marked_by": {
+            "description": "One of [`MARKINGS`].",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marked_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offset_ft": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "parcel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "routes": {
+            "description": "A new stop's intent, because no schedule serves it yet. The routes are\nnames the planner writes, not references into the network, because a\nroute can be one that no pick runs yet. `direction` is one of\n[`DIRECTIONS`].",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "One of [`STATUSES`].",
+            "type": "string"
+          },
+          "stop": {
+            "type": "string",
+            "x-references": "stop"
+          },
+          "street": {
+            "description": "The offset is in feet, measured from the center of the cross street\nor address. The side is one of [`SIDES`].",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "township": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work_order": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WorkOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stop",
+          "job",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StopRequests": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/StopRequestsKind",
+            "default": "stop_requests",
+            "description": "A copy without a version reads as v2, since every v1 document is a v2\ndocument. A tagged v1 is brought forward by cap-migrate."
+          },
+          "requests": {
+            "additionalProperties": {
+              "$ref": "#/$defs/StopRequest"
+            },
+            "type": "object"
+          },
+          "schema_version": {
+            "$ref": "#/$defs/SchemaVersion",
+            "default": 2
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "requests"
+        ],
+        "type": "object"
+      },
+      "StopRequestsKind": {
+        "const": "stop_requests"
+      },
+      "WorkOrder": {
+        "additionalProperties": true,
+        "description": "Shown as the work order system gave it. `id` is the worksheet's Control #.",
+        "properties": {
+          "id": {
+            "default": "",
+            "type": "string",
+            "x-references": "external.work_order"
+          },
+          "read_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "system": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "WorkOrderCall": {
+        "description": "The host makes the call, and `record_work_order` records the\nanswer.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_order": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WorkOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "validate",
+            "type": "string"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/$defs/RequestRefusal"
+            },
+            "type": "array"
+          },
+          "unknown_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "refusals",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "requests_for",
+            "type": "string"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/$defs/IdRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "requests"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/$defs/RequestCount"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "list",
+            "type": "string"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/$defs/IdRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "requests",
+          "counts"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "put",
+            "type": "string"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/$defs/RequestRefusal"
+            },
+            "type": "array"
+          },
+          "requests": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRequests"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requests_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "refusals",
+          "requests_hash",
+          "requests"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "record_work_order",
+            "type": "string"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/$defs/RequestRefusal"
+            },
+            "type": "array"
+          },
+          "requests": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRequests"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requests_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "refusals",
+          "requests_hash",
+          "requests"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "call": {
+            "$ref": "#/$defs/WorkOrderCall"
+          },
+          "op": {
+            "const": "work_order_call",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "call"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "directions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "jobs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "markings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "vocabulary",
+            "type": "string"
+          },
+          "open_statuses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sides": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "jobs",
+          "statuses",
+          "open_statuses",
+          "sides",
+          "directions",
+          "markings"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "next": {
+            "items": {
+              "$ref": "#/$defs/KindRecords"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "log_records",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "next"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "log_document",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "document_hash",
+          "document"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "requests",
+  "requests": {
+    "$defs": {
+      "Attachment": {
+        "additionalProperties": true,
+        "description": "The deployment names the bucket, the server hands out the link, and only\na signed-in person may read the file.",
+        "properties": {
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hash": {
+            "description": "\"sha256:\" and the 64 hex digits of the file.",
+            "type": "string",
+            "x-references": "attachment"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taken_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Held": {
+        "description": "A record as the entry that wrote it stored it.",
+        "properties": {
+          "value": true,
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Locate": {
+        "additionalProperties": true,
+        "properties": {
+          "called_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "called_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ticket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SchemaVersion": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "StopRequest": {
+        "additionalProperties": true,
+        "description": "C-TRAN's Bus Stop Sign & Shelter Installation Worksheet.",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/$defs/Attachment"
+            },
+            "type": "array"
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "county": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cross_street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "One of [`JOBS`].",
+            "type": "string"
+          },
+          "locate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Locate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marked_by": {
+            "description": "One of [`MARKINGS`].",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marked_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offset_ft": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "parcel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "routes": {
+            "description": "A new stop's intent, because no schedule serves it yet. The routes are\nnames the planner writes, not references into the network, because a\nroute can be one that no pick runs yet. `direction` is one of\n[`DIRECTIONS`].",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "One of [`STATUSES`].",
+            "type": "string"
+          },
+          "stop": {
+            "type": "string",
+            "x-references": "stop"
+          },
+          "street": {
+            "description": "The offset is in feet, measured from the center of the cross street\nor address. The side is one of [`SIDES`].",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "township": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work_order": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WorkOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stop",
+          "job",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StopRequests": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/StopRequestsKind",
+            "default": "stop_requests",
+            "description": "A copy without a version reads as v2, since every v1 document is a v2\ndocument. A tagged v1 is brought forward by cap-migrate."
+          },
+          "requests": {
+            "additionalProperties": {
+              "$ref": "#/$defs/StopRequest"
+            },
+            "type": "object"
+          },
+          "schema_version": {
+            "$ref": "#/$defs/SchemaVersion",
+            "default": 2
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "type": "object"
+      },
+      "StopRequestsKind": {
+        "const": "stop_requests"
+      },
+      "WorkOrder": {
+        "additionalProperties": true,
+        "description": "Shown as the work order system gave it. `id` is the worksheet's Control #.",
+        "properties": {
+          "id": {
+            "default": "",
+            "type": "string",
+            "x-references": "external.work_order"
+          },
+          "read_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "system": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "op": {
+            "const": "validate",
+            "type": "string"
+          },
+          "requests": {
+            "$ref": "#/$defs/StopRequests"
+          }
+        },
+        "required": [
+          "op",
+          "requests"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "requests_for",
+            "type": "string"
+          },
+          "requests_hash": {
+            "type": "string"
+          },
+          "stop": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "requests_hash",
+          "stop"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "jobs": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "list",
+            "type": "string"
+          },
+          "requests_hash": {
+            "type": "string"
+          },
+          "statuses": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "requests_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "new": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "put",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/$defs/StopRequest"
+          },
+          "requests_hash": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "request"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "const": "work_order_call",
+            "type": "string"
+          },
+          "requests_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "requests_hash",
+          "id",
+          "action"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "const": "record_work_order",
+            "type": "string"
+          },
+          "requests_hash": {
+            "type": "string"
+          },
+          "work_order": {
+            "$ref": "#/$defs/WorkOrder"
+          }
+        },
+        "required": [
+          "op",
+          "requests_hash",
+          "id",
+          "work_order"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "vocabulary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "log_records",
+            "type": "string"
+          },
+          "requests_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "requests_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "op": {
+            "const": "log_document",
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Held"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "op",
+          "records"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -186,15 +187,14 @@ func TestTheOldPointersSeedTheStopsLog(t *testing.T) {
 	}
 	host := inst.As("stops")
 	var checked struct {
-		Document     string `json:"document"`
-		DocumentHash string `json:"document_hash"`
+		Document *string `json:"document"`
 	}
-	if err := host.Invoke(context.Background(), map[string]any{"op": "validate", "stops": json.RawMessage(seed)}, &checked); err != nil {
+	if err := host.Invoke(context.Background(), ops.Named("validate", map[string]any{"stops": json.RawMessage(seed)}), &checked); err != nil || checked.Document == nil {
 		t.Fatal(err)
 	}
 	inst.Close(context.Background())
 	old := store.New(bucket)
-	stopsHash, _, err := old.CAS("stops", "", []byte(checked.Document), store.Envelope{Kind: "stops", SchemaVersion: 1, ProducedBy: "cap-stops@old"}, "", "planner", 1)
+	stopsHash, _, err := old.CAS("stops", "", []byte(*checked.Document), store.Envelope{Kind: "stops", SchemaVersion: 1, ProducedBy: "cap-stops@old"}, "", "planner", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,6 +22,7 @@ import (
 
 	"rustwasm/server/httpx"
 	"rustwasm/server/logs"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -154,11 +155,7 @@ func (e *Edits) Write(r *http.Request, client json.RawMessage, from *string) (in
 	if l == nil {
 		return 0, logs.Received{}, nil, logs.ErrNoLog(DisruptionsLog)
 	}
-	args := map[string]any{"client": client}
-	if from != nil {
-		args["from"] = *from
-	}
-	op, _ := json.Marshal(map[string]any{"cap": "sync", "op": "sync", "args": args})
+	op := ops.SyncSyncIntent{Client: client, From: from}.Call()
 	seq, _, got, refusal, err := e.logs.Receive(r.Context(), nil, l, logs.Write{Writer: httpx.Writer(r, "anonymous"), Op: "POST /edits", ArgsHash: store.HashOf(client)}, logs.Call{Ops: []json.RawMessage{op}})
 	return seq, got, refusal, err
 }
@@ -200,7 +197,7 @@ func (e *Edits) Compact() {
 		return
 	}
 	horizonMs := int64(e.retentionDays) * 24 * 3600 * 1000
-	op, _ := json.Marshal(map[string]any{"cap": "sync", "op": "compact", "args": map[string]any{"horizon_ms": horizonMs}})
+	op := ops.SyncCompactIntent{HorizonMs: uint64(horizonMs)}.Call()
 	before := l.Seq()
 	seq, _, got, refusal, err := e.logs.Receive(context.Background(), nil, l, logs.Write{Writer: "gc", Op: "compact_edits"}, logs.Call{Ops: []json.RawMessage{op}})
 	if err == nil && refusal == nil && seq > before && got.Entry != "" {
@@ -296,25 +293,16 @@ func (e *Edits) Envelope() store.Envelope {
 	}
 }
 
-func (e *Edits) syncOp(req map[string]any, out any) error {
-	return e.sync().Invoke(context.Background(), req, out)
-}
 
 func (e *Edits) readEdits(raw json.RawMessage) (records json.RawMessage, document string, hash string, dropped int, err error) {
 	if raw, _, err = e.forward("edit_records", raw); err != nil {
 		return nil, "", "", 0, err
 	}
-	var resp struct {
-		Records       json.RawMessage `json:"records"`
-		Dropped       int             `json:"dropped"`
-		SchemaVersion uint32          `json:"schema_version"`
-		Document      string          `json:"document"`
-		DocumentHash  string          `json:"document_hash"`
-	}
-	if err := e.syncOp(map[string]any{"op": "read_edits", "document": raw}, &resp); err != nil {
+	resp, err := ops.NewSync(e.sync()).ReadEdits(context.Background(), ops.SyncReadEditsArgs{Document: raw})
+	if err != nil {
 		return nil, "", "", 0, err
 	}
-	return resp.Records, resp.Document, resp.DocumentHash, resp.Dropped, nil
+	return ops.JSON(resp.Records), resp.Document, resp.DocumentHash, int(resp.Dropped), nil
 }
 
 // mergeEdits clamps the client's clock to the server's (D-56). The answer
@@ -328,14 +316,16 @@ func (e *Edits) mergeEdits(clientRaw, serverRaw json.RawMessage, nowMs int64) (d
 	if err != nil {
 		return "", "", nil, fmt.Errorf("read_edits server: %w", err)
 	}
-	var resp struct {
-		Document      string   `json:"document"`
-		DocumentHash  string   `json:"document_hash"`
-		UnknownFields []string `json:"unknown_fields"`
+	// A record crosses as its JSON: sync_edits reads what read_edits wrote.
+	args := ops.SyncSyncEditsArgs{NowMs: uint64(nowMs)}
+	if err := json.Unmarshal(clientRec, &args.Client); err != nil {
+		return "", "", nil, fmt.Errorf("read_edits client: %w", err)
 	}
-	if err := e.syncOp(map[string]any{
-		"op": "sync_edits", "client": clientRec, "server": serverRec, "now_ms": nowMs,
-	}, &resp); err != nil {
+	if err := json.Unmarshal(serverRec, &args.Server); err != nil {
+		return "", "", nil, fmt.Errorf("read_edits server: %w", err)
+	}
+	resp, err := ops.NewSync(e.sync()).SyncEdits(context.Background(), args)
+	if err != nil {
 		return "", "", nil, fmt.Errorf("sync_edits: %w", err)
 	}
 	return resp.Document, resp.DocumentHash, resp.UnknownFields, nil

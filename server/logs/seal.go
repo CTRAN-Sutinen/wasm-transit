@@ -1,11 +1,13 @@
 package logs
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -33,19 +35,18 @@ func (ls *Logs) Seal(name string, continues map[string]string, kindTable, writer
 		if f.sealed != nil {
 			return 0, &store.SealedError{Log: f.name, Seal: *f.sealed}
 		}
-		req := map[string]any{"op": "seal", "continues": continues, "kind_table": kindTable,
-			"header": map[string]any{"log": f.name, "seq": f.seq + 1, "writer": writer, "at_ms": time.Now().UnixMilli(),
-				"module": "cap-log@" + ls.long().As("log").Hash(), "intent": map[string]any{"op": "seal"}}}
+		m := ls.logModule()
+		args := ops.LogSealArgs{Continues: continues, KindTable: kindTable,
+			Header: ops.JSON(ops.Header{Log: f.name, Seq: uint64(f.seq + 1), Writer: writer, AtMs: uint64(time.Now().UnixMilli()),
+				Module: "cap-log@" + m.Host().Hash(), Intent: ops.Intent{Op: "seal"}})}
 		if len(f.base) > 0 {
-			req["checkpoint"] = json.RawMessage(f.base)
+			args.Checkpoint = json.RawMessage(f.base)
 		}
-		var ans struct {
-			Entry string `json:"entry"`
-		}
-		if err := ls.logOp(req, &ans); err != nil {
+		ans, err := m.Seal(context.Background(), args)
+		if err != nil {
 			return 0, err
 		}
-		err := ls.store.AppendEntry(f.name, f.seq+1, []byte(ans.Entry))
+		err = ls.store.AppendEntry(f.name, f.seq+1, []byte(ans.Entry))
 		var ce *store.EntryConflictError
 		if errors.As(err, &ce) {
 			continue

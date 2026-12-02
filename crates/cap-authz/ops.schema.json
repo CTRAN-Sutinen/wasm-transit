@@ -1,0 +1,380 @@
+{
+  "answers": {
+    "$defs": {
+      "Capability": {
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pointer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pointer",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "Decision": {
+        "properties": {
+          "allow": {
+            "type": "boolean"
+          },
+          "matched_rule": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Safe to log. It never echoes the token.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allow",
+          "matched_rule",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "EffectivePolicy": {
+        "description": "A client drives its UI from it without learning anything about other\nroles, other rules, or the rest of the policy's structure.",
+        "properties": {
+          "capabilities": {
+            "items": {
+              "$ref": "#/$defs/Capability"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles",
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "PolicyIssue": {
+        "oneOf": [
+          {
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "unknown_action",
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "rule",
+              "action"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "index": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "unnamed_rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "index"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "duplicate_rule_name",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PolicyWarning": {
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "no_policy_writer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "decision": {
+            "$ref": "#/$defs/Decision"
+          },
+          "op": {
+            "const": "authorize",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "decision"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "effective": {
+            "$ref": "#/$defs/EffectivePolicy"
+          },
+          "op": {
+            "const": "effective",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "effective"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PolicyIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "validate",
+            "type": "string"
+          },
+          "unknown_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/PolicyWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "warnings",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "authz",
+  "requests": {
+    "$defs": {
+      "Identity": {
+        "description": "The subject and the roles from the configured claim path. Nothing\nelse is trusted.",
+        "properties": {
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sub": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sub",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/PolicyKind",
+            "default": "policy",
+            "description": "A copy without a kind tag reads as a policy."
+          },
+          "rules": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/Rule"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version"
+        ],
+        "type": "object"
+      },
+      "PolicyKind": {
+        "const": "policy"
+      },
+      "Rule": {
+        "additionalProperties": true,
+        "description": "`\"*\"` matches all actions or pointers. A rule with empty `roles` never\nmatches.",
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pointers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "roles"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "identity": {
+            "$ref": "#/$defs/Identity"
+          },
+          "op": {
+            "const": "authorize",
+            "type": "string"
+          },
+          "pointer": {
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          }
+        },
+        "required": [
+          "op",
+          "identity",
+          "action",
+          "pointer",
+          "policy"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "identity": {
+            "$ref": "#/$defs/Identity"
+          },
+          "op": {
+            "const": "effective",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          }
+        },
+        "required": [
+          "op",
+          "identity",
+          "policy"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "validate",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          }
+        },
+        "required": [
+          "op",
+          "policy"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

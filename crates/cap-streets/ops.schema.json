@@ -1,0 +1,679 @@
+{
+  "answers": {
+    "$defs": {
+      "DirectWalk": {
+        "description": "`path` is empty when the walk is given by its seconds alone.",
+        "properties": {
+          "path": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/StreetPoint"
+            },
+            "type": "array"
+          },
+          "walk_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "walk_secs",
+          "path"
+        ],
+        "type": "object"
+      },
+      "PointWalk": {
+        "properties": {
+          "path": {
+            "items": {
+              "$ref": "#/$defs/StreetPoint"
+            },
+            "type": "array"
+          },
+          "stop_id": {
+            "type": "string"
+          },
+          "walk_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stop_id",
+          "walk_secs",
+          "path"
+        ],
+        "type": "object"
+      },
+      "SchemaVersion": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "StreetClass": {
+        "description": "A mode profile decides what each mode may use. The import does\nnot (D-30).",
+        "enum": [
+          "motorway",
+          "primary",
+          "secondary",
+          "local",
+          "ramp",
+          "service",
+          "track",
+          "path",
+          "steps",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "StreetPoint": {
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "StreetPosition": {
+        "description": "`seg` and `t` (the parameter from the segment's first vertex) address a\nsegment of one streets document, numbered way by way and point pair by\npoint pair. Never commit them to another document.",
+        "properties": {
+          "dist_m": {
+            "format": "double",
+            "type": "number"
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "seg": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "t": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "dist_m",
+          "seg",
+          "t"
+        ],
+        "type": "object"
+      },
+      "StreetUse": {
+        "properties": {
+          "class": {
+            "$ref": "#/$defs/StreetClass"
+          },
+          "length_m": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "class",
+          "length_m"
+        ],
+        "type": "object"
+      },
+      "Streets": {
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/StreetsKind",
+            "default": "streets"
+          },
+          "schema_version": {
+            "$ref": "#/$defs/SchemaVersion",
+            "default": 1
+          },
+          "ways": {
+            "items": {
+              "$ref": "#/$defs/Way"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "ways"
+        ],
+        "type": "object"
+      },
+      "StreetsKind": {
+        "const": "streets"
+      },
+      "Walk": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "walk_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "walk_secs"
+        ],
+        "type": "object"
+      },
+      "WalkTable": {
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/WalksKind",
+            "default": "walks"
+          },
+          "max_walk_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "network_hash": {
+            "format": "content-hash",
+            "type": "string",
+            "x-references": "network"
+          },
+          "schema_version": {
+            "$ref": "#/$defs/SchemaVersion",
+            "default": 1
+          },
+          "speed_mps": {
+            "format": "double",
+            "type": "number"
+          },
+          "streets_hash": {
+            "format": "content-hash",
+            "type": "string",
+            "x-references": "streets"
+          },
+          "walks": {
+            "items": {
+              "$ref": "#/$defs/Walk"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "streets_hash",
+          "network_hash",
+          "speed_mps",
+          "max_walk_secs",
+          "walks"
+        ],
+        "type": "object"
+      },
+      "WalksKind": {
+        "const": "walks"
+      },
+      "Way": {
+        "properties": {
+          "class": {
+            "$ref": "#/$defs/StreetClass"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oneway": {
+            "type": "boolean"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "class"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "nodes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "op": {
+            "const": "import",
+            "type": "string"
+          },
+          "segments": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "streets": {
+            "$ref": "#/$defs/Streets"
+          },
+          "streets_hash": {
+            "type": "string"
+          },
+          "ways": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "streets_hash",
+          "streets",
+          "ways",
+          "segments",
+          "nodes"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "walks",
+            "type": "string"
+          },
+          "walks": {
+            "$ref": "#/$defs/WalkTable"
+          },
+          "walks_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "walks_hash",
+          "walks"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "direct": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DirectWalk"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op": {
+            "const": "access",
+            "type": "string"
+          },
+          "walks": {
+            "items": {
+              "$ref": "#/$defs/PointWalk"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "walks",
+          "direct"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "snap",
+            "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StreetPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "position"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "length_m": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "route",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/$defs/StreetPoint"
+            },
+            "type": "array"
+          },
+          "streets": {
+            "items": {
+              "$ref": "#/$defs/StreetUse"
+            },
+            "type": "array"
+          },
+          "to_confirm": {
+            "items": {
+              "$ref": "#/$defs/StreetUse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "points",
+          "length_m",
+          "streets",
+          "to_confirm"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "streets",
+  "requests": {
+    "$defs": {
+      "StreetClass": {
+        "description": "A mode profile decides what each mode may use. The import does\nnot (D-30).",
+        "enum": [
+          "motorway",
+          "primary",
+          "secondary",
+          "local",
+          "ramp",
+          "service",
+          "track",
+          "path",
+          "steps",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "StreetPoint": {
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "StreetPosition": {
+        "description": "`seg` and `t` (the parameter from the segment's first vertex) address a\nsegment of one streets document, numbered way by way and point pair by\npoint pair. Never commit them to another document.",
+        "properties": {
+          "dist_m": {
+            "format": "double",
+            "type": "number"
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "seg": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "t": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "dist_m",
+          "seg",
+          "t"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "bytes": {
+            "items": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "import",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "max_walk_secs": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "walks",
+            "type": "string"
+          },
+          "speed_mps": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "streets_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "streets_hash",
+          "network_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "max_walk_secs": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "access",
+            "type": "string"
+          },
+          "point": {
+            "$ref": "#/$defs/StreetPoint"
+          },
+          "speed_mps": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "streets_hash": {
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StreetPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "op",
+          "streets_hash",
+          "network_hash",
+          "point"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "op": {
+            "const": "snap",
+            "type": "string"
+          },
+          "streets_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "streets_hash",
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "confirm": {
+            "default": null,
+            "items": {
+              "$ref": "#/$defs/StreetClass"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "from": {
+            "$ref": "#/$defs/StreetPosition"
+          },
+          "op": {
+            "const": "route",
+            "type": "string"
+          },
+          "streets_hash": {
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/$defs/StreetPosition"
+          }
+        },
+        "required": [
+          "op",
+          "streets_hash",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

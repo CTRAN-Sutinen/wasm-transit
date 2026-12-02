@@ -1,0 +1,3886 @@
+{
+  "answers": {
+    "$defs": {
+      "Alignment": {
+        "additionalProperties": true,
+        "description": "It carries no timing and no stops, so it only draws. Any number of\npatterns may run one ([`Pattern::alignment`]). An alignment that no\npattern runs still stands.",
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/$defs/AlignmentPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "AlignmentPoint": {
+        "description": "The distance is present where the publisher gave one, in the units of the\npattern stops. The fields are in canonical key order (RFC 8785), so\nthe canonical bytes stream in one pass.",
+        "properties": {
+          "distance": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "Anchor": {
+        "description": "`NoonMinusTwelve` is the GTFS convention. No DST transition occurs near\nnoon, so offsets stay unambiguous on change days.",
+        "enum": [
+          "noon_minus_twelve"
+        ],
+        "type": "string"
+      },
+      "Area": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Attribution": {
+        "additionalProperties": true,
+        "properties": {
+          "authority": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": "boolean"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "producer": {
+            "type": "boolean"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AttributionScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "type": "object"
+      },
+      "AttributionScope": {
+        "description": "`None` on the attribution credits the whole dataset.",
+        "oneOf": [
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "operator",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "route",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "trip",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Block": {
+        "additionalProperties": true,
+        "description": "A block may hold trips of service types that never share a day. On each\nday it is the trips that run that day, in this order.",
+        "properties": {
+          "layovers": {
+            "items": {
+              "$ref": "#/$defs/Layover"
+            },
+            "type": "array"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/$defs/TripRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "trips",
+          "layovers"
+        ],
+        "type": "object"
+      },
+      "BookingKind": {
+        "enum": [
+          "real_time",
+          "same_day",
+          "prior_days"
+        ],
+        "type": "string"
+      },
+      "BookingRule": {
+        "additionalProperties": true,
+        "properties": {
+          "booking_days": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "booking_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "drop_off_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "info_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/BookingKind"
+          },
+          "last_day": {
+            "description": "For `PriorDays`. A day is a count of days before the ride.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_time_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notice_max_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notice_min_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pickup_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_day": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "start_time_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Boundary": {
+        "description": "Serialization only, never planner intent. `Boundary::default()` exports\nstop_sequence as 1..=n and bases a frequency trip's rows at its first band.",
+        "properties": {
+          "anonymous_operator": {
+            "description": "The id given to the one agency that the feed names without an\nagency_id.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dated_calendars": {
+            "additionalProperties": {
+              "$ref": "#/$defs/DatedCalendar"
+            },
+            "description": "The export writes these services back as dates, under the\ncalendar.txt row they had (zero flags), if any.",
+            "type": "object"
+          },
+          "fare_networks_on_routes": {
+            "type": "boolean"
+          },
+          "frequency_bases": {
+            "additionalProperties": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "The first arrival of a frequency trip's rows. The spec reads those\nrows as offsets only.",
+            "type": "object"
+          },
+          "kind": {
+            "$ref": "#/$defs/BoundaryKind",
+            "default": "boundary"
+          },
+          "schema_version": {
+            "$ref": "#/$defs/SchemaVersion",
+            "default": 1
+          },
+          "shape_sequences": {
+            "additionalProperties": {
+              "items": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "description": "Kept only where the numbers are not 1..=n.",
+            "type": "object"
+          },
+          "stop_sequences": {
+            "additionalProperties": {
+              "items": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "description": "Kept only where the numbers are not 1..=n.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version"
+        ],
+        "type": "object"
+      },
+      "BoundaryKind": {
+        "const": "boundary"
+      },
+      "CalendarException": {
+        "additionalProperties": true,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/$defs/DayState"
+          }
+        },
+        "required": [
+          "date",
+          "state"
+        ],
+        "type": "object"
+      },
+      "CalendarRule": {
+        "additionalProperties": true,
+        "properties": {
+          "days": {
+            "$ref": "#/$defs/WeekdaySet",
+            "default": {
+              "fri": false,
+              "mon": false,
+              "sat": false,
+              "sun": false,
+              "thu": false,
+              "tue": false,
+              "wed": false
+            }
+          },
+          "exceptions": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/CalendarException"
+            },
+            "type": "array"
+          },
+          "ranges": {
+            "default": [],
+            "description": "Inclusive.",
+            "items": {
+              "$ref": "#/$defs/DateRange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "ranges",
+          "exceptions"
+        ],
+        "type": "object"
+      },
+      "Contactless": {
+        "enum": [
+          "unknown",
+          "accepted",
+          "not_accepted"
+        ],
+        "type": "string"
+      },
+      "Coord": {
+        "description": "A WGS84 position. The model never stores GeoJSON order, [lon, lat].",
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "DateRange": {
+        "additionalProperties": true,
+        "properties": {
+          "end": {
+            "format": "date",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
+      "DatedCalendar": {
+        "properties": {
+          "row": {
+            "description": "start_date and end_date as written. None when the feed had no row.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "DayState": {
+        "enum": [
+          "added",
+          "removed"
+        ],
+        "type": "string"
+      },
+      "DemandResponsive": {
+        "additionalProperties": true,
+        "properties": {
+          "booking_rules": {
+            "additionalProperties": {
+              "$ref": "#/$defs/BookingRule"
+            },
+            "type": "object"
+          },
+          "location_groups": {
+            "additionalProperties": {
+              "$ref": "#/$defs/LocationGroup"
+            },
+            "type": "object"
+          },
+          "trips": {
+            "additionalProperties": {
+              "$ref": "#/$defs/DemandTrip"
+            },
+            "description": "Trip ids are unique across these and the scheduled trips.",
+            "type": "object"
+          },
+          "zones": {
+            "description": "A GeoJSON FeatureCollection whose feature ids are the zone ids."
+          }
+        },
+        "type": "object"
+      },
+      "DemandTrip": {
+        "additionalProperties": true,
+        "properties": {
+          "alignment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bikes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "block": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cars": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headsign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route": {
+            "type": "string"
+          },
+          "service_type": {
+            "type": "string"
+          },
+          "short_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visits": {
+            "items": {
+              "$ref": "#/$defs/Visit"
+            },
+            "type": "array"
+          },
+          "wheelchair": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "route",
+          "service_type",
+          "visits"
+        ],
+        "type": "object"
+      },
+      "Departs": {
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "at",
+                "type": "string"
+              },
+              "start_secs": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "start_secs"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "One instance at `start_secs + k * headway_secs` while the start is\n`< end_secs`, for each band. All instances share the id and times of\nthe trip. Without `exact`, riders get the headway, not the minutes.",
+            "properties": {
+              "bands": {
+                "items": {
+                  "$ref": "#/$defs/HeadwayBand"
+                },
+                "type": "array"
+              },
+              "exact": {
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "every",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "bands",
+              "exact"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Direction": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "DurationLimit": {
+        "enum": [
+          "departure_to_arrival",
+          "departure_to_departure",
+          "arrival_to_departure",
+          "arrival_to_arrival"
+        ],
+        "type": "string"
+      },
+      "FareLegJoinRule": {
+        "additionalProperties": true,
+        "properties": {
+          "from_network": {
+            "type": "string"
+          },
+          "from_stop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_network": {
+            "type": "string"
+          },
+          "to_stop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from_network",
+          "to_network"
+        ],
+        "type": "object"
+      },
+      "FareLegRule": {
+        "additionalProperties": true,
+        "description": "Unset parts match any. The rule with the highest priority wins.",
+        "properties": {
+          "from_area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_timeframe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "leg_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "description": "`None` is 0.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "product": {
+            "type": "string"
+          },
+          "to_area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_timeframe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product"
+        ],
+        "type": "object"
+      },
+      "FareMedia": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FareMediaKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "FareMediaKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "paper_ticket",
+              "transit_card",
+              "contactless",
+              "mobile_app"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "none",
+            "description": "Cash, or a fare paid with no medium.",
+            "type": "string"
+          }
+        ]
+      },
+      "FareNetwork": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "FareOffer": {
+        "additionalProperties": true,
+        "description": "An unset category or medium matches any.",
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "media": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rider_category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "FareTransferKind": {
+        "enum": [
+          "first_leg_plus_transfer",
+          "every_leg_plus_transfer",
+          "transfer_only"
+        ],
+        "type": "string"
+      },
+      "FareTransferRule": {
+        "additionalProperties": true,
+        "properties": {
+          "duration_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DurationLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_limit_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from_leg_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/FareTransferKind"
+          },
+          "product": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_leg_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transfer_count": {
+            "description": "-1 is unlimited.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Fares": {
+        "additionalProperties": true,
+        "properties": {
+          "areas": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Area"
+            },
+            "type": "object"
+          },
+          "leg_join_rules": {
+            "items": {
+              "$ref": "#/$defs/FareLegJoinRule"
+            },
+            "type": "array"
+          },
+          "leg_rules": {
+            "items": {
+              "$ref": "#/$defs/FareLegRule"
+            },
+            "type": "array"
+          },
+          "media": {
+            "additionalProperties": {
+              "$ref": "#/$defs/FareMedia"
+            },
+            "type": "object"
+          },
+          "networks": {
+            "additionalProperties": {
+              "$ref": "#/$defs/FareNetwork"
+            },
+            "type": "object"
+          },
+          "products": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/$defs/FareOffer"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "rider_categories": {
+            "additionalProperties": {
+              "$ref": "#/$defs/RiderCategory"
+            },
+            "type": "object"
+          },
+          "timeframes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/$defs/Timeframe"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "transfer_rules": {
+            "items": {
+              "$ref": "#/$defs/FareTransferRule"
+            },
+            "type": "array"
+          },
+          "zone_fare_rules": {
+            "items": {
+              "$ref": "#/$defs/ZoneFareRule"
+            },
+            "type": "array"
+          },
+          "zone_fares": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ZoneFare"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "FeedSummary": {
+        "properties": {
+          "agencies": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "routes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stop_times": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stops": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "trips": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agencies",
+          "routes",
+          "stops",
+          "trips",
+          "stop_times"
+        ],
+        "type": "object"
+      },
+      "HeadwayBand": {
+        "additionalProperties": true,
+        "properties": {
+          "end_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "headway_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_secs",
+          "end_secs",
+          "headway_secs"
+        ],
+        "type": "object"
+      },
+      "ImportNote": {
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "dropped_trips",
+                "type": "string"
+              },
+              "missing_stop_coords": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "no_departure": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "single_stop": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "single_stop",
+              "no_departure",
+              "missing_stop_coords"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A transfers.txt row marks a stop whose walking group fewer than two\nroutes serve. The flag is reported, not applied.",
+            "properties": {
+              "kind": {
+                "const": "unusable_transfer_point",
+                "type": "string"
+              },
+              "stop": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "stop"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "unknown_shape",
+                "type": "string"
+              },
+              "shape": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "shape"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Layover": {
+        "additionalProperties": true,
+        "properties": {
+          "after_trip": {
+            "description": "An index into the trips of the block.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "after_trip",
+          "secs"
+        ],
+        "type": "object"
+      },
+      "Level": {
+        "additionalProperties": true,
+        "properties": {
+          "index": {
+            "description": "0 is the ground, and a negative index is below it.",
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "type": "object"
+      },
+      "LocationGroup": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Mode": {
+        "enum": [
+          "tram",
+          "subway",
+          "rail",
+          "bus",
+          "ferry",
+          "cable_car",
+          "gondola",
+          "funicular",
+          "trolleybus",
+          "monorail",
+          "other"
+        ],
+        "type": "string"
+      },
+      "Network": {
+        "additionalProperties": true,
+        "properties": {
+          "alignments": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Alignment"
+            },
+            "type": "object"
+          },
+          "anchor": {
+            "$ref": "#/$defs/Anchor",
+            "default": "noon_minus_twelve",
+            "description": "Every offset in the network counts from it."
+          },
+          "attributions": {
+            "items": {
+              "$ref": "#/$defs/Attribution"
+            },
+            "type": "array"
+          },
+          "blocks": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Block"
+            },
+            "type": "object"
+          },
+          "demand": {
+            "$ref": "#/$defs/DemandResponsive"
+          },
+          "fares": {
+            "$ref": "#/$defs/Fares"
+          },
+          "kind": {
+            "$ref": "#/$defs/NetworkKind",
+            "default": "network"
+          },
+          "levels": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Level"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operators": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Operator"
+            },
+            "type": "object"
+          },
+          "pathways": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Pathway"
+            },
+            "type": "object"
+          },
+          "pattern_trips": {
+            "additionalProperties": {
+              "$ref": "#/$defs/PatternTrips"
+            },
+            "type": "object"
+          },
+          "patterns": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Pattern"
+            },
+            "type": "object"
+          },
+          "plan": {
+            "$ref": "#/$defs/PlanMeta",
+            "default": {
+              "id": "",
+              "name": ""
+            }
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Publisher"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routes": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Route"
+            },
+            "type": "object"
+          },
+          "schema_version": {
+            "$ref": "#/$defs/NetworkVersion",
+            "default": 1,
+            "description": "A document without one is version 1."
+          },
+          "service_types": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ServiceType"
+            },
+            "type": "object"
+          },
+          "station_parts": {
+            "additionalProperties": {
+              "$ref": "#/$defs/StationPart"
+            },
+            "description": "Ids are unique across these and the stops.",
+            "type": "object"
+          },
+          "stops": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Stop"
+            },
+            "type": "object"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/$defs/TransferRule"
+            },
+            "type": "array"
+          },
+          "translations": {
+            "items": {
+              "$ref": "#/$defs/Translation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "name",
+          "plan",
+          "anchor",
+          "stops",
+          "routes",
+          "patterns",
+          "service_types",
+          "pattern_trips",
+          "blocks"
+        ],
+        "type": "object"
+      },
+      "NetworkError": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_parent_stop": {
+                "properties": {
+                  "parent": {
+                    "type": "string"
+                  },
+                  "stop": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stop",
+                  "parent"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_parent_stop"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_stop": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "stop": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "stop"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_stop"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_route": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "route": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "route"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_route"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_direction": {
+                "properties": {
+                  "direction": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "route": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "route",
+                  "direction"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_direction"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_alignment": {
+                "properties": {
+                  "alignment": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "alignment"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_alignment"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_pattern": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "pattern_trips": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern_trips",
+                  "pattern"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_pattern"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_service_type": {
+                "properties": {
+                  "pattern_trips": {
+                    "type": "string"
+                  },
+                  "service_type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern_trips",
+                  "service_type"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_service_type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_block_trip": {
+                "properties": {
+                  "block": {
+                    "type": "string"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block",
+                  "trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_block_trip"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_layover_stop": {
+                "properties": {
+                  "block": {
+                    "type": "string"
+                  },
+                  "stop": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block",
+                  "stop"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_layover_stop"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "pattern_too_short": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "pattern_too_short"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "empty_timing_profile": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "profile"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "empty_timing_profile"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "timepoint_count_mismatch": {
+                "properties": {
+                  "expected": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "got": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "profile",
+                  "expected",
+                  "got"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "timepoint_count_mismatch"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "first_timepoint_not_zero": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "profile"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "first_timepoint_not_zero"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "non_monotonic_times": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "profile"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "non_monotonic_times"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "overlapping_timing_profiles": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "overlapping_timing_profiles"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decreasing_distances": {
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "decreasing_distances"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "empty_pattern_trips": {
+                "properties": {
+                  "pattern_trips": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern_trips"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "empty_pattern_trips"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "duplicate_trip_id": {
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  },
+                  "b": {
+                    "type": "string"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip",
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "duplicate_trip_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "trip_times_mismatch": {
+                "properties": {
+                  "expected": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "got": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip",
+                  "expected",
+                  "got"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "trip_times_mismatch"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "trip_endpoint_unscheduled": {
+                "properties": {
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "trip_endpoint_unscheduled"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "timepoint_unscheduled": {
+                "properties": {
+                  "index": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip",
+                  "index"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "timepoint_unscheduled"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "first_offset_not_zero": {
+                "properties": {
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "first_offset_not_zero"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "trip_times_backwards": {
+                "properties": {
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "trip_times_backwards"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "zero_headway": {
+                "properties": {
+                  "band": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip",
+                  "band"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "zero_headway"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "empty_headway_band": {
+                "properties": {
+                  "band": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip",
+                  "band"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "empty_headway_band"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "overlapping_headway_bands": {
+                "properties": {
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "overlapping_headway_bands"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "bad_date_range": {
+                "properties": {
+                  "index": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "service_type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "service_type",
+                  "index"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "bad_date_range"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "transfer_point_without_connections": {
+                "properties": {
+                  "stop": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stop"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "transfer_point_without_connections"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "empty_block": {
+                "properties": {
+                  "block": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "empty_block"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "block_out_of_order": {
+                "properties": {
+                  "block": {
+                    "type": "string"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block",
+                  "trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "block_out_of_order"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "layover_after_last_trip": {
+                "properties": {
+                  "after_trip": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "block": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block",
+                  "after_trip"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "layover_after_last_trip"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One vehicle cannot run the block, because an instance arrives after\nthe next instance departs on a day that both run.",
+            "properties": {
+              "block_infeasible": {
+                "properties": {
+                  "arrival_secs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "block": {
+                    "type": "string"
+                  },
+                  "next": {
+                    "type": "string"
+                  },
+                  "start_secs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block",
+                  "trip",
+                  "arrival_secs",
+                  "next",
+                  "start_secs"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "block_infeasible"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The wait after trip `after_trip` is shorter than the recovery required\nwhere the vehicle waits. An authored layover longer than the\nrequirement is slack.",
+            "properties": {
+              "layover_infeasible": {
+                "properties": {
+                  "after_trip": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "block": {
+                    "type": "string"
+                  },
+                  "gap_secs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "required_by": {
+                    "$ref": "#/$defs/RecoverySource"
+                  },
+                  "required_secs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "block",
+                  "after_trip",
+                  "gap_secs",
+                  "required_secs",
+                  "required_by"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "layover_infeasible"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "duplicate_block_trip": {
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  },
+                  "b": {
+                    "type": "string"
+                  },
+                  "trip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trip",
+                  "a",
+                  "b"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "duplicate_block_trip"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "unknown_pattern_trips": {
+                "properties": {
+                  "pattern_trips": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern_trips"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unknown_pattern_trips"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "NetworkKind": {
+        "const": "network"
+      },
+      "NetworkVersion": {
+        "description": "A network built in code is the current version.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "NetworkWarning": {
+        "description": "A concern that does not make the document invalid. It never gates.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Trip instances that no block carries. A network with no blocks yet\ndoes not report it.",
+            "properties": {
+              "unassigned_trips": {
+                "properties": {
+                  "pattern_trips": {
+                    "type": "string"
+                  },
+                  "trips": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "pattern_trips",
+                  "trips"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unassigned_trips"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The calendar ranges that a fork inherited end before the pick starts.\n`plan_name` is the name, not the generated id.",
+            "properties": {
+              "no_service_in_plan_period": {
+                "properties": {
+                  "effective_from": {
+                    "type": "string"
+                  },
+                  "plan_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "plan_name",
+                  "effective_from"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "no_service_in_plan_period"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The stops document records the status. `status` is none when\nthe stop is not there yet. A suspension counts only when it covers the\nwhole period of the pick or has no end.",
+            "properties": {
+              "stop_not_in_service": {
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "stop": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "stop",
+                  "from"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "stop_not_in_service"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Operator": {
+        "additionalProperties": true,
+        "properties": {
+          "contactless": {
+            "description": "`None` is unknown.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fare_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "timezone"
+        ],
+        "type": "object"
+      },
+      "Pathway": {
+        "additionalProperties": true,
+        "properties": {
+          "both_ways": {
+            "description": "`false` when the pathway runs only from `from` to `to`.",
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string"
+          },
+          "length": {
+            "description": "Meters.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_slope": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_width": {
+            "description": "Meters.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "$ref": "#/$defs/PathwayMode"
+          },
+          "reversed_signposted_as": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signposted_as": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stair_count": {
+            "description": "Negative going down.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "to": {
+            "type": "string"
+          },
+          "traversal_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "mode",
+          "both_ways"
+        ],
+        "type": "object"
+      },
+      "PathwayMode": {
+        "enum": [
+          "walkway",
+          "stairs",
+          "moving_sidewalk",
+          "escalator",
+          "elevator",
+          "fare_gate",
+          "exit_gate"
+        ],
+        "type": "string"
+      },
+      "Pattern": {
+        "additionalProperties": true,
+        "properties": {
+          "alignment": {
+            "description": "An [`Alignment`] id. `None` means draw stop-to-stop lines.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "description": "One of the [`Route::directions`]. Bay and short-turn variants share a\ndirection. `None` when the route has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/$defs/PatternStop"
+            },
+            "type": "array"
+          },
+          "timing": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/TimingProfile"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "route",
+          "name",
+          "stops",
+          "timing"
+        ],
+        "type": "object"
+      },
+      "PatternStop": {
+        "additionalProperties": true,
+        "properties": {
+          "continuous_drop_off": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "continuous_pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Applies from here to the next stop. `None` defers to the route."
+          },
+          "distance_m": {
+            "description": "Meters along the pattern from its first stop, non-decreasing.",
+            "format": "double",
+            "type": "number"
+          },
+          "distance_published": {
+            "description": "`false` when `distance_m` is an estimate.",
+            "type": "boolean"
+          },
+          "drop_off": {
+            "$ref": "#/$defs/StopRule"
+          },
+          "drop_off_booking": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headsign": {
+            "description": "Overrides the headsign of the trip at this visit only\n(`visit_destination`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pickup": {
+            "$ref": "#/$defs/StopRule"
+          },
+          "pickup_booking": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stop": {
+            "type": "string"
+          },
+          "timepoint": {
+            "description": "Every trip carries both times here. Other stops may leave times\nunscheduled.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stop",
+          "timepoint",
+          "distance_m"
+        ],
+        "type": "object"
+      },
+      "PatternTrips": {
+        "additionalProperties": true,
+        "description": "The trips of one pattern under one service type. A timetable spans a\ndirection of a route across its patterns (`listing::timetable`).",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "service_type": {
+            "type": "string"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/$defs/Trip"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pattern",
+          "service_type",
+          "trips"
+        ],
+        "type": "object"
+      },
+      "PlanMeta": {
+        "additionalProperties": true,
+        "description": "Each pick is one document, effective from its service change date until\nthe next pick supersedes it. A document without plan metadata is\nunversioned, such as a fresh GTFS import.",
+        "properties": {
+          "effective_from": {
+            "description": "The service change date. None on unversioned documents. A plan in a\nchain must have one.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "default": "",
+            "description": "The sync key (LWW for each plan). Empty on unversioned documents.",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Publisher": {
+        "additionalProperties": true,
+        "properties": {
+          "contact_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_date": {
+            "description": "\"YYYYMMDD\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "language"
+        ],
+        "type": "object"
+      },
+      "RecoverySource": {
+        "oneOf": [
+          {
+            "enum": [
+              "policy"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "terminal",
+            "description": "The smallest authored layover at that terminal.",
+            "type": "string"
+          }
+        ]
+      },
+      "RiderCategory": {
+        "additionalProperties": true,
+        "properties": {
+          "default": {
+            "description": "The category a rider is in unless they say otherwise.",
+            "type": "boolean"
+          },
+          "eligibility_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "Route": {
+        "additionalProperties": true,
+        "description": "`name` is the short name that riders see (\"12\"). Display a route by\n[`Route::label`].",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactless": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Contactless"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None` defers to the operator."
+          },
+          "continuous_drop_off": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "continuous_pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None` means riders board and alight only at stops."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "directions": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Direction"
+            },
+            "description": "A pattern belongs to at most one. Empty for a route with no\ndirections.",
+            "type": "object"
+          },
+          "fare_network": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "long_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "$ref": "#/$defs/Mode"
+          },
+          "name": {
+            "description": "Empty for a route that has only a long name.",
+            "type": "string"
+          },
+          "operator": {
+            "description": "`None` is the only operator of the network.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text_color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_type": {
+            "description": "The published code for an extended type that `mode` does not say.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "SchemaVersion": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "ServiceType": {
+        "additionalProperties": true,
+        "description": "GTFS calls it service_id.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/$defs/CalendarRule"
+          }
+        },
+        "required": [
+          "name",
+          "rule"
+        ],
+        "type": "object"
+      },
+      "StationPart": {
+        "additionalProperties": true,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Coord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required of an entrance."
+          },
+          "info": {
+            "$ref": "#/$defs/StopInfo"
+          },
+          "kind": {
+            "$ref": "#/$defs/StationPartKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parent": {
+            "description": "For a boarding area, the platform.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "parent"
+        ],
+        "type": "object"
+      },
+      "StationPartKind": {
+        "enum": [
+          "entrance",
+          "node",
+          "boarding_area"
+        ],
+        "type": "string"
+      },
+      "Stop": {
+        "additionalProperties": true,
+        "properties": {
+          "info": {
+            "$ref": "#/$defs/StopInfo"
+          },
+          "kind": {
+            "$ref": "#/$defs/StopKind"
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transfer": {
+            "default": false,
+            "description": "Validation requires at least two routes to meet at a transfer point.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lon",
+          "transfer"
+        ],
+        "type": "object"
+      },
+      "StopInfo": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fare_zone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spoken_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street_access": {
+            "description": "`false` when riders reach the place only through the station, not\nfrom the street.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "timezone": {
+            "description": "Set only where it differs from the operator's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "`None` is unknown. A child place inherits its parent's.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "StopKind": {
+        "enum": [
+          "stop",
+          "station"
+        ],
+        "type": "string"
+      },
+      "StopOffset": {
+        "description": "Seconds after the start of the instance. `None` means not scheduled there.\nThe first arrival is 0. The first and last stops, and every timepoint,\ncarry both times.",
+        "properties": {
+          "arrival_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "departure_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "StopRule": {
+        "enum": [
+          "regular",
+          "not_available",
+          "phone_agency",
+          "ask_driver"
+        ],
+        "type": "string"
+      },
+      "Timeframe": {
+        "additionalProperties": true,
+        "description": "No start and end means the whole day.",
+        "properties": {
+          "end_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "service_type": {
+            "type": "string"
+          },
+          "start_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service_type"
+        ],
+        "type": "object"
+      },
+      "TimingProfile": {
+        "additionalProperties": true,
+        "description": "The run times for new trips that depart in `[start_secs, end_secs)`.\n`at_timepoints` has one entry for each timepoint, in pattern order. The\nfirst entry is 0.",
+        "properties": {
+          "at_timepoints": {
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "end_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_secs",
+          "end_secs",
+          "at_timepoints"
+        ],
+        "type": "object"
+      },
+      "TransferEnd": {
+        "additionalProperties": true,
+        "description": "Unset parts match anything.",
+        "properties": {
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TransferKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "recommended",
+              "minimum_time",
+              "not_possible",
+              "in_seat_not_allowed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "timed",
+            "description": "The departing vehicle waits for the arriving one.",
+            "type": "string"
+          },
+          {
+            "const": "in_seat",
+            "description": "The rider stays in the vehicle from one trip to the next.",
+            "type": "string"
+          }
+        ]
+      },
+      "TransferRule": {
+        "additionalProperties": true,
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/TransferEnd"
+          },
+          "kind": {
+            "$ref": "#/$defs/TransferKind"
+          },
+          "min_transfer_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "to": {
+            "$ref": "#/$defs/TransferEnd"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Translation": {
+        "additionalProperties": true,
+        "description": "`table` and `field` use the names of the published dataset (\"stops\",\n\"stop_name\"). A text is found by `record` (and `sub_record` where a record\nneeds two keys) or by its value in the original language.",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "record": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sub_record": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "table": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "table",
+          "field",
+          "language",
+          "text"
+        ],
+        "type": "object"
+      },
+      "Trip": {
+        "additionalProperties": true,
+        "description": "`times[i]` is the time at `pattern.stops[i]`. The fields are in canonical\nkey order (RFC 8785), so the canonical bytes stream in one pass.",
+        "properties": {
+          "bikes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "cars": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "departs": {
+            "$ref": "#/$defs/Departs"
+          },
+          "headsign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "short_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "times": {
+            "items": {
+              "$ref": "#/$defs/StopOffset"
+            },
+            "type": "array"
+          },
+          "wheelchair": {
+            "description": "`None` is unknown.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "departs",
+          "id",
+          "times"
+        ],
+        "type": "object"
+      },
+      "TripRef": {
+        "additionalProperties": true,
+        "description": "A frequency trip in a block is every one of its instances, back to back.",
+        "properties": {
+          "trip": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip"
+        ],
+        "type": "object"
+      },
+      "Visit": {
+        "additionalProperties": true,
+        "description": "Times and windows are seconds after the service-day anchor.",
+        "properties": {
+          "arrival_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "continuous_drop_off": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "continuous_pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StopRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "departure_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "distance": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "drop_off": {
+            "$ref": "#/$defs/StopRule"
+          },
+          "drop_off_booking": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headsign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pickup": {
+            "$ref": "#/$defs/StopRule"
+          },
+          "pickup_booking": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/$defs/VisitPlace"
+          },
+          "timepoint": {
+            "description": "`Some(true)` is an exact time. `Some(false)` is an approximate one.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "window_end_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "window_start_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "place"
+        ],
+        "type": "object"
+      },
+      "VisitPlace": {
+        "oneOf": [
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "stop",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "location_group",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "zone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "WeekdaySet": {
+        "description": "A rule with no flags still runs on dates that are `Added`.",
+        "properties": {
+          "fri": {
+            "default": false,
+            "type": "boolean"
+          },
+          "mon": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sat": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sun": {
+            "default": false,
+            "type": "boolean"
+          },
+          "thu": {
+            "default": false,
+            "type": "boolean"
+          },
+          "tue": {
+            "default": false,
+            "type": "boolean"
+          },
+          "wed": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "type": "object"
+      },
+      "ZoneFare": {
+        "additionalProperties": true,
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_before_boarding": {
+            "type": "boolean"
+          },
+          "price": {
+            "format": "double",
+            "type": "number"
+          },
+          "transfer_secs": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "transfers": {
+            "description": "`None` is unlimited.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "price",
+          "currency",
+          "paid_before_boarding"
+        ],
+        "type": "object"
+      },
+      "ZoneFareRule": {
+        "additionalProperties": true,
+        "description": "Unset parts match anything.",
+        "properties": {
+          "contains_zone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destination_zone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fare": {
+            "type": "string"
+          },
+          "origin_zone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fare"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "boundary": {
+            "$ref": "#/$defs/Boundary"
+          },
+          "boundary_hash": {
+            "type": "string"
+          },
+          "first_service_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/$defs/Network"
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/$defs/ImportNote"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "import",
+            "type": "string"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "network",
+          "boundary",
+          "notes",
+          "network_hash",
+          "boundary_hash",
+          "timezone",
+          "first_service_date"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/NetworkError"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "validate",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/NetworkWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "feed_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "export",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/$defs/FeedSummary"
+          },
+          "zip_b64": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "feed_hash",
+          "summary",
+          "zip_b64"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "document",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/$defs/PlanMeta"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "document",
+          "document_hash",
+          "plan",
+          "timezone"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/NetworkError"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "publishable",
+            "type": "string"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/$defs/NetworkWarning"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/NetworkWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "refusals",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "stored_plans",
+            "type": "string"
+          },
+          "plans": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "op",
+          "plans"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "network",
+  "requests": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "feed_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "import",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "feed_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "validate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "network_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "boundary_hash": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "export",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "network_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "document",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "network_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "publishable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "network_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": true,
+          "op": {
+            "const": "stored_plans",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "document"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

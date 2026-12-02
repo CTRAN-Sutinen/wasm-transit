@@ -19,6 +19,7 @@ import (
 	"rustwasm/server/httpx"
 	"rustwasm/server/kinds"
 	"rustwasm/server/logs"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -147,7 +148,7 @@ func (o *Orders) HandleWorkOrder(w http.ResponseWriter, r *http.Request) {
 		if err := host.InvokeBytes(ctx, l.LoadCode(e.StoreKind), doc, &loaded); err != nil {
 			return err
 		}
-		return host.Invoke(ctx, map[string]any{"op": e.WorkOrder.Call, hashField: wasmhost.LoadedHash(loaded), "id": req.Request, "action": req.Action}, &call)
+		return host.Invoke(ctx, ops.Named(e.WorkOrder.Call, map[string]any{hashField: wasmhost.LoadedHash(loaded), "id": req.Request, "action": req.Action}), &call)
 	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
@@ -188,7 +189,7 @@ func (o *Orders) HandleWorkOrder(w http.ResponseWriter, r *http.Request) {
 	answer.ReadOn = o.today()
 	// The write runs over the records at the head, so a record written
 	// meanwhile is kept.
-	op, _ := json.Marshal(map[string]any{"cap": e.Module, "op": e.WorkOrder.Record, "args": map[string]any{"id": req.Request, "work_order": answer}})
+	op := ops.WriteOp(e.Module, e.WorkOrder.Record, map[string]any{"id": req.Request, "work_order": answer})
 	write := logs.Write{Writer: "work-orders:" + o.system().Name(), Op: e.WorkOrder.Method + " " + e.WorkOrder.Path, ArgsHash: store.HashOf(body), Key: req.Key}
 	_, _, got, refusal, err := o.logs.Receive(ctx, r, l, write, logs.Call{Ops: []json.RawMessage{op}})
 	if err != nil {

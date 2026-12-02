@@ -217,6 +217,11 @@ and before a release.
    document an answer holds must match its locked schema. A changed
    document shape fails `just caps` until its version is bumped and
    `just schema-lock` freezes it (docs/FORMATS.md, "The schema lock").
+   The op-schema gate (`generator::checks::op_examples`) runs the same
+   examples against their op's request and answer schemas
+   (docs/architecture/bus.md, "The op schemas"). A changed request or
+   answer changes the server's Go client, so a call it breaks fails the
+   Go build.
 3. **A Go round-trip test** if server-visible behavior changes. A new
    or changed route, method, parameter, or body also changes
    `server/openapi.json`, the HTTP contract. The Go test binary checks

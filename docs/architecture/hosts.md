@@ -71,6 +71,7 @@ Each host has four parts:
 | Upstream | the bucket | the server, or the export's files | the server or an export's files (`--upstream`), a page's journal (`--journal`), and the files and URLs its user names |
 | Working copy | heads and blobs in memory; with `-store-cache`, the same on disk | IndexedDB (documents, plans, the outbox, and the disruptions page's last copy of the edit document) and the service worker's caches (the pages, the modules, the last copy of a rider page's reads) | the upstream's last heads and its blobs by hash (`.caps-sessions/.upstreams/`), and the session folder (`.caps-sessions/NAME/`) |
 | Modules | its linked assembly in wazero: a long-lived instance, authz's own, and a fresh one for each import or publish | the page's linked assembly in its bus worker | any module, in its bus worker, or a page's assembly for a replay |
+| Op calls | `server/ops`, generated from the op schemas: a typed method for each op, each answer read strictly, and the module checked against it at boot ([server.md](server.md), "How the server calls a capability") | `ask` in the engine core, typed by the bindings | `ask` in the engine core; an agent's typed `--op` is checked against the op's fields |
 | Clock | the server's clock | the device's clock, in the agency's zone (`web/src/clock.ts`) | the machine's clock, in the zone of `--tz` or the session's network |
 
 ## The chain

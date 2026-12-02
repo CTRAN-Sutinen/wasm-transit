@@ -73,7 +73,7 @@ function linkedShell(instance: Instance) {
 }
 
 const byId = Object.fromEntries(manifest.capabilities.map((c) => [c.id, c]));
-assert(manifest.kernel === 1, "manifest speaks kernel v1");
+assert(manifest.kernel === 2, "manifest speaks kernel v2");
 assert(byId.gtfs && byId.router, "manifest advertises gtfs and router");
 assert(byId.network, "manifest advertises the network capability");
 assert(byId.router.consumes.network === "network", "router declares its registry edge: it consumes network documents");
@@ -1410,6 +1410,11 @@ for (const cap of manifest.capabilities) {
     about.capabilities.length === 1 && about.capabilities[0].id === cap.id &&
       JSON.stringify(about.capabilities[0].documents) === JSON.stringify(cap.documents),
     `${cap.id}'s module reads what its manifest entry says (${cap.documents.join(", ") || "nothing"})`,
+  );
+  const sorted = (ops: string[]) => JSON.stringify([...ops].sort());
+  assert(
+    sorted(about.capabilities[0].ops) === sorted(cap.ops),
+    `${cap.id}'s module answers the ops its manifest entry names`,
   );
 }
 

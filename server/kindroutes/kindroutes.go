@@ -15,6 +15,7 @@ import (
 
 	"rustwasm/server/httpx"
 	"rustwasm/server/logs"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -58,7 +59,7 @@ func (k *Routes) HandleKindPost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "body: a JSON object, the arguments of "+kind.Module+" "+post.Op, http.StatusBadRequest)
 		return
 	}
-	op, _ := json.Marshal(map[string]any{"cap": kind.Module, "op": post.Op, "args": args})
+	op := ops.WriteOp(kind.Module, post.Op, args)
 	write := logs.Write{Writer: httpx.Writer(r, "anonymous"), Op: "POST " + post.Path, ArgsHash: store.HashOf(body)}
 	_, landed, got, refusal, err := k.logs.Receive(r.Context(), r, route.Log, write, logs.Call{Ops: []json.RawMessage{op}})
 	if err != nil {

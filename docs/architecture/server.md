@@ -12,8 +12,9 @@ The server links one assembly, as each UI does:
 the capabilities that `server/capabilities.json` lists (the ones the
 server calls by name) and each capability the kind list names to check
 or receive a kind, so a new kind's capability needs no line in the
-list. At boot the server refuses a module that does not link them.
-The manifest's `wasm_hash` names the module.
+list. At boot the server refuses a module that does not link them, or
+that differs from the one its client was written against (below). The
+manifest's `wasm_hash` names the module.
 
 **The code, by concept.** `package main` holds only the wiring: the
 flags and config (`flags.go`, `config.go`), the boot and the mux (`main.go`,
@@ -40,6 +41,7 @@ fields. Each concept is a package:
 | `server/proxy` | the geocoder proxy and the dev `/rt` relay |
 | `server/kinds` | the kind table, read |
 | `server/store` | the bucket: blobs, pointers, the logs' entries and checkpoints |
+| `server/ops` | the typed client of the capabilities, generated (below) |
 | `server/wasmhost` | the module ABI, and the long-lived instance (`Held`) |
 | `server/httpx` | the answers every route shares: a failure, a module's error, a stale head, unknown fields, the writer |
 
@@ -48,6 +50,36 @@ route finds no handler. `node tools/caps-run.mjs kind <tag>` prints a
 kind's whole path: each route and its Go handler, its log, its ops and
 the library functions behind them, its read rights, and its store
 layout.
+
+**How the server calls a capability.** Through `server/ops`, which
+`gen-manifest --ops` writes from the op schemas before the modules build
+(`just caps`; [bus.md](bus.md), "The op schemas"). It is gitignored, and
+nobody edits it: the generator refuses to write over a hand edit. It has
+one type for each capability the server calls by name
+(`server/capabilities.json`; `ops.Plans`, made from a host that speaks
+to `plans`), one method for each op that
+takes the op's `Args` struct and returns its `Answer` struct, and one
+struct for each intent of a log's `receive`, whose `Call()` is the op of
+the write. A document crosses as `json.RawMessage`, because its bytes are
+what the module hashes. An answer is decoded strictly: a field the schema
+does not name, or a missing required one, is an `ops.AnswerError` that
+names the capability, the op, and the field. So a field renamed in Rust
+fails the Go build where a call uses it, and fails the call where one
+does not. `<Op>Raw` returns the answer's bytes too, for a route that
+passes them on ("No domain logic in Go", below).
+
+A call whose op, capability, or fields the kind table names (a kind's
+`validate`, its work order `call`, a pick's `export` and the pick's own
+pin, a log's `receive`, `log_document`, and `log_revert`) builds its
+request with `ops.Named`, and an op of a write with `ops.WriteOp`. The
+server names no kind that the table routes (the arch gates), so the
+client holds none of their capabilities. At boot the server asks the
+module's `about` for each capability's ops and the digest of its op
+schemas, and stops when a capability, an op, or a digest differs from
+`ops.Capabilities` (`differs`). In store mode it also stops when the
+kind table names an op that the module does not answer (`unanswered`).
+The `-wasm` flag can name any module, so this check is what makes the
+binary and its module agree.
 
 Each call names its capability: a JSON request carries `"cap"`, and a
 capability's bulk op carries its index (`wasmhost.Speak`). The server

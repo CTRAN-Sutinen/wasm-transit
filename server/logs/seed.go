@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -74,7 +75,7 @@ func (ls *Logs) Seed(files map[string]SeedFile) {
 				heads[kind] = fwd
 			}
 		}
-		op, _ := json.Marshal(map[string]any{"cap": l.receive, "op": "migrate"})
+		op := ops.WriteOp(l.receive, "migrate", nil)
 		w := Write{Writer: writer, Op: "migrate", Note: strings.Join(note, ", ")}
 		if len(hashes) == 1 {
 			w.ArgsHash = hashes[0]

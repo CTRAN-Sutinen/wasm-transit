@@ -5,11 +5,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
 	"testing"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -24,31 +26,24 @@ func (r rawJSON) MarshalJSON() ([]byte, error) { return []byte(r), nil }
 func writeLog(t *testing.T, host *wasmhost.Host, s *store.Store, log, kind string, values []string) {
 	t.Helper()
 	ctx := context.Background()
-	var checkpoint any
+	l := ops.NewLog(host)
+	var checkpoint json.RawMessage
 	for seq, value := range values {
-		header := map[string]any{"log": log, "seq": seq + 1, "writer": "w", "at_ms": 1, "module": "cap-log@" + host.Hash(), "intent": map[string]any{"op": "test"}}
-		req := map[string]any{"op": "compose", "header": header,
-			"next": []any{map[string]any{"kind": kind, "version": 1, "records": map[string]any{"A": rawJSON(value)}}}}
-		if checkpoint != nil {
-			req["checkpoint"] = checkpoint
-		}
-		var composed struct {
-			Entry string `json:"entry"`
-		}
-		if err := host.Invoke(ctx, req, &composed); err != nil {
+		header := ops.Header{Log: log, Seq: uint64(seq + 1), Writer: "w", AtMs: 1, Module: "cap-log@" + host.Hash(), Intent: ops.Intent{Op: "test"}}
+		next := []any{map[string]any{"kind": kind, "version": 1, "records": map[string]any{"A": rawJSON(value)}}}
+		composed, err := l.Compose(ctx, ops.LogComposeArgs{Header: ops.JSON(header), Next: ops.JSON(next), Checkpoint: checkpoint})
+		if err != nil || composed.Entry == nil {
 			t.Fatal(err)
 		}
-		if err := s.AppendEntry(log, int64(seq+1), []byte(composed.Entry)); err != nil {
+		if err := s.AppendEntry(log, int64(seq+1), []byte(*composed.Entry)); err != nil {
 			t.Fatal(err)
 		}
 		entries, _ := s.Entries(log, 0, int64(seq+1))
-		var folded struct {
-			Checkpoint string `json:"checkpoint"`
-		}
-		if err := host.Invoke(ctx, map[string]any{"op": "fold", "log": log, "entries": entries}, &folded); err != nil {
+		folded, err := l.Fold(ctx, ops.LogFoldArgs{Log: log, Entries: ops.JSON(entries)})
+		if err != nil {
 			t.Fatal(err)
 		}
-		checkpoint = rawJSON(folded.Checkpoint)
+		checkpoint = json.RawMessage(folded.Checkpoint)
 		if seq == 1 {
 			if err := s.PutCheckpoint(log, 2, []byte(folded.Checkpoint)); err != nil {
 				t.Fatal(err)
@@ -92,25 +87,22 @@ func TestVerifyFoldsEachLogThroughCapLog(t *testing.T) {
 func appendEntry(t *testing.T, host *wasmhost.Host, s *store.Store, seq int, next []any) {
 	t.Helper()
 	ctx := context.Background()
-	header := map[string]any{"log": "stops", "seq": seq, "writer": "w", "at_ms": seq, "module": "cap-log@" + host.Hash(), "intent": map[string]any{"op": "test"}}
-	req := map[string]any{"op": "compose", "header": header, "next": next}
+	l := ops.NewLog(host)
+	header := ops.Header{Log: "stops", Seq: uint64(seq), Writer: "w", AtMs: uint64(seq), Module: "cap-log@" + host.Hash(), Intent: ops.Intent{Op: "test"}}
+	args := ops.LogComposeArgs{Header: ops.JSON(header), Next: ops.JSON(next)}
 	if seq > 1 {
 		entries, _ := s.Entries("stops", 0, int64(seq-1))
-		var folded struct {
-			Checkpoint string `json:"checkpoint"`
-		}
-		if err := host.Invoke(ctx, map[string]any{"op": "fold", "log": "stops", "entries": entries}, &folded); err != nil {
+		folded, err := l.Fold(ctx, ops.LogFoldArgs{Log: "stops", Entries: ops.JSON(entries)})
+		if err != nil {
 			t.Fatal(err)
 		}
-		req["checkpoint"] = rawJSON(folded.Checkpoint)
+		args.Checkpoint = json.RawMessage(folded.Checkpoint)
 	}
-	var composed struct {
-		Entry string `json:"entry"`
-	}
-	if err := host.Invoke(ctx, req, &composed); err != nil || composed.Entry == "" {
+	composed, err := l.Compose(ctx, args)
+	if err != nil || composed.Entry == nil {
 		t.Fatalf("entry %d: %v", seq, err)
 	}
-	if err := s.AppendEntry("stops", int64(seq), []byte(composed.Entry)); err != nil {
+	if err := s.AppendEntry("stops", int64(seq), []byte(*composed.Entry)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -175,15 +167,13 @@ func TestRevertListsTheReferencesIntoTheCommitsItDrops(t *testing.T) {
 	if _, _, err := s.CAS("plan.fall", store.HashOf(first), second, env, store.HashOf(second), "w", 2); err != nil {
 		t.Fatal(err)
 	}
-	header := map[string]any{"log": "plans", "seq": 1, "writer": "w", "at_ms": 3, "module": "cap-log@" + host.Hash(), "intent": map[string]any{"op": "test"}}
+	header := ops.Header{Log: "plans", Seq: 1, Writer: "w", AtMs: 3, Module: "cap-log@" + host.Hash(), Intent: ops.Intent{Op: "test"}}
 	frozen := map[string]any{"kind": "frozen_version", "version": 1, "records": map[string]any{"fall@2": map[string]any{"network_hash": store.HashOf(second), "purpose": "p"}}}
-	var composed struct {
-		Entry string `json:"entry"`
-	}
-	if err := host.Invoke(ctx, map[string]any{"op": "compose", "header": header, "next": []any{frozen}}, &composed); err != nil || composed.Entry == "" {
+	composed, err := ops.NewLog(host).Compose(ctx, ops.LogComposeArgs{Header: ops.JSON(header), Next: ops.JSON([]any{frozen})})
+	if err != nil || composed.Entry == nil {
 		t.Fatalf("the plans log's entry: %v", err)
 	}
-	if err := s.AppendEntry("plans", 1, []byte(composed.Entry)); err != nil {
+	if err := s.AppendEntry("plans", 1, []byte(*composed.Entry)); err != nil {
 		t.Fatal(err)
 	}
 

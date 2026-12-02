@@ -104,6 +104,7 @@ impl Write {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Received {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "bindings", ts(optional))]
@@ -161,6 +162,7 @@ pub struct Received {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct MadeDocument {
     pub kind: String,
     pub version: u32,
@@ -216,6 +218,7 @@ impl Received {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Failed {
     pub op: usize,
     #[cfg_attr(feature = "bindings", ts(type = "{ message: string, code?: string }"))]
@@ -226,6 +229,7 @@ pub struct Failed {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Conflict {
     pub op: usize,
     pub id: String,
@@ -234,6 +238,7 @@ pub struct Conflict {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Moved {
     /// Empty means no head.
     pub current: String,
@@ -351,6 +356,7 @@ impl OpCall {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Refused {
     pub op: usize,
     #[cfg_attr(feature = "bindings", ts(type = "Array<unknown>"))]

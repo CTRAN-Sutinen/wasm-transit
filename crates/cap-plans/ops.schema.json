@@ -1,0 +1,2079 @@
+{
+  "answers": {
+    "$defs": {
+      "Broken": {
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EntryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "names": {
+            "type": "string"
+          },
+          "rule": {
+            "description": "Set when the target is held but a rule of the kinds at both ends\ndoes not accept its state (D-233). It ends the sentence \"… names stop\nB, which \" on a page, as in \"was retired on 2026-10-01\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "kind",
+          "id",
+          "field",
+          "target",
+          "names"
+        ],
+        "type": "object"
+      },
+      "Conflict": {
+        "description": "Nothing is written, and the writer reads again.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "type": "object"
+      },
+      "EntryRef": {
+        "properties": {
+          "log": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "log",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "Failed": {
+        "properties": {
+          "error": {
+            "$ref": "#/$defs/Refusal"
+          },
+          "op": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "error"
+        ],
+        "type": "object"
+      },
+      "FrozenKind": {
+        "const": "frozen_versions"
+      },
+      "FrozenVersion": {
+        "additionalProperties": true,
+        "properties": {
+          "effective_from": {
+            "type": "string"
+          },
+          "from_network_hash": {
+            "description": "The network hash of the frozen version that a migration brought\nforward (D-232).",
+            "format": "content-hash",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-references": "network"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network_hash": {
+            "format": "content-hash",
+            "type": "string",
+            "x-references": "network"
+          },
+          "plan_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "description": "In the agency's words, such as \"board packet\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "network_hash",
+          "plan_id",
+          "name",
+          "effective_from",
+          "purpose"
+        ],
+        "type": "object"
+      },
+      "FrozenVersions": {
+        "additionalProperties": true,
+        "description": "A version stays when adopted, so every network that was ever in force is\nhere (D-191).",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrozenKind",
+            "default": "frozen_versions"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "versions": {
+            "additionalProperties": {
+              "$ref": "#/$defs/FrozenVersion"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "KindRecords": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "records"
+        ],
+        "type": "object"
+      },
+      "MadeDocument": {
+        "description": "`pointer` is absent for a blob only.",
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "pointer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      "Moved": {
+        "properties": {
+          "current": {
+            "description": "Empty means no head.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current"
+        ],
+        "type": "object"
+      },
+      "Overlap": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "PickStatus": {
+        "description": "Republishing a retired pick's id restores it.",
+        "enum": [
+          "published",
+          "retired"
+        ],
+        "type": "string"
+      },
+      "PlanIssue": {
+        "oneOf": [
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "duplicate_plan_id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "plan_missing_effective_date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "duplicate_effective_date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "date",
+              "a",
+              "b"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "unversioned_plan",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "unknown_pick",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A pick that has taken effect is corrected by republishing, not retired.",
+            "properties": {
+              "effective_from": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "pick_took_effect",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "effective_from"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A new, restored, or moved pick never lands before today. A pick\nrepublished under its own date always publishes.",
+            "properties": {
+              "effective_from": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "pick_dated_in_past",
+                "type": "string"
+              },
+              "today": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "effective_from",
+              "today"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "freeze_without_purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "not_frozen",
+                "type": "string"
+              },
+              "network_hash": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "network_hash"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PlanPeriod": {
+        "description": "The `until` end is derived, never stored, because a plan's date may move.",
+        "properties": {
+          "effective_from": {
+            "description": "\"YYYY-MM-DD\".",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "until": {
+            "description": "\"YYYY-MM-DD\" of the next pick, if any. The period is\n[effective_from, until).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "effective_from",
+          "until"
+        ],
+        "type": "object"
+      },
+      "PlansKind": {
+        "const": "plans"
+      },
+      "PublishedPlan": {
+        "additionalProperties": true,
+        "properties": {
+          "effective_from": {
+            "description": "\"YYYY-MM-DD\". A published pick is always dated.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network_hash": {
+            "description": "\"sha256:<hex>\" of the canonical network document.",
+            "format": "content-hash",
+            "type": "string",
+            "x-references": "network"
+          },
+          "status": {
+            "$ref": "#/$defs/PickStatus",
+            "default": "published"
+          },
+          "stops_entry": {
+            "description": "The hash of that entry as stored, so an entry overwritten in the\nstore is detected (D-232). Absent beside a seq read before the\nhash was kept.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops_seq": {
+            "description": "Absent when the adoption read no stops, or the pick predates the plans\nlog (D-191).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "x-references": "log.stops"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effective_from",
+          "network_hash",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PublishedPlans": {
+        "additionalProperties": true,
+        "description": "Picks are sorted by (effective_from, id), one entry per id, so one set of\npicks is one byte sequence.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/PlansKind",
+            "default": "plans",
+            "description": "A copy without a kind tag reads as the plans document."
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/PublishedPlan"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "plans"
+        ],
+        "type": "object"
+      },
+      "Received": {
+        "description": "`entry` is absent when the write changes nothing, landed before, hit an\noverlap, a refusal, a moved head, or a conflict. `unknown_fields` names\nthe fields that a written document carries and this build does not know.",
+        "properties": {
+          "answer": true,
+          "broken": {
+            "description": "The write is refused and no entry comes back (`Write::read`, D-233).",
+            "items": {
+              "$ref": "#/$defs/Broken"
+            },
+            "type": "array"
+          },
+          "changes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conflict": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Conflict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Failed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heads": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "landed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "made": {
+            "description": "The host stores these before the entry, so the entry never names a\ndocument that the store does not hold.",
+            "items": {
+              "$ref": "#/$defs/MadeDocument"
+            },
+            "type": "array"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Moved"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overlap": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Overlap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "references": {
+            "description": "The write's warnings, for a person (`Write::now`).",
+            "items": {
+              "$ref": "#/$defs/Broken"
+            },
+            "type": "array"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Refused"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unknown_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "type": "object"
+      },
+      "Refusal": {
+        "anyOf": [
+          {
+            "oneOf": [
+              {
+                "description": "The module does not hold the document. The host registers it with\n`load` and asks again.",
+                "properties": {
+                  "code": {
+                    "const": "unknown_document",
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "load": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "kind",
+                  "hash",
+                  "load"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "A newer build wrote the document. `read` is true when this build read\nit one version ahead and refused only a write over it.",
+                "properties": {
+                  "code": {
+                    "const": "newer_version",
+                    "type": "string"
+                  },
+                  "found": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "type": "boolean"
+                  },
+                  "reads": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "code",
+                  "kind",
+                  "found",
+                  "reads",
+                  "read"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {}
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "Refused": {
+        "properties": {
+          "op": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refusals": true
+        },
+        "required": [
+          "op",
+          "refusals"
+        ],
+        "type": "object"
+      },
+      "TimelineRow": {
+        "description": "`key` is absent for a published pick that the device does not hold yet.",
+        "properties": {
+          "effective_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "published": {
+            "description": "In production, so read-only: a published pick, or the deployment's feed.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effective_from",
+          "published",
+          "loaded"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "op": {
+            "const": "resolve",
+            "type": "string"
+          },
+          "plan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "plan"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PlanIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "validate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "issues"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "periods",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/$defs/PlanPeriod"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "periods"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "in_force": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PlanIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "timeline",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/$defs/PlanPeriod"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/$defs/TimelineRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "rows",
+          "in_force",
+          "periods",
+          "issues"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PlanIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "publish",
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "published",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "in_force",
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "plan"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "in_use",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/PublishedPlan"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "plans"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PlanIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "retire",
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "published",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frozen": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FrozenVersions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PlanIssue"
+            },
+            "type": "array"
+          },
+          "next": {
+            "items": {
+              "$ref": "#/$defs/KindRecords"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "freeze",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "frozen",
+          "document",
+          "document_hash",
+          "next"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PlanIssue"
+            },
+            "type": "array"
+          },
+          "next": {
+            "items": {
+              "$ref": "#/$defs/KindRecords"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "adopt",
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "issues",
+          "published",
+          "document",
+          "document_hash",
+          "next"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "next": {
+            "items": {
+              "$ref": "#/$defs/KindRecords"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "log_records",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "next"
+        ],
+        "type": "object"
+      },
+      {
+        "$ref": "#/$defs/Received",
+        "properties": {
+          "op": {
+            "const": "receive",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "document_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "log_document",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "document",
+          "document_hash"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "plans",
+  "intents": {
+    "$defs": {
+      "PlanInfo": {
+        "properties": {
+          "effective_from": {
+            "description": "\"YYYY-MM-DD\". `None` on an unversioned plan (a fresh import).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "freeze",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/$defs/PlanInfo"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "plan",
+          "network_hash",
+          "purpose"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "adopt",
+            "type": "string"
+          },
+          "stops_entry": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops_seq": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "network_hash",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "const": "retire",
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "adopt": {
+            "default": false,
+            "type": "boolean"
+          },
+          "from_network_hash": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "pick",
+            "type": "string"
+          },
+          "purpose": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops_entry": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops_seq": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "migrate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Intent"
+  },
+  "requests": {
+    "$defs": {
+      "DevicePlan": {
+        "description": "`served` marks the deployment's feed, which production serves until a\npick takes effect.",
+        "properties": {
+          "effective_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Empty for a plan with no pick identity.",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "served": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FrozenKind": {
+        "const": "frozen_versions"
+      },
+      "FrozenVersion": {
+        "additionalProperties": true,
+        "properties": {
+          "effective_from": {
+            "type": "string"
+          },
+          "from_network_hash": {
+            "description": "The network hash of the frozen version that a migration brought\nforward (D-232).",
+            "format": "content-hash",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-references": "network"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network_hash": {
+            "format": "content-hash",
+            "type": "string",
+            "x-references": "network"
+          },
+          "plan_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "description": "In the agency's words, such as \"board packet\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "network_hash",
+          "plan_id",
+          "name",
+          "effective_from",
+          "purpose"
+        ],
+        "type": "object"
+      },
+      "FrozenVersions": {
+        "additionalProperties": true,
+        "description": "A version stays when adopted, so every network that was ever in force is\nhere (D-191).",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrozenKind",
+            "default": "frozen_versions"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "versions": {
+            "additionalProperties": {
+              "$ref": "#/$defs/FrozenVersion"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "Header": {
+        "properties": {
+          "at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "intent": {
+            "$ref": "#/$defs/Intent"
+          },
+          "log": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "seq": {
+            "description": "From 1.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "writer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "seq",
+          "writer",
+          "at_ms",
+          "module",
+          "intent"
+        ],
+        "type": "object"
+      },
+      "Held": {
+        "description": "A record as the entry that wrote it stored it.",
+        "properties": {
+          "value": true,
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Intent": {
+        "additionalProperties": true,
+        "properties": {
+          "args_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claimed_at_ms": {
+            "description": "A claim beside the host's `at_ms`, never the entry's time.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      "OpCall": {
+        "properties": {
+          "args": {
+            "default": null
+          },
+          "cap": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cap",
+          "op"
+        ],
+        "type": "object"
+      },
+      "PickStatus": {
+        "description": "Republishing a retired pick's id restores it.",
+        "enum": [
+          "published",
+          "retired"
+        ],
+        "type": "string"
+      },
+      "PlanInfo": {
+        "properties": {
+          "effective_from": {
+            "description": "\"YYYY-MM-DD\". `None` on an unversioned plan (a fresh import).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PlansKind": {
+        "const": "plans"
+      },
+      "PublishedPlan": {
+        "additionalProperties": true,
+        "properties": {
+          "effective_from": {
+            "description": "\"YYYY-MM-DD\". A published pick is always dated.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network_hash": {
+            "description": "\"sha256:<hex>\" of the canonical network document.",
+            "format": "content-hash",
+            "type": "string",
+            "x-references": "network"
+          },
+          "status": {
+            "$ref": "#/$defs/PickStatus",
+            "default": "published"
+          },
+          "stops_entry": {
+            "description": "The hash of that entry as stored, so an entry overwritten in the\nstore is detected (D-232). Absent beside a seq read before the\nhash was kept.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops_seq": {
+            "description": "Absent when the adoption read no stops, or the pick predates the plans\nlog (D-191).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "x-references": "log.stops"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effective_from",
+          "network_hash"
+        ],
+        "type": "object"
+      },
+      "PublishedPlans": {
+        "additionalProperties": true,
+        "description": "Picks are sorted by (effective_from, id), one entry per id, so one set of\npicks is one byte sequence.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/PlansKind",
+            "default": "plans",
+            "description": "A copy without a kind tag reads as the plans document."
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/PublishedPlan"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "plans"
+        ],
+        "type": "object"
+      },
+      "Stored": {
+        "properties": {
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "text"
+        ],
+        "type": "object"
+      },
+      "Write": {
+        "properties": {
+          "checkpoint": true,
+          "header": {
+            "$ref": "#/$defs/Header"
+          },
+          "unread": {
+            "items": {
+              "$ref": "#/$defs/Stored"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "header"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "op": {
+            "const": "resolve",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/PlanInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "plans",
+          "date"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "validate",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/PlanInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "plans"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "timeline",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/DevicePlan"
+            },
+            "type": "array"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "plans",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "periods",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/$defs/PlanInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "plans"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "publish",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/$defs/PlanInfo"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "plan",
+          "network_hash",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "const": "retire",
+            "type": "string"
+          },
+          "published": {
+            "$ref": "#/$defs/PublishedPlans"
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "published",
+          "id",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "op": {
+            "const": "in_force",
+            "type": "string"
+          },
+          "published": {
+            "$ref": "#/$defs/PublishedPlans"
+          }
+        },
+        "required": [
+          "op",
+          "published",
+          "date"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "in_use",
+            "type": "string"
+          },
+          "published": {
+            "$ref": "#/$defs/PublishedPlans"
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "published",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "frozen": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FrozenVersions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "freeze",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/$defs/PlanInfo"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "plan",
+          "network_hash",
+          "purpose"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "frozen": {
+            "$ref": "#/$defs/FrozenVersions"
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "adopt",
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stops_entry": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops_seq": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "frozen",
+          "network_hash",
+          "today"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "frozen": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FrozenVersions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "op": {
+            "const": "log_records",
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PublishedPlans"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "documents": {
+            "additionalProperties": true,
+            "default": {},
+            "type": "object"
+          },
+          "loaded": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "type": "object"
+          },
+          "op": {
+            "const": "receive",
+            "type": "string"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/$defs/OpCall"
+            },
+            "type": "array"
+          },
+          "write": {
+            "$ref": "#/$defs/Write"
+          }
+        },
+        "required": [
+          "op",
+          "write",
+          "ops"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "kind": {
+            "type": "string"
+          },
+          "op": {
+            "const": "log_document",
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Held"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "op",
+          "kind",
+          "records"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

@@ -13,6 +13,7 @@ use ts_rs::TS;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_network/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
@@ -42,6 +43,7 @@ pub enum Request {
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_network/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Response {
@@ -198,5 +200,6 @@ cap_abi::capability! {
     bytes: dispatch_bytes,
     documents: [transit_codec::Feed, transit_network::Network, transit_codec::Boundary],
     request: Request,
+    response: Response,
     speaks: &[("feed", &[1]), ("network", &[transit_network::SCHEMA_VERSION]), ("boundary", &[1])],
 }

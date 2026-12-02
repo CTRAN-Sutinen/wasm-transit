@@ -21,6 +21,7 @@ import (
 
 	"rustwasm/server/imports"
 	"rustwasm/server/manifest"
+	"rustwasm/server/ops"
 	"rustwasm/server/wasmhost"
 )
 
@@ -94,8 +95,8 @@ func TestServedNetworkIsTheImport(t *testing.T) {
 	if err := own.InvokeBytes(ctx, wasmhost.OpLoadFeed, zip, &loaded); err != nil {
 		t.Fatalf("load_feed: %v", err)
 	}
-	var imported served
-	if err := own.Invoke(ctx, map[string]any{"op": "import", "feed_hash": loaded.FeedHash}, &imported); err != nil {
+	imported, err := ops.NewNetwork(own).Import(ctx, ops.NetworkImportArgs{FeedHash: loaded.FeedHash})
+	if err != nil {
 		t.Fatalf("import: %v", err)
 	}
 	if imported.NetworkHash != got.NetworkHash {

@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"rustwasm/server/httpx"
 	"rustwasm/server/kinds"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -135,11 +137,7 @@ func (ls *Logs) handleLogRevertOf(w http.ResponseWriter, r *http.Request, f *fol
 		return
 	}
 	writer := httpx.Writer(r, "anonymous")
-	m, err := ls.logModule()
-	if err != nil {
-		httpx.Fail(w, err, http.StatusInternalServerError)
-		return
-	}
+	m := ls.logModule()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for attempt := 0; attempt < 5; attempt++ {
@@ -203,43 +201,39 @@ func (ls *Logs) handleLogRevertOf(w http.ResponseWriter, r *http.Request, f *fol
 			return
 		}
 		nowMs := time.Now().UnixMilli()
-		header := map[string]any{"log": into.name, "seq": into.seq + 1, "writer": writer, "at_ms": nowMs, "module": "cap-log@" + m.Hash(),
-			"intent": map[string]any{"op": "POST /logs/" + f.name + "/revert"}}
-		op := map[string]any{"op": "revert", "log": f.name, "entries": entries, "target": req.Seq, "header": header}
+		header := ops.Header{Log: into.name, Seq: uint64(into.seq + 1), Writer: writer, AtMs: uint64(nowMs), Module: "cap-log@" + m.Host().Hash(),
+			Intent: ops.Intent{Op: "POST /logs/" + f.name + "/revert"}}
+		op := ops.LogRevertArgs{Log: f.name, Entries: ops.JSON(entries), Target: uint64(req.Seq), Header: ops.JSON(header)}
 		if base != nil {
-			op["checkpoint"] = base
+			op.Checkpoint = base
 		}
 		if into != f {
-			continued := map[string]any{"log": into.name, "entries": []store.StoredEntry{}}
+			continued := &ops.Continued{Log: into.name, Entries: []ops.Stored{}}
 			if len(into.base) > 0 {
-				continued["checkpoint"] = json.RawMessage(into.base)
+				continued.Checkpoint = json.RawMessage(into.base)
 			}
-			op["into"] = continued
+			op.Into = continued
 		}
 		done := func() {
 			if into != f {
 				into.mu.Unlock()
 			}
 		}
-		var ans struct {
-			Entry   string          `json:"entry"`
-			Changes int             `json:"changes"`
-			States  json.RawMessage `json:"states"`
-		}
-		if err := ls.logOp(op, &ans); err != nil {
+		ans, raw, err := m.RevertRaw(r.Context(), op)
+		if err != nil {
 			done()
 			http.Error(w, "the revert is refused: "+err.Error(), http.StatusConflict)
 			return
 		}
 		if f.revise != nil {
-			written, err := f.revise(ans.States, nowMs)
+			written, err := f.revise(ops.Field(raw, "states"), nowMs)
 			if err != nil {
 				done()
 				http.Error(w, "the revert is refused: "+err.Error(), http.StatusConflict)
 				return
 			}
-			op["written"] = written
-			if err := ls.logOp(op, &ans); err != nil {
+			op.Written = written
+			if ans, err = m.Revert(r.Context(), op); err != nil {
 				done()
 				http.Error(w, "the revert is refused: "+err.Error(), http.StatusConflict)
 				return
@@ -341,17 +335,11 @@ func (ls *Logs) handleLogCloseGapOf(w http.ResponseWriter, r *http.Request, f *f
 		http.Error(w, `the body is {"seq": N, "cause": "why entry N is missing"}`, http.StatusBadRequest)
 		return
 	}
-	m, err := ls.logModule()
+	m := ls.logModule()
+	header := ops.Header{Log: f.name, Seq: uint64(req.Seq), Writer: httpx.Writer(r, "anonymous"), AtMs: uint64(time.Now().UnixMilli()), Module: "cap-log@" + m.Host().Hash(),
+		Intent: ops.Intent{Op: "POST /logs/" + f.name + "/close-gap", Note: &req.Cause}}
+	ans, err := m.CloseGap(r.Context(), ops.LogCloseGapArgs{Header: ops.JSON(header)})
 	if err != nil {
-		httpx.Fail(w, err, http.StatusInternalServerError)
-		return
-	}
-	header := map[string]any{"log": f.name, "seq": req.Seq, "writer": httpx.Writer(r, "anonymous"), "at_ms": time.Now().UnixMilli(), "module": "cap-log@" + m.Hash(),
-		"intent": map[string]any{"op": "POST /logs/" + f.name + "/close-gap", "note": req.Cause}}
-	var ans struct {
-		Entry string `json:"entry"`
-	}
-	if err := ls.logOp(map[string]any{"op": "close_gap", "header": header}, &ans); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -397,18 +385,19 @@ func (ls *Logs) revertReferences(logName string, seq int64, entry string) []json
 			folds[f.name] = c.Records
 		}
 	}
-	var got struct {
-		Broken []json.RawMessage `json:"broken"`
-	}
-	req := map[string]any{"op": "references", "kinds": ls.placedKinds(t), "folds": folds, "log": logName, "entry": map[string]any{"seq": seq, "text": entry}}
-	if err := ls.logOp(req, &got); err != nil {
+	_, raw, err := ls.logModule().ReferencesRaw(context.Background(), ops.LogReferencesArgs{
+		Kinds: ls.placedKinds(t), Folds: ops.JSON(folds), Log: &logName,
+		Entry: ops.JSON(ops.Stored{Seq: uint64(seq), Text: entry}),
+	})
+	if err != nil {
 		log.Printf("references: the %s log's entry %d: %v", logName, seq, err)
 		return nil
 	}
-	for _, b := range got.Broken {
+	broken := ops.Items(ops.Field(raw, "broken"))
+	for _, b := range broken {
 		log.Printf("references: the %s log's entry %d leaves a broken reference: %s", logName, seq, b)
 	}
-	return got.Broken
+	return broken
 }
 
 func (ls *Logs) keptRoutesOf(name string) string {

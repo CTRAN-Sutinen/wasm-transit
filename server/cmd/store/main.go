@@ -43,6 +43,7 @@ import (
 
 	"rustwasm/server/kinds"
 	"rustwasm/server/move"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -172,15 +173,15 @@ type logModule struct {
 	host *wasmhost.Host
 }
 
-func (m *logModule) load(why string) (*wasmhost.Host, error) {
+func (m *logModule) load(why string) (ops.Log, error) {
 	if m.host == nil {
 		inst, err := wasmhost.New(m.ctx, m.path)
 		if err != nil {
-			return nil, fmt.Errorf("the module that %s (-wasm %s): %w", why, m.path, err)
+			return ops.Log{}, fmt.Errorf("the module that %s (-wasm %s): %w", why, m.path, err)
 		}
 		m.host = inst.As("log")
 	}
-	return m.host, nil
+	return ops.NewLog(m.host), nil
 }
 
 func (m *logModule) fold(log string, checkpoint []byte, entries []store.StoredEntry) ([]byte, error) {
@@ -188,14 +189,12 @@ func (m *logModule) fold(log string, checkpoint []byte, entries []store.StoredEn
 	if err != nil {
 		return nil, err
 	}
-	req := map[string]any{"op": "fold", "log": log, "entries": entries}
+	args := ops.LogFoldArgs{Log: log, Entries: ops.JSON(entries)}
 	if checkpoint != nil {
-		req["checkpoint"] = json.RawMessage(checkpoint)
+		args.Checkpoint = json.RawMessage(checkpoint)
 	}
-	var ans struct {
-		Checkpoint string `json:"checkpoint"`
-	}
-	if err := host.Invoke(m.ctx, req, &ans); err != nil {
+	ans, err := host.Fold(m.ctx, args)
+	if err != nil {
 		return nil, err
 	}
 	return []byte(ans.Checkpoint), nil
@@ -222,17 +221,15 @@ func (m *logModule) references(table []byte, s *store.Store) store.ReferenceChec
 		if err != nil {
 			return nil, err
 		}
-		var ans struct {
-			Broken   []json.RawMessage `json:"broken"`
-			Unjudged []json.RawMessage `json:"unjudged"`
-		}
-		if err := host.Invoke(m.ctx, map[string]any{"op": "references", "kinds": kinds, "folds": folds, "entries": entries}, &ans); err != nil {
+		ans, raw, err := host.ReferencesRaw(m.ctx, ops.LogReferencesArgs{Kinds: kinds, Folds: ops.JSON(folds), Entries: ops.JSON(entries)})
+		if err != nil {
 			return nil, err
 		}
-		if ans.Broken == nil {
-			ans.Broken = []json.RawMessage{}
+		var unjudged []json.RawMessage
+		if ans.Unjudged != nil {
+			unjudged = ops.Items(ops.Field(raw, "unjudged"))
 		}
-		return &store.ReferenceFindings{KindTable: store.HashOf(table), Module: "cap-log@" + host.Hash(), Broken: ans.Broken, Unjudged: ans.Unjudged}, nil
+		return &store.ReferenceFindings{KindTable: store.HashOf(table), Module: "cap-log@" + m.host.Hash(), Broken: ops.Items(ops.Field(raw, "broken")), Unjudged: unjudged}, nil
 	}
 }
 
@@ -309,16 +306,11 @@ func (m *logModule) naming(b store.Backend, table []byte, dropped []store.LogEnt
 	if err != nil {
 		return nil, err
 	}
-	var ans struct {
-		References []json.RawMessage `json:"references"`
-	}
-	if err := host.Invoke(m.ctx, map[string]any{"op": "naming", "kinds": kinds, "folds": folds, "hashes": hashes}, &ans); err != nil {
+	_, raw, err := host.NamingRaw(m.ctx, ops.LogNamingArgs{Kinds: kinds, Folds: ops.JSON(folds), Hashes: hashes})
+	if err != nil {
 		return nil, err
 	}
-	if ans.References == nil {
-		ans.References = []json.RawMessage{}
-	}
-	return ans.References, nil
+	return ops.Items(ops.Field(raw, "references")), nil
 }
 
 func kindsTable(raw []byte) (*kinds.Table, error) {
@@ -400,12 +392,29 @@ type moveReport struct {
 	Applied bool                `json:"applied"`
 }
 
-func (m *logModule) op(req map[string]any, out any) error {
-	host, err := m.load("moves the logs")
+// A logModule is a move.Log that loads its module on the first call.
+func (m *logModule) Fold(ctx context.Context, args ops.LogFoldArgs) (ops.LogFoldAnswer, error) {
+	l, err := m.load("moves the logs")
 	if err != nil {
-		return err
+		return ops.LogFoldAnswer{}, err
 	}
-	return host.Invoke(m.ctx, req, out)
+	return l.Fold(ctx, args)
+}
+
+func (m *logModule) Seal(ctx context.Context, args ops.LogSealArgs) (ops.LogSealAnswer, error) {
+	l, err := m.load("moves the logs")
+	if err != nil {
+		return ops.LogSealAnswer{}, err
+	}
+	return l.Seal(ctx, args)
+}
+
+func (m *logModule) Start(ctx context.Context, args ops.LogStartArgs) (ops.LogStartAnswer, error) {
+	l, err := m.load("moves the logs")
+	if err != nil {
+		return ops.LogStartAnswer{}, err
+	}
+	return l.Start(ctx, args)
 }
 
 // move verifies the store, and halts on a break, before it plans: a move
@@ -422,17 +431,16 @@ func (m *logModule) move(ctx context.Context, b store.Backend, t *kinds.Table, r
 	if r.Plan, err = move.MakePlan(s, t, store.HashOf(raw), to); err != nil {
 		return r, err
 	}
-	if err := move.Quarantined(s, m.op, r.Plan); err != nil {
+	if err := move.Quarantined(s, m, r.Plan); err != nil {
 		return r, err
 	}
 	if !apply {
 		return r, nil
 	}
-	host, err := m.load("moves the logs")
-	if err != nil {
+	if _, err := m.load("moves the logs"); err != nil {
 		return r, err
 	}
-	if err := move.Finish(s, m.op, r.Plan.Seal(), writer, "cap-log@"+host.Hash()); err != nil {
+	if err := move.Finish(s, m, r.Plan.Seal(), writer, "cap-log@"+m.host.Hash()); err != nil {
 		return r, fmt.Errorf("the move is sealed and not finished (store move -finish, or any server's boot, finishes it): %w", err)
 	}
 	r.Applied = true
@@ -458,11 +466,10 @@ func (m *logModule) finishAll(s *store.Store, t *kinds.Table, writer string) (an
 			continue
 		}
 		seen[now] = true
-		host, err := m.load("finishes the moves")
-		if err != nil {
+		if _, err := m.load("finishes the moves"); err != nil {
 			return r, err
 		}
-		if err := move.Finish(s, m.op, *waiting, writer, "cap-log@"+host.Hash()); err != nil {
+		if err := move.Finish(s, m, *waiting, writer, "cap-log@"+m.host.Hash()); err != nil {
 			return r, fmt.Errorf("the move that sealed %s: %w", now, err)
 		}
 		r.Finished = append(r.Finished, now)

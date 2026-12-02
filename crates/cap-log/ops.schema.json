@@ -1,0 +1,766 @@
+{
+  "answers": {
+    "$defs": {
+      "Broken": {
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EntryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "names": {
+            "type": "string"
+          },
+          "rule": {
+            "description": "Set when the target is held but a rule of the kinds at both ends\ndoes not accept its state (D-233). It ends the sentence \"… names stop\nB, which \" on a page, as in \"was retired on 2026-10-01\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "kind",
+          "id",
+          "field",
+          "target",
+          "names"
+        ],
+        "type": "object"
+      },
+      "EntryRef": {
+        "properties": {
+          "log": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "log",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "Held": {
+        "description": "A record as the entry that wrote it stored it.",
+        "properties": {
+          "value": true,
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Naming": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "names": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "kind",
+          "id",
+          "field",
+          "target",
+          "names"
+        ],
+        "type": "object"
+      },
+      "Overlap": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "Quarantined": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RevertState": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prior": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Held"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "Seal": {
+        "additionalProperties": true,
+        "description": "The last entry of a log whose boundary moved\n(`docs/FORMATS.md`, \"Moving a log's boundary\"). It changes no record.",
+        "properties": {
+          "checkpoint": {
+            "description": "The hash of the fold at the entry before the seal, so the start entry\nnames exactly what it copied.",
+            "type": "string"
+          },
+          "continues": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each kind the fold holds at the seal, and the log that continues it.",
+            "type": "object"
+          },
+          "kind_table": {
+            "description": "The kind table that the start entries follow.",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Every log the move seals, in order, this one among them. A process\nthat finishes the move seals each one before it writes a start, so a\ncrash between two seals of a merge strands no record.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "continues",
+          "sources",
+          "checkpoint",
+          "kind_table"
+        ],
+        "type": "object"
+      },
+      "Sealed": {
+        "properties": {
+          "seal": {
+            "$ref": "#/$defs/Seal"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "seal"
+        ],
+        "type": "object"
+      },
+      "Unjudged": {
+        "description": "A warning, never a broken reference.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "reads": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "log",
+          "kind",
+          "id",
+          "version",
+          "reads"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "changes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "entry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "compose",
+            "type": "string"
+          },
+          "overlap": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Overlap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "changes"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "checkpoint": {
+            "type": "string"
+          },
+          "op": {
+            "const": "fold",
+            "type": "string"
+          },
+          "quarantined": {
+            "items": {
+              "$ref": "#/$defs/Quarantined"
+            },
+            "type": "array"
+          },
+          "records": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Held"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "sealed": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Sealed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "seq",
+          "checkpoint",
+          "records",
+          "quarantined"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "changes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "entry": {
+            "type": "string"
+          },
+          "op": {
+            "const": "revert",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/$defs/RevertState"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "entry",
+          "changes",
+          "states"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "op": {
+            "const": "close_gap",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "entry"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "op": {
+            "const": "seal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "entry"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "op": {
+            "const": "start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "entry"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "broken": {
+            "items": {
+              "$ref": "#/$defs/Broken"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "references",
+            "type": "string"
+          },
+          "unjudged": {
+            "description": "Absent with `entry`.",
+            "items": {
+              "$ref": "#/$defs/Unjudged"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "broken"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "naming",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/$defs/Naming"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "references"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "log",
+  "requests": {
+    "$defs": {
+      "Continued": {
+        "description": "The log that continues a sealed log, as `fold` takes it.",
+        "properties": {
+          "checkpoint": {
+            "default": null
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/$defs/Stored"
+            },
+            "type": "array"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "entries"
+        ],
+        "type": "object"
+      },
+      "StartSource": {
+        "properties": {
+          "checkpoint": true,
+          "seal": {
+            "$ref": "#/$defs/Stored"
+          }
+        },
+        "required": [
+          "checkpoint",
+          "seal"
+        ],
+        "type": "object"
+      },
+      "Stored": {
+        "properties": {
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "text"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "checkpoint": {
+            "default": null
+          },
+          "header": true,
+          "next": true,
+          "op": {
+            "const": "compose",
+            "type": "string"
+          },
+          "unread": {
+            "default": null
+          }
+        },
+        "required": [
+          "op",
+          "header",
+          "next"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "checkpoint": {
+            "default": null
+          },
+          "entries": true,
+          "log": {
+            "type": "string"
+          },
+          "op": {
+            "const": "fold",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "log",
+          "entries"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "checkpoint": {
+            "default": null
+          },
+          "entries": true,
+          "header": true,
+          "into": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Continued"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "log": {
+            "type": "string"
+          },
+          "op": {
+            "const": "revert",
+            "type": "string"
+          },
+          "target": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written": {
+            "default": null
+          }
+        },
+        "required": [
+          "op",
+          "log",
+          "entries",
+          "target",
+          "header"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "header": true,
+          "op": {
+            "const": "close_gap",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "header"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "checkpoint": {
+            "default": null
+          },
+          "continues": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "header": true,
+          "kind_table": {
+            "type": "string"
+          },
+          "op": {
+            "const": "seal",
+            "type": "string"
+          },
+          "sources": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "header",
+          "continues",
+          "kind_table"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "log": {
+            "type": "string"
+          },
+          "op": {
+            "const": "start",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/$defs/StartSource"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "log",
+          "sources"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "entries": {
+            "default": null
+          },
+          "entry": {
+            "default": null
+          },
+          "folds": true,
+          "kinds": true,
+          "log": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "const": "references",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "kinds",
+          "folds"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "folds": true,
+          "hashes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kinds": true,
+          "op": {
+            "const": "naming",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "kinds",
+          "folds",
+          "hashes"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

@@ -42,6 +42,12 @@ pub struct About {
 pub struct AboutCap {
     pub id: String,
     pub documents: Vec<String>,
+    pub ops: Vec<String>,
+    /// The digest of the op schemas the capability was built from, for a
+    /// capability that declares its answers (`crates/cap-<id>/ops.digest`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "bindings", ts(optional))]
+    pub schemas: Option<String>,
 }
 
 /// A capability's bulk op codes are below this value. Kernel ops start here.
@@ -349,6 +355,8 @@ pub struct Cap {
     pub json: fn(&str) -> String,
     pub bytes: fn(u32, &[u8]) -> String,
     pub documents: &'static [fn() -> &'static dyn Loader],
+    pub ops: fn() -> Vec<String>,
+    pub schemas: Option<&'static str>,
 }
 
 /// `capability!` writes this as a function and not a static. No module calls
@@ -364,6 +372,8 @@ pub struct Declared {
     pub speaks: &'static [(&'static str, &'static [u32])],
     pub migrates: &'static [(&'static str, &'static [(u32, u32)])],
     pub docs: &'static str,
+    /// Only in a build with the `bindings` feature.
+    pub schemas: Option<fn() -> crate::ops::OpSchemas>,
 }
 
 /// The list is read from serde's refusal of an unknown tag, so it cannot
@@ -446,6 +456,8 @@ pub fn invoke_bytes(caps: &[&Cap], op: u32, bytes: &[u8]) -> String {
             .map(|c| AboutCap {
                 id: c.id.to_string(),
                 documents: c.documents.iter().map(|k| k().id().to_string()).collect(),
+                ops: (c.ops)(),
+                schemas: c.schemas.map(str::to_string),
             })
             .collect();
         return crate::outcome(Ok::<_, String>(About { capabilities }));
@@ -550,12 +562,16 @@ mod tests {
         json: echo_a,
         bytes: bytes_a,
         documents: &[loader::<Fence>],
+        ops: Vec::new,
+        schemas: None,
     };
     static B: Cap = Cap {
         id: "b",
         json: echo_b,
         bytes: bytes_b,
         documents: &[loader::<Fence>, loader::<Watch>],
+        ops: || vec!["x".into()],
+        schemas: Some("sha256:b"),
     };
 
     fn ok(answer: String) -> serde_json::Value {
@@ -619,7 +635,7 @@ mod tests {
         let about = ok(invoke_bytes(&[&A, &B], OP_ABOUT, b""));
         assert_eq!(
             about["capabilities"][1],
-            serde_json::json!({ "id": "b", "documents": ["fence", "watch"] })
+            serde_json::json!({ "id": "b", "documents": ["fence", "watch"], "ops": ["x"], "schemas": "sha256:b" })
         );
         let held: Vec<&str> = registries(&[&A, &B]).iter().map(|r| r.kind()).collect();
         assert_eq!(held, vec!["fence", "watch", "derived"]);

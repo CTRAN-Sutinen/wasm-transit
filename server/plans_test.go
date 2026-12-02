@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"rustwasm/server/imports"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -169,13 +170,8 @@ func TestPublishedPicksResolveThroughTheManifest(t *testing.T) {
 
 	host := newPlansHost(t)
 	inForce := func(date string) (id, hash string) {
-		var ans struct {
-			Plan *struct {
-				ID          string `json:"id"`
-				NetworkHash string `json:"network_hash"`
-			} `json:"plan"`
-		}
-		if err := host.Invoke(context.Background(), map[string]any{"op": "in_force", "published": json.RawMessage(body), "date": date}, &ans); err != nil {
+		ans, err := ops.NewPlans(host).InForce(context.Background(), ops.PlansInForceArgs{Published: json.RawMessage(body), Date: date})
+		if err != nil {
 			t.Fatal(err)
 		}
 		if ans.Plan == nil {
@@ -389,10 +385,8 @@ func TestThePickInForceAsGTFS(t *testing.T) {
 	if err := host.InvokeBytes(context.Background(), wasmhost.OpLoadNetwork, blob, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	var exported struct {
-		FeedHash string `json:"feed_hash"`
-	}
-	if err := host.Invoke(context.Background(), map[string]any{"op": "export", "network_hash": loaded.NetworkHash}, &exported); err != nil {
+	exported, err := ops.NewNetwork(host).Export(context.Background(), ops.NetworkExportArgs{NetworkHash: loaded.NetworkHash})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if exported.FeedHash != sha([]byte(zipBody)) {

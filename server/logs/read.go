@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -61,7 +62,7 @@ func (ls *Logs) assembleKept(l *Log, records map[string]json.RawMessage) error {
 		if !ok {
 			raw = json.RawMessage("{}")
 		}
-		req := map[string]any{"op": "log_document", "kind": k.StoreKind, "records": raw}
+		req := ops.Named("log_document", map[string]any{"kind": k.StoreKind, "records": raw})
 		if own != nil {
 			req["document"] = own
 		}

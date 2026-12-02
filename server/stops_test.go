@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"rustwasm/server/imports"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -63,7 +64,7 @@ func seededStops(t *testing.T) map[string]any {
 		var seeded struct {
 			Stops json.RawMessage `json:"stops"`
 		}
-		seededErr = host.Invoke(context.Background(), map[string]any{"op": "seed", "network_hash": loaded.NetworkHash}, &seeded)
+		seededErr = host.Invoke(context.Background(), ops.Named("seed", map[string]any{"network_hash": loaded.NetworkHash}), &seeded)
 		seededRaw = seeded.Stops
 	})
 	if seededErr != nil {

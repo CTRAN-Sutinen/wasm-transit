@@ -12,6 +12,7 @@ pub use transit_requests::{RequestRefusal, StopRequest, StopRequests};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_requests/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
@@ -72,6 +73,7 @@ pub enum Request {
 }
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_requests/"))]
 pub struct IdRequest {
     pub id: String,
@@ -80,6 +82,7 @@ pub struct IdRequest {
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_requests/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Response {
@@ -343,5 +346,6 @@ cap_abi::capability! {
     bytes: dispatch_bytes,
     documents: [transit_requests::StopRequests],
     request: Request,
+    response: Response,
     speaks: &[("stop_requests", &[transit_requests::SCHEMA_VERSION])],
 }

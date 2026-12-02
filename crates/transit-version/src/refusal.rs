@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Refusal {
     pub message: String,
     #[serde(flatten)]
@@ -15,6 +16,7 @@ pub struct Refusal {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[serde(tag = "code", rename_all = "snake_case")]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "transit_version/"))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub enum RefusalCode {
     /// The module does not hold the document. The host registers it with
     /// `load` and asks again.

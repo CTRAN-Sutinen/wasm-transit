@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"rustwasm/server/kinds"
+	"rustwasm/server/ops"
 )
 
 func writeConfig(t *testing.T, dir, name, body string) string {
@@ -219,5 +220,44 @@ func TestTheModuleLinksEveryCapabilityTheKindTableNames(t *testing.T) {
 	s.kindsOnce.Do(func() {})
 	if got := s.unhosted(); len(got) != 2 || got[0] != "testkind" || got[1] != "testlog" {
 		t.Fatalf("a kind whose capabilities are not linked: %v", got)
+	}
+}
+
+// The server refuses a module that differs from the one server/ops was
+// written against: main runs differs on the -wasm module, and unanswered
+// on the kind table, and stops on any line they name.
+func TestTheServerRefusesAModuleThatDiffersFromItsClient(t *testing.T) {
+	s := &server{wasm: newTestHost(t)}
+	inst := s.longLived().Current()
+	if got := differs(inst, ops.Capabilities); len(got) > 0 {
+		t.Fatalf("the module built with this client differs from it: %v", got)
+	}
+	if got := s.unanswered(); len(got) > 0 {
+		t.Fatalf("the kind table names ops the module does not answer: %v", got)
+	}
+
+	want := map[string]ops.Capability{}
+	for id, c := range ops.Capabilities {
+		want[id] = c
+	}
+	plans := want["plans"]
+	plans.Ops = append(append([]string{}, plans.Ops...), "no_such_op")
+	want["plans"] = plans
+	sync := want["sync"]
+	sync.Schemas = "sha256:other"
+	want["sync"] = sync
+	want["nothing"] = ops.Capability{Ops: []string{"x"}}
+	got := strings.Join(differs(inst, want), "; ")
+	for _, named := range []string{"plans answers no no_such_op", "sync's op schemas are sha256:", "written from sha256:other", "it links no nothing"} {
+		if !strings.Contains(got, named) {
+			t.Errorf("the refusal names %q: %s", named, got)
+		}
+	}
+
+	s = &server{wasm: newTestHost(t)}
+	s.kinds = &kinds.Table{Kinds: []kinds.Entry{{StoreKind: "test_kind", Module: "plans", Validate: "no_such_check"}}}
+	s.kindsOnce.Do(func() {})
+	if got := s.unanswered(); len(got) != 1 || got[0] != "plans no_such_check" {
+		t.Fatalf("an op the kind table names that the module does not answer: %v", got)
 	}
 }

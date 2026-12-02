@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/source"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
@@ -109,15 +110,9 @@ func ImportFeed(ctx context.Context, wasmPath string, zipBytes []byte) (json.Raw
 	if err := host.InvokeBytes(ctx, wasmhost.OpLoadFeed, zipBytes, &loaded); err != nil {
 		return nil, "", "", fmt.Errorf("load_feed: %w", err)
 	}
-	answer, err := host.InvokeRaw(ctx, map[string]any{"op": "import", "feed_hash": loaded.FeedHash})
+	pin, answer, err := ops.NewNetwork(host).ImportRaw(ctx, ops.NetworkImportArgs{FeedHash: loaded.FeedHash})
 	if err != nil {
 		return nil, "", "", fmt.Errorf("import: %w", err)
-	}
-	var pin struct {
-		NetworkHash string `json:"network_hash"`
-	}
-	if err := json.Unmarshal(answer, &pin); err != nil || pin.NetworkHash == "" {
-		return nil, "", "", fmt.Errorf("import answered no network_hash")
 	}
 	return answer, pin.NetworkHash, "cap-network@" + host.Hash(), nil
 }

@@ -632,6 +632,8 @@ pub mod new_names {
         json,
         bytes,
         documents: &[],
+        ops: || vec!["validate".into(), "receive".into()],
+        schemas: None,
     };
 
     pub fn declared() -> Declared {
@@ -645,6 +647,7 @@ pub mod new_names {
             speaks: &[],
             migrates: &[],
             docs: "# testcap\n\nChecks and receives the test kind.\n\n## validate\n\nChecks a test document.\n\n## receive\n\nWrites the test log.\n",
+            schemas: None,
         }
     }
 }

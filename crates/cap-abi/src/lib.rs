@@ -61,6 +61,7 @@ macro_rules! capability {
         bytes: $bytes:path,
         documents: [$($kind:ty),* $(,)?],
         request: $request:ty
+        $(, response: $response:ty $(, intents: $intents:ty)?)?
         $(, consumes: $consumes:expr)?
         $(, speaks: $speaks:expr)?
         $(, migrates: $migrates:expr)?
@@ -71,6 +72,8 @@ macro_rules! capability {
             json: $json,
             bytes: $bytes,
             documents: &[$($crate::kernel::loader::<$kind>),*],
+            ops: $crate::kernel::op_names::<$request>,
+            schemas: $crate::__or!([$($crate::__digest!($response))?] None),
         };
 
         /// The generator reads this to write the manifest.
@@ -85,6 +88,7 @@ macro_rules! capability {
                 speaks: $crate::__or!([$($speaks)?] &[]),
                 migrates: $crate::__or!([$($migrates)?] &[]),
                 docs: include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/OPS.md")),
+                schemas: $crate::__or!([$($crate::__schemas!($request, $response $(, $intents)?))?] None),
             }
         }
 
@@ -105,6 +109,39 @@ macro_rules! capability {
             $crate::kernel::registries(&[&CAPABILITY])
         }
     };
+}
+
+/// The generator writes `ops.digest` beside `OPS.md` before any module
+/// builds (`gen-manifest --ops`), so a module answers the digest of the
+/// schemas of the types it was built from. The file is not checked in, so
+/// a host build, which compiles the generator itself, reads none.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __digest {
+    ($response:ty) => {{
+        #[cfg(feature = "bindings")]
+        let digest = None;
+        #[cfg(not(feature = "bindings"))]
+        let digest = Some(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ops.digest")).trim_ascii());
+        digest
+    }};
+}
+
+/// A module build has no schemars, so its declaration holds no schemas.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __schemas {
+    ($request:ty, $response:ty $(, $intents:ty)?) => {{
+        #[cfg(feature = "bindings")]
+        let schemas: Option<fn() -> $crate::ops::OpSchemas> = Some(|| {
+            $crate::ops::OpSchemas::of::<$request, $response>(
+                $crate::__or!([$(Some($crate::ops::intents::<$intents>()))?] None),
+            )
+        });
+        #[cfg(not(feature = "bindings"))]
+        let schemas: Option<fn() -> $crate::ops::OpSchemas> = None;
+        schemas
+    }};
 }
 
 /// The given expression, or the default when none is given.
@@ -315,6 +352,30 @@ impl<T> std::ops::Deref for Base<T> {
     }
 }
 
+// On the wire each wrapper is the document it holds.
+#[cfg(feature = "bindings")]
+macro_rules! transparent_schema {
+    ($($wrapper:ident),*) => {$(
+        impl<T: schemars::JsonSchema> schemars::JsonSchema for $wrapper<T> {
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                T::schema_name()
+            }
+            fn schema_id() -> std::borrow::Cow<'static, str> {
+                T::schema_id()
+            }
+            fn inline_schema() -> bool {
+                T::inline_schema()
+            }
+            fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+                T::json_schema(generator)
+            }
+        }
+    )*};
+}
+
+#[cfg(feature = "bindings")]
+transparent_schema!(Canonical, Current, Base);
+
 /// For an older document, the error also names the op that migrates it. A
 /// newer document came from a newer build, and nothing rewrites it.
 pub fn speaks(kind: &str, found: u32, reads: u32) -> Result<(), transit_version::Refusal> {
@@ -375,5 +436,6 @@ pub fn outcome<T: serde::Serialize, E: Into<Refusal>>(result: Result<T, E>) -> S
 pub mod kernel;
 pub mod kinds;
 pub mod manifest;
+pub mod ops;
 pub mod registry;
 pub mod validate;

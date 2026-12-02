@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+
+	"rustwasm/server/ops"
 )
 
 func TestConcurrentInvokes(t *testing.T) {
@@ -26,12 +28,8 @@ func TestConcurrentInvokes(t *testing.T) {
 			defer wg.Done()
 			ctx := context.Background()
 			for i := 0; i < rounds; i++ {
-				var out struct {
-					Records []any `json:"records"`
-				}
-				if err := host.Invoke(ctx, map[string]any{
-					"op": "sync_edits", "client": []any{}, "server": []any{}, "now_ms": 1000,
-				}, &out); err != nil {
+				out, err := ops.NewSync(host).SyncEdits(ctx, ops.SyncSyncEditsArgs{Client: []ops.EditRecord{}, Server: []ops.EditRecord{}, NowMs: 1000})
+				if err != nil {
 					errs <- fmt.Errorf("worker %d: sync_edits: %w", w, err)
 					return
 				}

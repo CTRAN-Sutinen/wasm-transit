@@ -1,11 +1,13 @@
 package move
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
 
 	"rustwasm/server/kinds"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -196,7 +198,7 @@ func crossings(t *kinds.Table, logged map[string]*kinds.Entry, to map[string]str
 
 // Quarantined refuses a plan whose source log quarantines an entry: the
 // fold that the start entry copies would leave it out.
-func Quarantined(s *store.Store, op Op, p *Plan) error {
+func Quarantined(s *store.Store, op Log, p *Plan) error {
 	var why []string
 	for _, src := range p.Sources {
 		if src.Seq == 0 {
@@ -206,13 +208,8 @@ func Quarantined(s *store.Store, op Op, p *Plan) error {
 		if err != nil {
 			return err
 		}
-		var ans struct {
-			Quarantined []struct {
-				Seq    int64  `json:"seq"`
-				Reason string `json:"reason"`
-			} `json:"quarantined"`
-		}
-		if err := op(map[string]any{"op": "fold", "log": src.Log, "entries": entries}, &ans); err != nil {
+		ans, err := op.Fold(context.Background(), ops.LogFoldArgs{Log: src.Log, Entries: ops.JSON(entries)})
+		if err != nil {
 			return err
 		}
 		for _, q := range ans.Quarantined {

@@ -30,6 +30,7 @@ import (
 	"rustwasm/server/httpx"
 	"rustwasm/server/kinds"
 	"rustwasm/server/logs"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -197,14 +198,9 @@ func (p *Plans) CommitForward() {
 		}
 		return
 	}
-	var used struct {
-		Plans []struct {
-			ID          string `json:"id"`
-			NetworkHash string `json:"network_hash"`
-		} `json:"plans"`
-	}
 	ctx := context.Background()
-	if err := p.host().Invoke(ctx, map[string]any{"op": "in_use", "published": json.RawMessage(set), "today": p.today()}, &used); err != nil {
+	used, err := ops.NewPlans(p.host()).InUse(ctx, ops.PlansInUseArgs{Published: json.RawMessage(set), Today: p.today()})
+	if err != nil {
 		log.Printf("commit forward: plans: %v", err)
 		return
 	}
@@ -256,7 +252,7 @@ func (p *Plans) HandleRetire(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l := p.logs.Of("plans")
-	op, _ := json.Marshal(map[string]any{"cap": "plans", "op": "retire", "args": map[string]any{"id": req.ID, "today": p.today()}})
+	op := ops.PlansRetireIntent{ID: req.ID, Today: p.today()}.Call()
 	seq, refusal, err := p.receivePlans(r.Context(), l, logs.Write{Writer: httpx.Writer(r, "anonymous"), Op: "POST /plans/retire", Note: req.ID}, []json.RawMessage{op})
 	if err != nil {
 		logs.WriteFailed(w, err, http.StatusInternalServerError)
@@ -282,10 +278,7 @@ func (p *Plans) HandleFeed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "date: YYYY-MM-DD", http.StatusBadRequest)
 		return
 	}
-	var pick *struct {
-		ID          string `json:"id"`
-		NetworkHash string `json:"network_hash"`
-	}
+	var pick *ops.PublishedPlan
 	var set []byte
 	if p.store() != nil && p.host() != nil {
 		_, held, found, err := p.logs.Head("plans")
@@ -295,13 +288,8 @@ func (p *Plans) HandleFeed(w http.ResponseWriter, r *http.Request) {
 		}
 		if found {
 			set = held
-			var ans struct {
-				Plan *struct {
-					ID          string `json:"id"`
-					NetworkHash string `json:"network_hash"`
-				} `json:"plan"`
-			}
-			if err := p.host().Invoke(r.Context(), map[string]any{"op": "in_force", "published": json.RawMessage(set), "date": date}, &ans); err != nil {
+			ans, err := ops.NewPlans(p.host()).InForce(r.Context(), ops.PlansInForceArgs{Published: json.RawMessage(set), Date: date})
+			if err != nil {
 				httpx.Fail(w, err, http.StatusBadRequest)
 				return
 			}
@@ -382,11 +370,8 @@ func (p *Plans) exportedPick(ctx context.Context, networkHash string, set []byte
 	if err := host.InvokeBytes(ctx, wasmhost.OpLoadNetwork, blob, &loaded); err != nil {
 		return nil, err
 	}
-	var exported struct {
-		FeedHash string `json:"feed_hash"`
-		ZipB64   string `json:"zip_b64"`
-	}
-	if err := host.Invoke(ctx, map[string]any{"op": "export", "network_hash": loaded.NetworkHash}, &exported); err != nil {
+	exported, err := ops.NewNetwork(host).Export(ctx, ops.NetworkExportArgs{NetworkHash: loaded.NetworkHash})
+	if err != nil {
 		return nil, err
 	}
 	zipBytes, err := base64.StdEncoding.DecodeString(exported.ZipB64)
@@ -414,7 +399,8 @@ func pickHistory(ctx context.Context, host *wasmhost.Host, e *kinds.Entry, netwo
 	var out struct {
 		Network json.RawMessage `json:"network"`
 	}
-	if err := host.Invoke(ctx, map[string]any{"op": e.Pick.Export, "network_hash": loadedNet.NetworkHash, e.HashField(): wasmhost.LoadedHash(loaded), "published": orNull(set)}, &out); err != nil {
+	req := ops.Named(e.Pick.Export, map[string]any{"network_hash": loadedNet.NetworkHash, e.HashField(): wasmhost.LoadedHash(loaded), "published": orNull(set)})
+	if err := host.Invoke(ctx, req, &out); err != nil {
 		return nil, err
 	}
 	return out.Network, nil
@@ -506,8 +492,9 @@ func (p *Plans) writePick(ctx context.Context, body []byte, purpose, from string
 		},
 		OpsAfterLoads: func() []json.RawMessage {
 			args["today"] = p.today()
-			call, _ := json.Marshal(map[string]any{"cap": "plans", "op": "pick", "args": args})
-			return []json.RawMessage{call}
+			// The kind table spells the pin's fields, so the pick's
+			// arguments are data.
+			return []json.RawMessage{ops.WriteOp("plans", "pick", args)}
 		},
 	})
 	var refusedLoad *logs.LoadError

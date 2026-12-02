@@ -29,6 +29,7 @@ import (
 	"rustwasm/server/httpx"
 	"rustwasm/server/source"
 	"rustwasm/server/store"
+	"rustwasm/server/ops"
 	"rustwasm/server/wasmhost"
 )
 
@@ -441,20 +442,12 @@ func (g *Gate) authorize(r *http.Request, id *Identity, action, pointer string) 
 	if len(policy) == 0 {
 		return false, "no policy document (fail-closed)"
 	}
-	var resp struct {
-		Decision struct {
-			Allow       bool    `json:"allow"`
-			MatchedRule *string `json:"matched_rule"`
-			Reason      string  `json:"reason"`
-		} `json:"decision"`
-	}
-	err := g.Auth.Wasm.Invoke(r.Context(), map[string]any{
-		"op":       "authorize",
-		"identity": map[string]any{"sub": id.Sub, "roles": id.Roles},
-		"action":   action,
-		"pointer":  pointer,
-		"policy":   json.RawMessage(policy),
-	}, &resp)
+	resp, err := ops.NewAuthz(g.Auth.Wasm).Authorize(r.Context(), ops.AuthzAuthorizeArgs{
+		Identity: ops.Identity{Sub: id.Sub, Roles: id.Roles},
+		Action:   action,
+		Pointer:  pointer,
+		Policy:   json.RawMessage(policy),
+	})
 	if err != nil {
 		return false, "authorize op failed (fail-closed): " + err.Error()
 	}
@@ -618,24 +611,14 @@ func (g *Gate) HandlePermissions(w http.ResponseWriter, r *http.Request) {
 		roles = id.Roles
 	}
 	policy := g.PolicyDocument()
-	var resp struct {
-		Effective struct {
-			Roles        []string `json:"roles"`
-			Capabilities []struct {
-				Pointer string   `json:"pointer"`
-				Actions []string `json:"actions"`
-			} `json:"capabilities"`
-		} `json:"effective"`
-	}
 	rawPolicy := json.RawMessage(policy)
 	if len(rawPolicy) == 0 {
 		rawPolicy = json.RawMessage(`{"schema_version":1,"rules":[]}`)
 	}
-	err := g.Auth.Wasm.Invoke(r.Context(), map[string]any{
-		"op":       "effective",
-		"identity": map[string]any{"sub": sub, "roles": roles},
-		"policy":   rawPolicy,
-	}, &resp)
+	resp, err := ops.NewAuthz(g.Auth.Wasm).Effective(r.Context(), ops.AuthzEffectiveArgs{
+		Identity: ops.Identity{Sub: sub, Roles: roles},
+		Policy:   rawPolicy,
+	})
 	if err != nil {
 		http.Error(w, "effective op failed", http.StatusInternalServerError)
 		return

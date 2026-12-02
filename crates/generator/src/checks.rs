@@ -215,3 +215,70 @@ pub fn soak(caps: &[Linked]) {
     }
     println!("soak: {feed}: {checked:?} match their schemas");
 }
+
+/// Every op's worked example, run through the capability's own dispatch,
+/// sends a request its request schema describes and answers what its
+/// answer schema describes (docs/architecture/bus.md, "The op schemas").
+pub fn op_examples(caps: &[Linked]) {
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for cap in crate::op_schemas::of(caps) {
+        let pairs = crate::op_schemas::check_pairs(&cap).unwrap_or_else(|e| panic!("{e}"));
+        for (op, (request, answer)) in pairs {
+            let Some((example, _)) = crate::run_examples(caps, cap.id, &op) else {
+                continue;
+            };
+            let validate = |schema: &Value, instance: &Value, side: &str| -> Vec<String> {
+                let validator = jsonschema::options()
+                    .should_validate_formats(false)
+                    .build(schema)
+                    .unwrap_or_else(|e| panic!("{} {op} {side}: {e}", cap.id));
+                validator
+                    .iter_errors(instance)
+                    .take(3)
+                    .map(|e| format!("{} {op} {side} {}: {e}", cap.id, e.instance_path))
+                    .collect()
+            };
+            failures.extend(validate(&request, &example.request, "request"));
+            failures.extend(validate(&answer, &example.response["ok"], "answer"));
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no op of a capability with op schemas has a worked example");
+    assert!(
+        failures.is_empty(),
+        "the op schemas do not describe the worked examples:\n  {}",
+        failures.join("\n  ")
+    );
+}
+
+/// The checked-in op schemas, their digests, and the Go client are what
+/// the generator writes from the code as it stands (`just caps` writes
+/// them before the modules build).
+pub fn op_files(caps: &[Linked]) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let schemas = crate::op_schemas::of(caps);
+    let mut stale = Vec::new();
+    for cap in &schemas {
+        let dir = root.join("crates").join(format!("cap-{}", cap.id));
+        for (file, text) in [
+            ("ops.schema.json", cap.text.clone()),
+            ("ops.digest", format!("{}\n", cap.digest)),
+        ] {
+            if std::fs::read_to_string(dir.join(file)).ok().as_deref() != Some(text.as_str()) {
+                stale.push(format!("crates/cap-{}/{file}", cap.id));
+            }
+        }
+    }
+    let client = std::fs::read_to_string(root.join(crate::go_client::PATH)).unwrap_or_default();
+    if let Err(e) = crate::go_client::unedited(&client) {
+        stale.push(format!("{}: {e}", crate::go_client::PATH));
+    } else if client != crate::go_client::file(&crate::go_client::called(&root, &schemas)) {
+        stale.push(crate::go_client::PATH.to_string());
+    }
+    assert!(
+        stale.is_empty(),
+        "these differ from what `gen-manifest --ops` writes (run `just caps`):\n  {}",
+        stale.join("\n  ")
+    );
+}

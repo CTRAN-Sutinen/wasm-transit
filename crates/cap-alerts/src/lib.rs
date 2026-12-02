@@ -12,6 +12,7 @@ pub use transit_alerts::{
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_alerts/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
@@ -111,6 +112,7 @@ pub enum Request {
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_alerts/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Response {
@@ -651,6 +653,7 @@ cap_abi::capability! {
     bytes: dispatch_bytes,
     documents: [transit_alerts::ServiceAlerts, transit_alerts::AlertTemplates, transit_network::Network],
     request: Request,
+    response: Response,
     speaks: &[
         ("service_alerts", &[transit_alerts::ALERTS_VERSION]),
         ("alert_templates", &[transit_alerts::TEMPLATES_VERSION]),

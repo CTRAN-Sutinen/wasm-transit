@@ -138,7 +138,7 @@ func TestServedStreetsAndWalksRegisterUnderTheirPins(t *testing.T) {
 	var loaded struct {
 		WalksHash string `json:"walks_hash"`
 	}
-	if err := router.Invoke(ctx, map[string]any{"op": "load_walks", "walks": json.RawMessage(table)}, &loaded); err != nil {
+	if err := router.InvokeBytes(ctx, wasmhost.OpLoadWalks, table, &loaded); err != nil {
 		t.Fatalf("load_walks: %v", err)
 	}
 	if loaded.WalksHash != walksHash {

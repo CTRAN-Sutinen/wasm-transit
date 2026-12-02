@@ -13,6 +13,7 @@ use transit_log::{Checkpoint, Header, KindRecords, Quarantined, Records, Stored}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_log/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
@@ -154,6 +155,7 @@ pub enum Request {
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export, export_to = "cap_log/"))]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Response {
@@ -250,6 +252,7 @@ use cap_abi::record_hash;
 
 /// The log that continues a sealed log, as `fold` takes it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Continued {
     pub log: String,
     #[serde(default)]
@@ -258,6 +261,7 @@ pub struct Continued {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct StartSource {
     pub checkpoint: serde_json::Value,
     pub seal: Stored,
@@ -553,6 +557,7 @@ cap_abi::capability! {
     bytes: dispatch_bytes,
     documents: [],
     request: Request,
+    response: Response,
     speaks: &[
         ("log_entry", &[transit_log::ENTRY_VERSION]),
         ("log_checkpoint", &[transit_log::CHECKPOINT_VERSION]),

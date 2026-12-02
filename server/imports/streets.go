@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/source"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
@@ -170,17 +171,8 @@ func (f *StreetsSource) Load(feed *Feed) (*Streets, error) {
 			if err := h.InvokeBytes(ctx, wasmhost.OpLoadNetwork, feed.Document, nil); err != nil {
 				return nil, fmt.Errorf("load_network: %w", err)
 			}
-			raw, err := h.InvokeRaw(ctx, map[string]any{
-				"op": "walks", "streets_hash": streets.Hash, "network_hash": feed.NetworkHash,
-			})
+			walked, raw, err := ops.NewStreets(h).WalksRaw(ctx, ops.StreetsWalksArgs{StreetsHash: streets.Hash, NetworkHash: feed.NetworkHash})
 			if err != nil {
-				return nil, fmt.Errorf("walks: %w", err)
-			}
-			var walked struct {
-				WalksHash string          `json:"walks_hash"`
-				Walks     json.RawMessage `json:"walks"`
-			}
-			if err := json.Unmarshal(raw, &walked); err != nil {
 				return nil, fmt.Errorf("walks: %w", err)
 			}
 			loaded.Walks = NewDoc(walked.WalksHash, walked.Walks)

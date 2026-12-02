@@ -16,6 +16,7 @@ import (
 
 	"rustwasm/server/edits"
 	"rustwasm/server/imports"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
@@ -147,11 +148,10 @@ func TestThePicksInUseCommitForwardAtStartup(t *testing.T) {
 			t.Fatal(err)
 		}
 		oldHashes[p.id] = hash
-		var next struct {
-			Document *string `json:"document"`
-		}
-		plan := map[string]any{"id": p.id, "name": p.id + " pick", "effective_from": p.from}
-		if err := s.plans.Invoke(context.Background(), map[string]any{"op": "publish", "published": set, "plan": plan, "network_hash": hash, "today": "2026-08-01"}, &next); err != nil || next.Document == nil {
+		from := p.from
+		plan := ops.PlanInfo{ID: p.id, Name: p.id + " pick", EffectiveFrom: &from}
+		next, err := ops.NewPlans(s.plans).Publish(context.Background(), ops.PlansPublishArgs{Published: set, Plan: plan, NetworkHash: hash, Today: "2026-08-01"})
+		if err != nil || next.Document == nil {
 			t.Fatalf("publish %s: %v", p.id, err)
 		}
 		set = json.RawMessage(*next.Document)

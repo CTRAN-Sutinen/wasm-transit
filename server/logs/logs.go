@@ -28,6 +28,7 @@ import (
 
 	"rustwasm/server/kinds"
 	"rustwasm/server/move"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -153,7 +154,7 @@ func (ls *Logs) place(t *kinds.Table) map[string][]string {
 				module = "cap-log@" + ls.long().As("log").Hash()
 			}
 			at := path[len(path)-1]
-			if ferr := move.Finish(ls.store, ls.logOp, *waiting, "move", module); ferr != nil {
+			if ferr := move.Finish(ls.store, ls.logModule(), *waiting, "move", module); ferr != nil {
 				ls.alarm("finish:"+at, "ALARM %s log: the move sealed at %d does not finish: %v", at, waiting.Seq, ferr)
 			}
 			path, _, err = move.Path(ls.store, e.Log, e.StoreKind)
@@ -265,7 +266,7 @@ func (ls *Logs) newLog(name string, es []kinds.Entry) *Log {
 				}
 				ctx := context.Background()
 				err := ls.withModule(ctx, module, func(host *wasmhost.Host) error {
-					return host.Invoke(ctx, map[string]any{"op": "log_revert", "states": states, "now_ms": nowMs}, &out)
+					return host.Invoke(ctx, ops.Named("log_revert", map[string]any{"states": states, "now_ms": nowMs}), &out)
 				})
 				return out.Written, err
 			}

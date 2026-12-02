@@ -28,6 +28,7 @@ import (
 	"rustwasm/server/imports"
 	"rustwasm/server/kinds"
 	"rustwasm/server/logs"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -426,7 +427,7 @@ func (p *Pointers) checkKind(ctx context.Context, e *kinds.Entry, doc json.RawMe
 	}
 	defer inst.Close(ctx)
 	host := inst.As(e.Module)
-	answer, err := host.InvokeRaw(ctx, map[string]any{"op": e.Validate, e.Tag: doc})
+	answer, err := host.InvokeRaw(ctx, ops.Named(e.Validate, map[string]any{e.Tag: doc}))
 	if err != nil {
 		return kindCheck{}, err
 	}

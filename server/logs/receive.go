@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"rustwasm/server/httpx"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -53,18 +54,16 @@ type logOverlap struct {
 // keyLanded composes with nothing to write, and cap-log answers the
 // entry that holds the idempotency key. The caller holds f.mu.
 func (ls *Logs) keyLanded(f *fold, key string) (int64, bool, error) {
-	header := map[string]any{"log": f.name, "seq": f.seq + 1, "writer": "-", "at_ms": 0, "module": "-", "intent": map[string]any{"op": "-", "key": key}}
-	req := map[string]any{"op": "compose", "header": header, "next": []json.RawMessage{}}
+	header := ops.Header{Log: f.name, Seq: uint64(f.seq + 1), Writer: "-", Module: "-", Intent: ops.Intent{Op: "-", Key: &key}}
+	args := ops.LogComposeArgs{Header: ops.JSON(header), Next: json.RawMessage("[]")}
 	if len(f.base) > 0 {
-		req["checkpoint"] = f.base
+		args.Checkpoint = f.base
 	}
-	var composed struct {
-		Landed *int64 `json:"landed"`
-	}
-	if err := ls.logOp(req, &composed); err != nil || composed.Landed == nil {
+	composed, err := ls.logModule().Compose(context.Background(), args)
+	if err != nil || composed.Landed == nil {
 		return 0, false, err
 	}
-	return *composed.Landed, true, nil
+	return int64(*composed.Landed), true, nil
 }
 
 // WriteFailed answers 503 for an unavailable bucket, a gap, or a sealed
@@ -302,14 +301,16 @@ func (ls *Logs) Receive(ctx context.Context, r *http.Request, l *Log, w Write, c
 		if refusal, err := ls.readSealed(f, &w); refusal != nil || err != nil {
 			return 0, false, got, refusal, err
 		}
-		intent := map[string]any{"op": w.Op}
-		for k, v := range map[string]string{"args_hash": w.ArgsHash, "key": w.Key, "note": w.Note} {
-			if v != "" {
-				intent[k] = v
+		given := func(v string) *string {
+			if v == "" {
+				return nil
 			}
+			return &v
 		}
+		intent := ops.Intent{Op: w.Op, ArgsHash: given(w.ArgsHash), Key: given(w.Key), Note: given(w.Note)}
 		if w.ClaimedAtMs > 0 {
-			intent["claimed_at_ms"] = w.ClaimedAtMs
+			at := uint64(w.ClaimedAtMs)
+			intent.ClaimedAtMs = &at
 		}
 		write := map[string]any{"header": map[string]any{"log": f.name, "seq": f.seq + 1, "writer": w.Writer, "at_ms": time.Now().UnixMilli(), "intent": intent}}
 		// The write's date in the agency's zone is the date that a reference
@@ -382,11 +383,11 @@ func (ls *Logs) Receive(ctx context.Context, r *http.Request, l *Log, w Write, c
 				}
 				heads[k.StoreKind] = hash
 			}
-			ops := call.Ops
+			calls := call.Ops
 			if call.OpsAfterLoads != nil {
-				ops = call.OpsAfterLoads()
+				calls = call.OpsAfterLoads()
 			}
-			req := map[string]any{"op": "receive", "write": write, "heads": heads, "ops": ops}
+			req := ops.Named("receive", map[string]any{"write": write, "heads": heads, "ops": calls})
 			if len(documents) > 0 {
 				req["documents"] = documents
 			}

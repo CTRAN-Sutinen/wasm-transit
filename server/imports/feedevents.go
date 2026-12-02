@@ -11,6 +11,7 @@ import (
 
 	"rustwasm/server/kinds"
 	"rustwasm/server/logs"
+	"rustwasm/server/ops"
 	"rustwasm/server/wasmhost"
 )
 
@@ -27,7 +28,7 @@ func RecordFeed(ctx context.Context, ls *logs.Logs, e *kinds.Entry, feed *Feed) 
 		return nil
 	}
 	before := ls.Seq(e.StoreKind)
-	op, _ := json.Marshal(map[string]any{"cap": e.Module, "op": e.FeedEvents, "args": map[string]any{"network_hash": feed.NetworkHash, "feed": feed.Hash}})
+	op := ops.WriteOp(e.Module, e.FeedEvents, map[string]any{"network_hash": feed.NetworkHash, "feed": feed.Hash})
 	w := logs.Write{Writer: "import:feed", Op: e.FeedEvents, ArgsHash: feed.Hash}
 	seq, _, _, refusal, err := ls.Receive(ctx, nil, l, w, logs.Call{Ops: []json.RawMessage{op}, Loads: []logs.Load{{Code: wasmhost.OpLoadNetwork, Doc: feed.Document}}})
 	if err != nil {

@@ -10,6 +10,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 transit-date = { path = "../transit-date", default-features = false }
 ts-rs = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 transit-network = { path = "../transit-network", default-features = false }
 transit-codec = { path = "../transit-codec", default-features = false }
 cap-abi = { path = "../cap-abi", default-features = false }
@@ -21,7 +22,7 @@ fixtures = { path = "../fixtures", optional = true, default-features = false }
 # module build turns it off: its crates name every workspace crate
 # with default-features = false.
 default = ["bindings"]
-bindings = ["dep:ts-rs", "transit-network/bindings", "transit-codec/bindings", "cap-abi/bindings", "fixtures?/bindings", "transit-date/bindings"]
+bindings = ["dep:ts-rs", "dep:schemars", "transit-network/bindings", "transit-codec/bindings", "cap-abi/bindings", "fixtures?/bindings", "transit-date/bindings"]
 # The worked examples (`examples::examples`), which the generator runs.
 # No module build turns it on.
 examples = ["dep:fixtures"]

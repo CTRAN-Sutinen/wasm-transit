@@ -1,0 +1,153 @@
+{
+  "answers": {
+    "$defs": {
+      "MigrationNote": {
+        "properties": {
+          "count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "field": {
+            "type": "string"
+          },
+          "from": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "kind",
+          "field",
+          "count"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "canonical": {
+            "type": "string"
+          },
+          "document": true,
+          "document_hash": {
+            "type": "string"
+          },
+          "from": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/$defs/MigrationNote"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "migrate",
+            "type": "string"
+          },
+          "to": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "document",
+          "canonical",
+          "document_hash",
+          "from",
+          "to",
+          "notes"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "version",
+            "type": "string"
+          },
+          "reads": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "version",
+          "reads"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Response"
+  },
+  "capability": "migrate",
+  "requests": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "document": true,
+          "kind": {
+            "type": "string"
+          },
+          "op": {
+            "const": "migrate",
+            "type": "string"
+          },
+          "to": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "kind",
+          "document"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "document": true,
+          "kind": {
+            "type": "string"
+          },
+          "op": {
+            "const": "version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "kind",
+          "document"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Request"
+  }
+}

@@ -45,6 +45,7 @@ impl KindReferences {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Unjudged {
     pub log: String,
     pub kind: String,
@@ -56,6 +57,7 @@ pub struct Unjudged {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Naming {
     pub log: String,
     pub kind: String,
@@ -84,6 +86,7 @@ pub struct Declared {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+#[cfg_attr(feature = "bindings", derive(schemars::JsonSchema))]
 pub struct Broken {
     pub log: String,
     pub kind: String,

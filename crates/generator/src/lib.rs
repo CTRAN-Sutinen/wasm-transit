@@ -11,6 +11,10 @@
 //!
 //! The generator checks the manifest with `cap_abi::validate` before it
 //! writes it, so it never writes a manifest that the validator refuses.
+//!
+//! `gen-manifest --ops` runs first, before the modules build. It writes each
+//! capability's op schemas and their digest ([`op_schemas`]), and the
+//! server's Go client, `server/ops/ops.go` ([`go_client`]).
 
 use std::fs;
 use std::path::Path;
@@ -24,7 +28,9 @@ use cap_abi::manifest::{
 // crates before any build.
 #[path = "../../cap-abi/src/bin/common/assemblies.rs"]
 mod common;
+pub mod go_client;
 pub mod kind_table;
+pub mod op_schemas;
 mod schema_lock;
 pub use common::server_capabilities;
 pub mod checks;
@@ -42,7 +48,7 @@ const PUBLISH_GATES: &[&str] = &[
     "just reproducible (two clean builds of the tree, byte for byte)",
 ];
 
-const KERNEL: u32 = 1;
+const KERNEL: u32 = 2;
 
 pub struct Linked {
     pub declared: cap_abi::kernel::Declared,
@@ -60,6 +66,8 @@ fn kernel_ops(net: Option<&NetworkExampleContext>) -> Vec<KernelOp> {
             loader::<transit_network::Network>,
             loader::<transit_rt::RtOverview>,
         ],
+        ops: Vec::new,
+        schemas: None,
     };
     let answer = |text: String| {
         serde_json::from_str::<serde_json::Value>(&text).expect("the kernel answers JSON")
@@ -239,6 +247,20 @@ pub fn main(capabilities: &[Linked]) {
         .unwrap()
         .parent()
         .unwrap();
+    // `--ops` runs before the modules build, because each module answers
+    // the digest of its op schemas (`just caps`).
+    if std::env::args().any(|a| a == "--ops") {
+        let schemas = op_schemas::of(caps);
+        for cap in &schemas {
+            if let Err(e) = op_schemas::check_pairs(cap) {
+                eprintln!("op schemas: {e}");
+                std::process::exit(1);
+            }
+        }
+        op_schemas::write(root, &schemas);
+        go_client::write(root, &go_client::called(root, &schemas));
+        return;
+    }
     let profile = std::env::var("CAPS_PROFILE").unwrap_or_else(|_| "release".into());
     let target = root.join("target/wasm32-unknown-unknown").join(&profile);
     let dist = root.join("web/public/caps");
@@ -395,6 +417,7 @@ pub fn main(capabilities: &[Linked]) {
     // runs the code that was just changed. The evidence names the profile.
     // Only `just registry` (gated, release) is a publish.
     publish_registry(root, &manifest, &documents, &locks, &profile);
+    publish_op_schemas(root, &op_schemas::of(caps));
     publish_kind_table(root, &table, &table_schemas);
 
     println!(
@@ -417,6 +440,37 @@ fn toolchain_pin(root: &Path) -> String {
             })
         })
         .expect("rust-toolchain.toml names a channel")
+}
+
+/// One schema for each op's request and one for its answer
+/// (`registry/schemas/ops/<capability>.<op>.request.json`, `.answer.json`),
+/// named in the capability's record with the digest its module answers.
+fn publish_op_schemas(root: &Path, schemas: &[op_schemas::CapSchemas]) {
+    let registry = root.join("registry");
+    let dir = registry.join("schemas/ops");
+    fs::create_dir_all(&dir).expect("create registry/schemas/ops");
+    for cap in schemas {
+        let pairs = op_schemas::check_pairs(cap).unwrap_or_else(|e| panic!("{e}"));
+        let mut named = serde_json::Map::new();
+        for (op, (request, answer)) in pairs {
+            let mut paths = serde_json::Map::new();
+            for (side, schema) in [("request", request), ("answer", answer)] {
+                let path = format!("schemas/ops/{}.{op}.{side}.json", cap.id);
+                let text = serde_json::to_string_pretty(&schema).expect("a schema serializes") + "\n";
+                fs::write(registry.join(&path), text).expect("write an op schema");
+                paths.insert(side.into(), path.into());
+            }
+            named.insert(op, paths.into());
+        }
+        let record_path = registry.join("capabilities").join(format!("{}.json", cap.id));
+        let mut record: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&record_path).expect("the capability's record"))
+                .expect("a record is JSON");
+        record["schemas"] = cap.digest.clone().into();
+        record["op_schemas"] = named.into();
+        let json = serde_json::to_string_pretty(&record).expect("record serializes");
+        fs::write(&record_path, json + "\n").expect("write record");
+    }
 }
 
 /// The evidence record says which gates the publish recipe ran against the
@@ -1059,7 +1113,7 @@ fn source_digest(root: &Path) -> Option<String> {
     Some(format!("sha256:{:x}", digest.finalize()))
 }
 
-fn run_examples(
+pub(crate) fn run_examples(
     caps: &[Linked],
     capability: &str,
     op: &str,

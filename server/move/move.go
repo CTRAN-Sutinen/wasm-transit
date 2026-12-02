@@ -7,16 +7,22 @@
 package move
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 )
 
-// Op asks the log module (cap-log) one op.
-type Op func(req map[string]any, out any) error
+// Log is the log module (cap-log), as a move asks it. ops.Log is one.
+type Log interface {
+	Fold(context.Context, ops.LogFoldArgs) (ops.LogFoldAnswer, error)
+	Seal(context.Context, ops.LogSealArgs) (ops.LogSealAnswer, error)
+	Start(context.Context, ops.LogStartArgs) (ops.LogStartAnswer, error)
+}
 
 // maxHops bounds a chain of moves, so a seal that names a log continuing
 // itself through others ends.
@@ -68,7 +74,7 @@ func Path(s *store.Store, log, kind string) ([]string, *store.Seal, error) {
 // that has none. Each create is conditional, so two processes that finish
 // one move race safely, and the start entries they write are the same
 // bytes. module names the cap-log build that op runs.
-func Finish(s *store.Store, op Op, seal store.Seal, writer, module string) error {
+func Finish(s *store.Store, op Log, seal store.Seal, writer, module string) error {
 	sealed := map[string]bool{}
 	for _, src := range seal.Sources {
 		if err := sealSource(s, op, src, seal, writer, module); err != nil {
@@ -79,11 +85,7 @@ func Finish(s *store.Store, op Op, seal store.Seal, writer, module string) error
 	if len(sealed) == 0 {
 		return fmt.Errorf("the seal names no source")
 	}
-	type source struct {
-		Checkpoint json.RawMessage   `json:"checkpoint"`
-		Seal       store.StoredEntry `json:"seal"`
-	}
-	var sources []source
+	var sources []ops.StartSource
 	for _, src := range seal.Sources {
 		h, err := s.LogHeadOf(src)
 		if err != nil {
@@ -103,7 +105,7 @@ func Finish(s *store.Store, op Op, seal store.Seal, writer, module string) error
 		if len(entries) != 1 {
 			return fmt.Errorf("the %s log's seal at %d does not read", src, h.Sealed.Seq)
 		}
-		sources = append(sources, source{json.RawMessage(checkpoint), entries[0]})
+		sources = append(sources, ops.StartSource{Checkpoint: json.RawMessage(checkpoint), Seal: ops.Stored{Seq: uint64(entries[0].Seq), Text: entries[0].Text}})
 	}
 	for _, to := range seal.Logs() {
 		h, err := s.LogHeadOf(to)
@@ -113,10 +115,8 @@ func Finish(s *store.Store, op Op, seal store.Seal, writer, module string) error
 		if h.Seq > 0 {
 			continue
 		}
-		var ans struct {
-			Entry string `json:"entry"`
-		}
-		if err := op(map[string]any{"op": "start", "log": to, "sources": sources}, &ans); err != nil {
+		ans, err := op.Start(context.Background(), ops.LogStartArgs{Log: to, Sources: sources})
+		if err != nil {
 			return fmt.Errorf("start %s: %w", to, err)
 		}
 		err = s.AppendEntry(to, 1, []byte(ans.Entry))
@@ -128,7 +128,7 @@ func Finish(s *store.Store, op Op, seal store.Seal, writer, module string) error
 	return nil
 }
 
-func sealSource(s *store.Store, op Op, src string, seal store.Seal, writer, module string) error {
+func sealSource(s *store.Store, op Log, src string, seal store.Seal, writer, module string) error {
 	for attempt := 0; attempt < 5; attempt++ {
 		h, err := s.LogHeadOf(src)
 		if err != nil {
@@ -144,16 +144,14 @@ func sealSource(s *store.Store, op Op, src string, seal store.Seal, writer, modu
 		if err != nil {
 			return err
 		}
-		req := map[string]any{"op": "seal", "continues": seal.Continues, "sources": seal.Sources, "kind_table": seal.KindTable,
-			"header": map[string]any{"log": src, "seq": h.Seq + 1, "writer": writer, "at_ms": time.Now().UnixMilli(),
-				"module": module, "intent": map[string]any{"op": "seal"}}}
+		args := ops.LogSealArgs{Continues: seal.Continues, Sources: seal.Sources, KindTable: seal.KindTable,
+			Header: ops.JSON(ops.Header{Log: src, Seq: uint64(h.Seq + 1), Writer: writer, AtMs: uint64(time.Now().UnixMilli()),
+				Module: module, Intent: ops.Intent{Op: "seal"}})}
 		if checkpoint != "" {
-			req["checkpoint"] = json.RawMessage(checkpoint)
+			args.Checkpoint = json.RawMessage(checkpoint)
 		}
-		var ans struct {
-			Entry string `json:"entry"`
-		}
-		if err := op(req, &ans); err != nil {
+		ans, err := op.Seal(context.Background(), args)
+		if err != nil {
 			return err
 		}
 		err = s.AppendEntry(src, h.Seq+1, []byte(ans.Entry))
@@ -174,7 +172,7 @@ func sealSource(s *store.Store, op Op, src string, seal store.Seal, writer, modu
 
 // FoldAt answers the log's fold at seq as cap-log's checkpoint bytes, from
 // the newest checkpoint at or before it ("" for an empty log).
-func FoldAt(s *store.Store, op Op, name string, seq int64) (string, error) {
+func FoldAt(s *store.Store, op Log, name string, seq int64) (string, error) {
 	if seq <= 0 {
 		return "", nil
 	}
@@ -188,13 +186,13 @@ func FoldAt(s *store.Store, op Op, name string, seq int64) (string, error) {
 			from = c
 		}
 	}
-	req := map[string]any{"op": "fold", "log": name}
+	args := ops.LogFoldArgs{Log: name}
 	if from > 0 {
 		cp, err := s.Checkpoint(name, from)
 		if err != nil {
 			return "", err
 		}
-		req["checkpoint"] = json.RawMessage(cp)
+		args.Checkpoint = json.RawMessage(cp)
 	}
 	entries, err := s.Entries(name, from, seq)
 	if err != nil {
@@ -203,11 +201,9 @@ func FoldAt(s *store.Store, op Op, name string, seq int64) (string, error) {
 	if entries == nil {
 		entries = []store.StoredEntry{}
 	}
-	req["entries"] = entries
-	var got struct {
-		Checkpoint string `json:"checkpoint"`
-	}
-	if err := op(req, &got); err != nil {
+	args.Entries = ops.JSON(entries)
+	got, err := op.Fold(context.Background(), args)
+	if err != nil {
 		return "", err
 	}
 	return got.Checkpoint, nil

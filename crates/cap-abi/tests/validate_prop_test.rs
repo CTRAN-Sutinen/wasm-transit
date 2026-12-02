@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use proptest::prelude::*;
 
 use cap_abi::manifest::{CapManifest, Capability, MigrationSpec};
-use cap_abi::validate::{validate_assembly, validate_with_kernel};
+use cap_abi::validate::{validate_assembly, validate_with_kernel, HOST_KERNEL};
 
 /// The baseline that the mutations break.
 fn valid_manifest() -> CapManifest {
@@ -53,7 +53,7 @@ fn valid_manifest() -> CapManifest {
     };
     let hex = |n: u8| format!("{}{:0>63}", n, "");
     CapManifest {
-        kernel: 1,
+        kernel: HOST_KERNEL,
         kernel_ops: vec![],
         capabilities: vec![
             cap(
@@ -182,7 +182,7 @@ fn every_single_break_is_caught_by_name() {
     );
 
     let cases: Vec<(&str, Box<dyn Fn(&mut CapManifest)>)> = vec![
-        ("kernel", Box::new(|m| m.kernel = 2)),
+        ("kernel", Box::new(|m| m.kernel = HOST_KERNEL + 1)),
         (
             "unique_ids",
             Box::new(|m| m.capabilities[1].id = "gtfs".into()),
@@ -257,6 +257,6 @@ fn every_single_break_is_caught_by_name() {
 #[test]
 fn kernel_mismatch_is_reported_not_swallowed() {
     let manifest = valid_manifest();
-    assert!(validate_with_kernel(&manifest, 1).is_ok());
+    assert!(validate_with_kernel(&manifest, HOST_KERNEL).is_ok());
     assert!(validate_with_kernel(&manifest, 7).is_err());
 }

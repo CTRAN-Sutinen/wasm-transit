@@ -14,7 +14,7 @@ pub struct AssemblyIssue {
 }
 
 /// The validator rejects a manifest that was built for a different kernel.
-pub const HOST_KERNEL: u32 = 1;
+pub const HOST_KERNEL: u32 = 2;
 
 pub fn validate_assembly(manifest: &CapManifest) -> Result<(), Vec<AssemblyIssue>> {
     validate_with_kernel(manifest, HOST_KERNEL)

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"rustwasm/server/imports"
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
 	"rustwasm/server/wasmhost"
 )
@@ -126,7 +127,7 @@ func TestARefreshAnswersEveryRequestAndSwapsCleanly(t *testing.T) {
 	if long.Current() == old {
 		t.Fatal("no swap")
 	}
-	if err := old.As("notes").Invoke(context.Background(), map[string]any{"op": "about"}, nil); err != wasmhost.ErrClosed {
+	if _, err := ops.MigrateOn(old).Version(context.Background(), ops.MigrateVersionArgs{}); err != wasmhost.ErrClosed {
 		t.Fatalf("the old instance answers nothing after the swap: %v", err)
 	}
 

@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"rustwasm/server/imports"
+	"rustwasm/server/ops"
 )
 
 const date = "2026-10-23" // Friday: WK + HOL both run
@@ -78,42 +80,38 @@ func TestSyncRoundTrip(t *testing.T) {
 		}
 	}
 
-	var resp struct {
-		Records []map[string]any `json:"records"`
+	records := func(rs ...map[string]any) []ops.EditRecord {
+		out := []ops.EditRecord{}
+		if len(rs) == 0 {
+			return out
+		}
+		if err := json.Unmarshal(ops.JSON(rs), &out); err != nil {
+			t.Fatalf("a test record: %v", err)
+		}
+		return out
 	}
-	if err := host.Invoke(ctx, map[string]any{
-		"op":     "sync_edits",
-		"client": []any{record("draft", 1, 1)}, "server": []any{}, "now_ms": 1000,
-	}, &resp); err != nil {
+	sync := ops.NewSync(host)
+	resp, err := sync.SyncEdits(ctx, ops.SyncSyncEditsArgs{Client: records(record("draft", 1, 1)), Server: records(), NowMs: 1000})
+	if err != nil {
 		t.Fatalf("sync_edits: %v", err)
 	}
-	if len(resp.Records) != 1 || resp.Records[0]["status"] != "submitted" {
+	if len(resp.Records) != 1 || resp.Records[0].Status != "submitted" {
 		t.Fatalf("sync merged and submitted: %+v", resp.Records)
 	}
-	if resp.Records[0]["rev"].(float64) != 2 || resp.Records[0]["updated_at"].(float64) != 1000 {
+	if resp.Records[0].Rev != 2 || resp.Records[0].UpdatedAt != 1000 {
 		t.Fatalf("submit bumps rev and stamps the host clock: %+v", resp.Records[0])
 	}
 
-	var lww struct {
-		Records []map[string]any `json:"records"`
-	}
-	if err := host.Invoke(ctx, map[string]any{
-		"op":     "sync_edits",
-		"client": []any{record("accepted", 1, 1)},
-		"server": []any{record("retired", 3, 2)}, "now_ms": 2000,
-	}, &lww); err != nil {
+	lww, err := sync.SyncEdits(ctx, ops.SyncSyncEditsArgs{Client: records(record("accepted", 1, 1)), Server: records(record("retired", 3, 2)), NowMs: 2000})
+	if err != nil {
 		t.Fatalf("sync_edits lww: %v", err)
 	}
-	if len(lww.Records) != 1 || lww.Records[0]["status"] != "retired" {
+	if len(lww.Records) != 1 || lww.Records[0].Status != "retired" {
 		t.Fatalf("the tombstone (newer timestamp) won: %+v", lww.Records)
 	}
 
-	var empty struct {
-		Records []map[string]any `json:"records"`
-	}
-	if err := host.Invoke(ctx, map[string]any{
-		"op": "sync_edits", "client": []any{}, "server": []any{}, "now_ms": 0,
-	}, &empty); err != nil {
+	empty, err := sync.SyncEdits(ctx, ops.SyncSyncEditsArgs{Client: records(), Server: records(), NowMs: 0})
+	if err != nil {
 		t.Fatalf("sync_edits empty: %v", err)
 	}
 	if len(empty.Records) != 0 {

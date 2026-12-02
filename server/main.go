@@ -24,6 +24,7 @@ import (
 	"rustwasm/server/kinds"
 	"rustwasm/server/logs"
 	"rustwasm/server/manifest"
+	"rustwasm/server/ops"
 	"rustwasm/server/plans"
 	"rustwasm/server/pointers"
 	"rustwasm/server/proxy"
@@ -51,6 +52,9 @@ func main() {
 	}
 	if missing := unlinked(inst); len(missing) > 0 {
 		log.Fatalf("the server's module %s links no %s (server/capabilities.json; run `just caps`)", *f.wasmPath, strings.Join(missing, ", "))
+	}
+	if problems := differs(inst, ops.Capabilities); len(problems) > 0 {
+		log.Fatalf("the server's module %s is not the one server/ops was written against (run `just caps`): %s", *f.wasmPath, strings.Join(problems, "; "))
 	}
 	log.Printf("the server's module: %s (%s; %s)", *f.wasmPath, inst.Hash(), strings.Join(inst.Capabilities(), ", "))
 
@@ -101,6 +105,9 @@ func main() {
 		}
 		if missing := s.unhosted(); len(missing) > 0 {
 			log.Fatalf("store mode: the kind table names %s, which the server's module does not link (run `just caps`)", strings.Join(missing, ", "))
+		}
+		if missing := s.unanswered(); len(missing) > 0 {
+			log.Fatalf("store mode: the kind table names ops the server's module does not answer: %s (run `just caps`)", strings.Join(missing, ", "))
 		}
 		s.seedStore(*f.editsPath)
 		s.planner().CommitForward()

@@ -8,8 +8,8 @@ import (
 	"log"
 	"sync"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/store"
-	"rustwasm/server/wasmhost"
 )
 
 // The fold: cap-log folds a log's entries from its newest checkpoint
@@ -20,16 +20,8 @@ import (
 // checkpoint.
 const CheckpointEvery = 256
 
-func (ls *Logs) logModule() (*wasmhost.Host, error) {
-	return ls.long().As("log"), nil
-}
-
-func (ls *Logs) logOp(req map[string]any, out any) error {
-	m, err := ls.logModule()
-	if err != nil {
-		return fmt.Errorf("the log module: %w", err)
-	}
-	return m.Invoke(context.Background(), req, out)
+func (ls *Logs) logModule() ops.Log {
+	return ops.LogOn(ls.long())
 }
 
 type fold struct {
@@ -62,27 +54,25 @@ type fold struct {
 	onSeal func()
 }
 
-type logFoldAnswer struct {
-	Seq         int64                      `json:"seq"`
-	Checkpoint  string                     `json:"checkpoint"`
-	Records     map[string]json.RawMessage `json:"records"`
-	Quarantined []struct {
-		Seq    int64  `json:"seq"`
-		Reason string `json:"reason"`
-	} `json:"quarantined"`
-}
-
-func (ls *Logs) foldLog(name string, checkpoint json.RawMessage, entries []store.StoredEntry) (logFoldAnswer, error) {
+// foldLog answers the fold, and its records by kind as cap-log wrote
+// them.
+func (ls *Logs) foldLog(name string, checkpoint json.RawMessage, entries []store.StoredEntry) (ops.LogFoldAnswer, map[string]json.RawMessage, error) {
 	if entries == nil {
 		entries = []store.StoredEntry{}
 	}
-	req := map[string]any{"op": "fold", "log": name, "entries": entries}
+	args := ops.LogFoldArgs{Log: name, Entries: ops.JSON(entries)}
 	if len(checkpoint) > 0 {
-		req["checkpoint"] = checkpoint
+		args.Checkpoint = checkpoint
 	}
-	var ans logFoldAnswer
-	err := ls.logOp(req, &ans)
-	return ans, err
+	ans, raw, err := ls.logModule().FoldRaw(context.Background(), args)
+	if err != nil {
+		return ans, nil, err
+	}
+	records := map[string]json.RawMessage{}
+	if err := json.Unmarshal(ops.Field(raw, "records"), &records); err != nil {
+		return ans, nil, err
+	}
+	return ans, records, nil
 }
 
 // bootLogLocked starts from the newest checkpoint that equals the fold
@@ -115,8 +105,8 @@ func (ls *Logs) bootLogLocked(f *fold, upto int64) error {
 		if err != nil {
 			return err
 		}
-		ans, err := ls.foldLog(f.name, prev, entries)
-		if err == nil && ans.Seq == at && ans.Checkpoint == string(stored) {
+		ans, _, err := ls.foldLog(f.name, prev, entries)
+		if err == nil && int64(ans.Seq) == at && ans.Checkpoint == string(stored) {
 			f.base, f.seq, f.stored = json.RawMessage(stored), at, at
 			return nil
 		}
@@ -155,20 +145,21 @@ func (ls *Logs) refreshLogLocked(f *fold) error {
 		if err != nil {
 			return err
 		}
-		ans, err := ls.foldLog(f.name, f.base, entries)
+		ans, records, err := ls.foldLog(f.name, f.base, entries)
 		if err != nil {
 			return fmt.Errorf("fold the %s log: %w", f.name, err)
 		}
 		for _, q := range ans.Quarantined {
-			if _, seen := f.quarantined[q.Seq]; !seen {
-				log.Printf("ALARM %s log: entry %d is quarantined: %s", f.name, q.Seq, q.Reason)
+			seq := int64(q.Seq)
+			if _, seen := f.quarantined[seq]; !seen {
+				log.Printf("ALARM %s log: entry %d is quarantined: %s", f.name, seq, q.Reason)
 			}
-			f.quarantined[q.Seq] = q.Reason
+			f.quarantined[seq] = q.Reason
 		}
-		if err := f.assemble(ans.Records); err != nil {
+		if err := f.assemble(records); err != nil {
 			return fmt.Errorf("the %s log's documents: %w", f.name, err)
 		}
-		f.base, f.seq = json.RawMessage(ans.Checkpoint), ans.Seq
+		f.base, f.seq = json.RawMessage(ans.Checkpoint), int64(ans.Seq)
 		f.loaded = true
 		if !head.Stale && f.seq-f.stored >= CheckpointEvery {
 			if err := ls.store.PutCheckpoint(f.name, f.seq, f.base); err != nil {
@@ -214,26 +205,24 @@ func (ls *Logs) foldAt(name string, seq int64) (json.RawMessage, error) {
 			from = c
 		}
 	}
-	req := map[string]any{"op": "fold", "log": name}
+	args := ops.LogFoldArgs{Log: name}
 	if from > 0 {
 		cp, err := ls.store.Checkpoint(name, from)
 		if err != nil {
 			return nil, err
 		}
-		req["checkpoint"] = json.RawMessage(cp)
+		args.Checkpoint = json.RawMessage(cp)
 	}
 	entries, err := ls.store.Entries(name, from, seq)
 	if err != nil {
 		return nil, err
 	}
-	req["entries"] = entries
-	var got struct {
-		Records json.RawMessage `json:"records"`
-	}
-	if err := ls.logOp(req, &got); err != nil {
+	args.Entries = ops.JSON(entries)
+	_, raw, err := ls.logModule().FoldRaw(context.Background(), args)
+	if err != nil {
 		return nil, err
 	}
-	return got.Records, nil
+	return ops.Field(raw, "records"), nil
 }
 
 // Checkpointed is the seq of the newest checkpoint in the bucket that the

@@ -35,13 +35,16 @@ type Instance struct {
 }
 
 // A Module is a compiled module and what its `about` op answers: the
-// capabilities it links, in index order, and the kinds each one declares.
+// capabilities it links, in index order, and for each one the kinds it
+// declares, its ops, and the digest of their schemas.
 type Module struct {
 	runtime   wazero.Runtime
 	code      wazero.CompiledModule
 	hash      string
 	caps      map[string]uint32
 	documents map[string]map[string]bool
+	ops       map[string][]string
+	schemas   map[string]string
 }
 
 // Compiled modules, by the sha256 of their bytes. Compiling costs 1 to 3
@@ -128,6 +131,8 @@ func New(ctx context.Context, artifactPath string) (*Instance, error) {
 		Capabilities []struct {
 			ID        string   `json:"id"`
 			Documents []string `json:"documents"`
+			Ops       []string `json:"ops"`
+			Schemas   string   `json:"schemas"`
 		} `json:"capabilities"`
 	}
 	if err := inst.InvokeBytes(ctx, OpAbout, nil, &about); err != nil {
@@ -136,8 +141,12 @@ func New(ctx context.Context, artifactPath string) (*Instance, error) {
 	}
 	m.caps = map[string]uint32{}
 	m.documents = map[string]map[string]bool{}
+	m.ops = map[string][]string{}
+	m.schemas = map[string]string{}
 	for i, c := range about.Capabilities {
 		m.caps[c.ID] = uint32(i)
+		m.ops[c.ID] = c.Ops
+		m.schemas[c.ID] = c.Schemas
 		m.documents[c.ID] = map[string]bool{}
 		for _, d := range c.Documents {
 			m.documents[c.ID][d] = true
@@ -214,6 +223,17 @@ func (i *Instance) Capabilities() []string {
 // Documents are the kinds the capability declares.
 func (i *Instance) Documents(capability string) map[string]bool {
 	return i.code.documents[capability]
+}
+
+// Ops are the ops the capability answers.
+func (i *Instance) Ops(capability string) []string {
+	return i.code.ops[capability]
+}
+
+// Schemas is the digest of the capability's op schemas, empty for a
+// capability that declares none.
+func (i *Instance) Schemas(capability string) string {
+	return i.code.schemas[capability]
 }
 
 // Current makes an Instance a Source of itself.

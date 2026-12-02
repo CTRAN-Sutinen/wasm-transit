@@ -10,7 +10,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"sort"
 
+	"rustwasm/server/ops"
 	"rustwasm/server/wasmhost"
 )
 
@@ -67,6 +69,82 @@ func unlinked(inst *Instance) []string {
 	return missing
 }
 
+// differs names how the module differs from the one server/ops was
+// written against: a capability it does not link, an op it does not
+// answer, or op schemas with another digest. The `-wasm` flag can name any
+// module, so this check is what makes the binary and its module agree.
+func differs(inst *Instance, want map[string]ops.Capability) []string {
+	ids := make([]string, 0, len(want))
+	for id := range want {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var out []string
+	for _, id := range ids {
+		c := want[id]
+		if !inst.Links(id) {
+			out = append(out, fmt.Sprintf("it links no %s", id))
+			continue
+		}
+		answers := map[string]bool{}
+		for _, op := range inst.Ops(id) {
+			answers[op] = true
+		}
+		for _, op := range c.Ops {
+			if !answers[op] {
+				out = append(out, fmt.Sprintf("%s answers no %s", id, op))
+			}
+		}
+		if got := inst.Schemas(id); got != c.Schemas {
+			if got == "" {
+				got = "none"
+			}
+			out = append(out, fmt.Sprintf("%s's op schemas are %s, and server/ops was written from %s", id, got, c.Schemas))
+		}
+	}
+	return out
+}
+
+// unanswered are the ops the kind table names that the module's
+// capabilities do not answer. The server calls them by the table's names
+// (`ops.Named`), so the Go build cannot hold them.
+func (s *server) unanswered() []string {
+	t, err := s.kindTable()
+	if err != nil {
+		return nil
+	}
+	inst := s.longLived().Current()
+	var out []string
+	need := func(capability, op string) {
+		if capability == "" || op == "" || !inst.Links(capability) {
+			return
+		}
+		for _, have := range inst.Ops(capability) {
+			if have == op {
+				return
+			}
+		}
+		out = append(out, capability+" "+op)
+	}
+	for _, e := range t.Kinds {
+		need(e.Module, e.Validate)
+		if e.WorkOrder != nil {
+			need(e.Module, e.WorkOrder.Call)
+		}
+		if e.Pick != nil {
+			need(e.Module, e.Pick.Export)
+		}
+		need(e.Receive, "receive")
+		if e.Log != "" {
+			need(e.Module, "log_document")
+		}
+		if e.Merge == "lww" {
+			need(e.Module, "log_revert")
+		}
+	}
+	return out
+}
+
 // unhosted are the capabilities the kind table names that the module
 // does not link.
 func (s *server) unhosted() []string {
@@ -95,24 +173,17 @@ func (s *server) migrator() (*WasmHost, error) {
 // forward returns a current or newer document unchanged. The module that
 // reads a newer one refuses it, so the host never rewrites it.
 func (s *server) forward(kind string, raw json.RawMessage) (doc json.RawMessage, migrated bool, err error) {
-	m, err := s.migrator()
+	m := ops.MigrateOn(s.longLived())
+	ctx := context.Background()
+	v, err := m.Version(ctx, ops.MigrateVersionArgs{Kind: kind, Document: raw})
 	if err != nil {
-		return nil, false, fmt.Errorf("migration module: %w", err)
-	}
-	var v struct {
-		Version uint32 `json:"version"`
-		Reads   uint32 `json:"reads"`
-	}
-	if err := m.Invoke(context.Background(), map[string]any{"op": "version", "kind": kind, "document": raw}, &v); err != nil {
 		return nil, false, err
 	}
 	if v.Version >= v.Reads {
 		return raw, false, nil
 	}
-	var out struct {
-		Canonical string `json:"canonical"`
-	}
-	if err := m.Invoke(context.Background(), map[string]any{"op": "migrate", "kind": kind, "document": raw}, &out); err != nil {
+	out, err := m.Migrate(ctx, ops.MigrateMigrateArgs{Kind: kind, Document: raw})
+	if err != nil {
 		return nil, false, err
 	}
 	return json.RawMessage(out.Canonical), true, nil

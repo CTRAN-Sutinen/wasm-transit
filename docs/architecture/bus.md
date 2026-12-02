@@ -38,8 +38,9 @@ capability crate registers itself with `capability!` and forbids
 **The declaration.** `capability!` is a capability's whole
 declaration: its id, its two entry points (`transit_invoke` for JSON,
 `transit_invoke_bytes` for bytes), the kinds it reads (`documents`, by
-type), its `Request` enum, and the kinds it consumes, speaks, and
-migrates. The macro reads `OPS.md` from the crate's root. It writes
+type), its `Request` enum, optionally its `Response` enum and its log's
+`Intent` enum ("The op schemas", below), and the kinds it consumes,
+speaks, and migrates. The macro reads `OPS.md` from the crate's root. It writes
 `CAPABILITY` (what an assembly links) and `declaration()` (what the
 generator reads). No module calls `declaration()`, so no module
 carries the docs' text. The ops are the `Request` enum's tags. Serde's
@@ -170,7 +171,9 @@ An evict whose keep list drops any input of an entry drops the entry.
 **Registry ops.** Every assembly answers 257 (evict), 258 (held), and
 268 (about). Evict and held cover the kinds its capabilities read and
 the derived entries. About answers the capabilities the assembly
-links, and the kinds each one reads.
+links, and for each one the kinds it reads, its ops, and the digest of
+its op schemas when it declares them ("The op schemas", below). This is
+kernel version 2.
 
 **Requests in a linked module.** A JSON request to an assembly names
 its capability (`"cap"`) when the assembly links more than one. A
@@ -182,6 +185,25 @@ op, with an example computed through the same kernel. Each
 capability's entry names its `documents`. The `assemblies` entry
 records each UI's linked module: its capabilities in index order, and
 its pinned bytes.
+
+**The op schemas.** A capability that declares its answers in
+`capability!` (`response: Response`, and `intents: Intent` for the ops
+its log's `receive` takes) has JSON Schemas of its ops. `gen-manifest
+--ops`, the first step of `just caps`, writes them beside its `OPS.md`:
+`ops.schema.json` (checked in, so a changed request or answer shows in a
+review's diff) and `ops.digest`, its content hash (gitignored). A module
+build reads the digest into the capability's `about`, so a host knows
+which shapes the module was built from. Each request and intent is
+described as the module reads it, and each answer as the module writes
+it. The registry publishes one schema for each op's request and one for
+its answer (`registry/schemas/ops/<capability>.<op>.request.json` and
+`.answer.json`), named in the capability's record. The same step writes
+the server's Go client from them ([server.md](server.md), "How the
+server calls a capability"). gen-manifest's tests run every op's worked
+example against its two schemas (`generator::checks::op_examples`), and
+hold the checked-in files to what the generator writes
+(`generator::checks::op_files`). Today the capabilities the server's
+module links declare them.
 
 **Answers.** Every capability's JSON entry point answers through
 `answer` or `outcome`. The answer is serialized directly from the
@@ -217,7 +239,8 @@ capability crate ("Bus rules", below). Two Node checks also run:
   properties:
   - every advertised op is documented, so the agent context cannot
     drift (an undocumented op fails the build);
-  - every module's `about` matches its manifest entry;
+  - every module's `about` matches its manifest entry: its kinds and
+    its ops;
   - each linked assembly registers a document once for every
     capability.
 - `independence.mjs` checks assembly independence ("Bus rules",
@@ -318,7 +341,7 @@ module that answers it. The manifest's `kernel_ops` lists them.
   - 258 (held): what the module holds, for each registry, oldest
     first.
   - 268 (about): the capabilities the module links, each with its
-    kinds.
+    kinds, its ops, and the digest of its op schemas.
 
 **The kernel keeps every document.** The documents are in
 `cap_abi::registry::Registry` statics that only the kernel constructs.
