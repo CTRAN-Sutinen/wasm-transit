@@ -1,9 +1,11 @@
 {
   "id": "disruptions",
   "title": "Disruptions",
-  "summary": "What is disrupted today, on a large map beside a panel: each affected route as a card, narrowed to a route or a stop by a search, with whether an alert explains each disruption and its latest note; the dispatcher's day (the buses late now, the detours, the cancelled trips from the edit document and the live feed, and today's notes); and one disruption opened with the stops it takes away and its notes.",
+  "summary": "What is disrupted today, on a large map beside a panel: each affected route as a card, narrowed to a route or a stop by a search (a route with its buses, each with its adherence and next stop, and a bus opened with its trip's stops; a stop with its next departures and their alerts), with whether an alert explains each disruption and its latest note; the dispatcher's day (the buses late now, the detours, the cancelled trips from the edit document and the live feed, and today's notes); and one disruption opened with the stops it takes away and its notes.",
   "questions": [
     "What is late right now, and where is that bus?",
+    "Which buses run this route now, how late is each, and where does each stop next? When is that bus due at each stop?",
+    "What leaves this stop next, and which alerts touch it?",
     "What do I tell a rider who asks about this route or stop?",
     "Which disruptions are in force today?",
     "Which stops does this detour skip?",
@@ -33,7 +35,10 @@
     "DepartureRows",
     "SignInControl",
     "Unavailable",
-    "SyncStatus"
+    "SyncStatus",
+    "BusList",
+    "BusTrip",
+    "StopArrivals"
   ],
   "inputs": [
     {
@@ -200,7 +205,9 @@
       "preview-stop",
       "preview-query",
       "preview-open",
-      "allStopsMissing"
+      "allStopsMissing",
+      "busPick",
+      "bus"
     ],
     "derive": {
       "live": "$rt_live.live_hash"
@@ -257,6 +264,81 @@
           "now": "$now",
           "route?": "$pickRoute",
           "stop?": "$pickStop"
+        }
+      },
+      {
+        "id": "route_buses",
+        "frame": "Buses",
+        "needs": ["rt_live", "clock", "pick", "view"],
+        "op": "rt.route_buses",
+        "requires": ["pickRoute"],
+        "args": {
+          "network_hash": "$network",
+          "live_hash?": "$live",
+          "route": "$pickRoute",
+          "date": "$date",
+          "now_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY"
+        },
+        "into": {
+          "buses": "buses"
+        }
+      },
+      {
+        "id": "bus_trip",
+        "frame": "Bus",
+        "needs": ["rt_live", "clock", "bus"],
+        "op": "rt.bus_trip",
+        "requires": ["busPick"],
+        "args": {
+          "network_hash": "$network",
+          "live_hash?": "$live",
+          "trip": "$busPick.trip",
+          "start_secs": "$busPick.start_secs",
+          "on": "$busPick.date",
+          "date": "$date",
+          "now_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY"
+        },
+        "into": {
+          "busTrip": "bus"
+        }
+      },
+      {
+        "id": "bus_path",
+        "frame": "Bus",
+        "needs": ["bus"],
+        "op": "runcut.trip_path",
+        "requires": ["busPick"],
+        "args": {
+          "network_hash": "$network",
+          "edits_hash": null,
+          "trip": "$busPick.trip",
+          "date": "$busPick.date",
+          "start_secs": "$busPick.start_secs"
+        },
+        "into": {
+          "busPath": "path"
+        }
+      },
+      {
+        "id": "stop_board",
+        "frame": "Board",
+        "needs": ["docs", "rt_live", "clock", "pick", "view"],
+        "op": "board.stop_board",
+        "requires": ["pickStop"],
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "stop_id": "$pickStop",
+          "date": "$date",
+          "from_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY",
+          "limit": 12,
+          "live_hash?": "$live"
+        },
+        "into": {
+          "board": "board"
         }
       },
       {

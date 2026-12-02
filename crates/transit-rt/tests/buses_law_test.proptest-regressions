@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6f78b9d98ab443a937dac296fb944ae92298970c490ae18238b7deaf3fea8d35 # shrinks to (trips, now) = ([GenTrip { route: 0, start: 21600, update: Some((0, [0, 0, 0, 0, 61, 0], [false, false, false, false, false, true])), bus: None, block: None }], 21600)

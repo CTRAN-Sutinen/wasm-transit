@@ -15,6 +15,7 @@
   let {
     disruption,
     route,
+    color,
     tripStops,
     notes,
     zone,
@@ -28,6 +29,7 @@
   }: {
     disruption: Disruption | null;
     route: string;
+    color: string | null;
     tripStops: TripStopView[];
     notes: NoteRow[];
     zone: string | undefined;
@@ -58,7 +60,13 @@
   {:else}
     {@const d = disruption}
     <header>
-      {#if route}<span class="badge">{route}</span>{/if}
+      {#if route}<span
+          class="badge"
+          style:--route={color}
+          style:--route-text={color ? "#fff" : null}
+        >
+          {route}
+        </span>{/if}
       <div>
         <h2>{kindText(d)}</h2>
         <span class="sub">{originText(d.from)}</span>
@@ -209,8 +217,8 @@
     place-items: center;
     padding: 0 0.4rem;
     border-radius: 6px;
-    background: var(--text);
-    color: var(--surface);
+    background: var(--route, var(--accent));
+    color: var(--route-text, var(--on-accent));
     font-weight: 700;
   }
   h2 {

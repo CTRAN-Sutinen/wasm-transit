@@ -64,6 +64,35 @@ pub enum Request {
         #[cfg_attr(feature = "bindings", ts(optional))]
         with_document: Option<bool>,
     },
+    RouteBuses {
+        network_hash: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        live_hash: Option<String>,
+        route: String,
+        date: String,
+        now_secs: u32,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        previous: Option<Previous>,
+    },
+    BusTrip {
+        network_hash: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        live_hash: Option<String>,
+        trip: String,
+        start_secs: u32,
+        /// The instance's service date: `date`, else `previous`. Default `date`.
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        on: Option<String>,
+        date: String,
+        now_secs: u32,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        previous: Option<Previous>,
+    },
     EncodeAlerts {
         network_hash: String,
         alerts_hash: String,
@@ -96,6 +125,12 @@ pub enum Response {
         live: Option<LiveDay>,
         summary: LiveSummary,
     },
+    RouteBuses {
+        buses: Vec<transit_rt::RouteBus>,
+    },
+    BusTrip {
+        bus: Option<transit_rt::BusTrip>,
+    },
     EncodeAlerts {
         rt_hash: String,
         feed_b64: String,
@@ -107,6 +142,27 @@ pub enum Response {
         skipped: Vec<transit_rt::SkippedEntity>,
         dropped: Vec<transit_rt::DroppedAlert>,
     },
+}
+
+/// The board's `previous` (cap-board): the same instant on the previous
+/// date's clock, past 86400. `length_secs` is not needed here.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export, export_to = "cap_rt/"))]
+pub struct Previous {
+    pub from_secs: u32,
+    pub length_secs: u32,
+}
+
+fn day_before(
+    date: &str,
+    previous: Option<Previous>,
+) -> Result<Option<(String, u32)>, cap_abi::Refusal> {
+    let Some(p) = previous else { return Ok(None) };
+    let day = transit_date::Date::read(date)?
+        .pred_opt()
+        .ok_or_else(|| format!("{date} has no day before"))?;
+    Ok(Some((day.to_string(), p.from_secs)))
 }
 
 fn boundary_arc(hash: Option<&str>) -> Result<Arc<Boundary>, cap_abi::Refusal> {
@@ -197,6 +253,56 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 live_hash,
                 live,
                 summary,
+            })
+        }
+        Request::RouteBuses {
+            network_hash,
+            live_hash,
+            route,
+            date,
+            now_secs,
+            previous,
+        } => {
+            let network = kind::<transit_network::Network>().require(&network_hash)?;
+            let day_before = day_before(&date, previous)?;
+            let at = transit_rt::Moment {
+                date: &date,
+                now_secs,
+                previous: day_before.as_ref().map(|(d, s)| (d.as_str(), *s)),
+            };
+            let buses = match live_hash {
+                Some(h) => {
+                    let live = kind::<transit_live::LiveDay>().require(&h)?;
+                    transit_rt::route_buses(&network, &live, &route, at)
+                }
+                None => Vec::new(),
+            };
+            Ok(Response::RouteBuses { buses })
+        }
+        Request::BusTrip {
+            network_hash,
+            live_hash,
+            trip,
+            start_secs,
+            on,
+            date,
+            now_secs,
+            previous,
+        } => {
+            let network = kind::<transit_network::Network>().require(&network_hash)?;
+            let live = live_hash
+                .as_deref()
+                .map(|h| kind::<transit_live::LiveDay>().require(h))
+                .transpose()?;
+            let day_before = day_before(&date, previous)?;
+            let at = transit_rt::Moment {
+                date: &date,
+                now_secs,
+                previous: day_before.as_ref().map(|(d, s)| (d.as_str(), *s)),
+            };
+            let on = on.as_deref().unwrap_or(&date);
+            Ok(Response::BusTrip {
+                bus: transit_rt::bus_trip(&network, live.as_deref(), &trip, start_secs, on, at),
             })
         }
         Request::EncodeAlerts {

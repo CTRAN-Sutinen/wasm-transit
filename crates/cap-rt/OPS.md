@@ -1,6 +1,6 @@
 # rt
 
-Realtime decoding and the schedule join. The capability turns a GTFS-rt protobuf payload (trip updates, vehicle positions, service alerts) into the flat view that hosts show. It also answers the dispatcher's joined questions: one trip's predicted times, and the ranked what's-late-now view with the delayed-but-dark flag.
+Realtime decoding and the schedule join. The capability turns a GTFS-rt protobuf payload (trip updates, vehicle positions, service alerts) into the flat view that hosts show. It also answers the dispatcher's joined questions: one trip's predicted times, the ranked what's-late-now view with the delayed-but-dark flag, a route's buses with their next stops, and one bus's trip.
 
 It is the third capability extracted from the monolith. The domain code lives in the shared transit-rt library.
 
@@ -58,6 +58,34 @@ When no vehicle of the block is visible, the trip carries the delayed-but-dark f
 Each trip also carries the names a rider uses, where the network has them: `route_name`, its `start_secs` (absent for a frequency trip), its `first_stop` and `headsign`, and `near_stop`, the stop of the trip the vehicle runs that is nearest the vehicle's position.
 
 `vp_hash` names the VehiclePositions snapshot. Agencies serve it as a separate feed (C-TRAN does). Omit it for combined feeds.
+
+## route_buses
+
+Answer the buses on one route now, over the live document (`live_hash`): every bus that reports on `route`, and every late trip of the route that no bus reports on. So the list agrees with the route's late count in disruptions `today`. A late trip whose block's bus still runs an earlier trip names that bus, and `vehicle.trip` names the trip it runs. A late trip with no bus of its block has no `vehicle`.
+
+Each row has these parts:
+
+- `vehicle`: its key, id, label, and position.
+- The trip instance: `trip`, `date`, `start_secs`, and `headsign`. The headsign is the trip's, else the name of its last stop. A bus on no scheduled trip has none of them.
+- `next`: the next stop, with its name, its index in the trip's stops, and its scheduled and expected departures.
+- `delay_secs` and `status`: the delay at the next stop, under the live document's window. A trip with no next stop has its worst stated delay. A trip with no update has no prediction.
+
+The next stop has the same rule here and in `bus_trip`:
+
+- The stop that the vehicle position names, when the trip visits it and that visit has not left.
+- Else the first visit that is not skipped and leaves at or after `now_secs`, from the first visit that the update predicts. A feed drops the visits that a bus has passed (C-TRAN does), so a visit before the update's first counts as passed.
+
+A visit's expected departure is the live prediction, else the schedule.
+
+The host gives the moment: `date`, and `now_secs` after its anchor. `previous` is the board's (cap-board): the same instant on the previous date's clock. With it, the answer also has that date's trips after midnight, each with its date. The rows are latest first, and a row with no prediction comes last. Without `live_hash`, the answer is empty.
+
+## bus_trip
+
+Answer one trip instance (`trip`, `start_secs`, on the date `on`, else `date`): every scheduled visit in order, with its stop's name, its scheduled arrival and departure, and whether it is a timepoint. Where the live document (`live_hash`) predicts the visit, the answer adds its expected departure and its delay. A skipped visit has `skipped`, and no expected time.
+
+The answer also has the bus that reports on the instance, whether the feed cancelled it, and `next`, `delay_secs`, and `status`, by the rules of `route_buses`. Without `live_hash`, the answer is the schedule alone, and the next stop is the first visit that leaves at or after `now_secs`.
+
+The answer is null when the trip does not run at `start_secs`, or when `on` is neither `date` nor, with `previous`, the date before it.
 
 ## live
 

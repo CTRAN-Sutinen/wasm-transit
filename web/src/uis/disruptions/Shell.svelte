@@ -4,6 +4,7 @@
     setView,
     setQuery,
     setPick,
+    pickBus,
     openDisruption,
     showBus,
     retry,
@@ -44,12 +45,16 @@
   import AlertReach from "../../components/AlertReach.svelte";
   import DisruptionsMap from "../../components/DisruptionsMap.svelte";
   import RouteStatus from "../../components/RouteStatus.svelte";
+  import BusList from "../../components/BusList.svelte";
+  import BusTrip from "../../components/BusTrip.svelte";
+  import StopArrivals from "../../components/StopArrivals.svelte";
   import RouteStopSearch from "../../components/RouteStopSearch.svelte";
   import DispatchBoard from "../../components/DispatchBoard.svelte";
   import DisruptionDetail from "../../components/DisruptionDetail.svelte";
   import SignInControl from "../../components/SignInControl.svelte";
   import Unavailable from "../../components/primitives/Unavailable.svelte";
   import { dateText } from "../../components/disruptionsFormat";
+  import { routeColor } from "../../components/rideFormat";
   import { signin, signIn, signOut } from "../../signin.svelte";
 
   const VIEWS: { id: View; label: string }[] = [
@@ -152,6 +157,9 @@
         <DisruptionDetail
           disruption={dz.openItem}
           route={dz.openRoute}
+          color={routeColor(
+            dz.routes.find((r) => r.route_id === dz.openRouteId)?.color,
+          )}
           tripStops={dz.openStops}
           notes={dz.openNotes}
           zone={dz.zone}
@@ -181,6 +189,16 @@
           onedit={editAlert}
           onend={endAlert}
         />
+      {:else if dz.view === "status" && dz.busPick}
+        <BusTrip
+          trip={dz.busTrip}
+          color={routeColor(
+            dz.routes.find((r) => r.route_id === dz.busTrip?.route)?.color,
+          )}
+          off={why("Bus")}
+          onclose={() => pickBus(null)}
+          onstop={(s) => setPick({ kind: "stop", ...s })}
+        />
       {:else if dz.view === "status"}
         <RouteStopSearch
           query={dz.query}
@@ -190,6 +208,23 @@
           onpick={setPick}
         />
         <div class="gap"></div>
+        {#if dz.pick?.kind === "stop"}
+          <StopArrivals
+            stop={dz.pick.label}
+            board={dz.board}
+            routes={dz.routes}
+            live={!!dz.live}
+            off={why("Board")}
+            onpick={(r) =>
+              pickBus({
+                key: `${r.trip}@${r.start_secs}`,
+                trip: r.trip,
+                start_secs: r.start_secs,
+                date: r.date ?? dz.date,
+              })}
+          />
+          <div class="gap"></div>
+        {/if}
         {#if dz.frames.Status}
           <Unavailable
             title="Affected routes"
@@ -199,11 +234,30 @@
         {:else if dz.status_}
           <RouteStatus
             today={dz.status_}
+            routes={dz.routes}
             zone={dz.zone}
             date={dz.date}
             {focus}
             onopen={openDisruption}
             onfocus={(r) => setPick(r ? { kind: "route", ...r } : null)}
+          />
+        {/if}
+        {#if dz.pick?.kind === "route"}
+          <div class="gap"></div>
+          <BusList
+            buses={dz.buses}
+            route={dz.pick.label}
+            off={why("Buses")}
+            picked={null}
+            onpick={(b) =>
+              b.trip &&
+              b.start_secs != null &&
+              pickBus({
+                key: b.key,
+                trip: b.trip,
+                start_secs: b.start_secs,
+                date: b.date ?? dz.date,
+              })}
           />
         {/if}
       {:else}
@@ -229,9 +283,13 @@
         live={dz.live}
         day={dz.day}
         {focus}
-        path={dz.openPath}
+        path={dz.open ? dz.openPath : dz.busPick ? dz.busPath : []}
         open={dz.openItem}
-        bus={dz.bus}
+        bus={dz.open
+          ? dz.bus
+          : dz.busPick
+            ? (dz.busTrip?.vehicle ?? null)
+            : dz.bus}
         ondisruption={openDisruption}
       />
     </section>

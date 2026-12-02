@@ -144,6 +144,54 @@ test("the day's disruptions: status, a note, a stop, and dispatch", async ({
   await expect(board.getByTestId("day-notes")).toContainText("No notes today");
 });
 
+test("a route's buses, a bus's trip, and a stop's next departures", async ({
+  page,
+  request,
+}) => {
+  await seedEdits(request);
+  await open(page, "#route=10&label=10");
+  await expect(page.getByTestId("live-state")).toContainText("Live", {
+    timeout: 15_000,
+  });
+
+  const bus = page.getByTestId("route-buses").getByTestId("bus-row");
+  await expect(bus).toHaveCount(1);
+  await expect(bus).toContainText("Bus 4201");
+  await expect(bus).toContainText("to Downtown");
+  await expect(bus).toContainText("2 min late");
+  await expect(bus).toContainText("Next: Main & 1st · 8:02 AM");
+  await expect(bus).toContainText("(scheduled 8:00 AM)");
+
+  await bus.click();
+  const trip = page.getByTestId("bus-trip");
+  await expect(trip).toContainText("Bus 4201");
+  const next = trip.locator("tr[data-next]");
+  await expect(next).toContainText("Main & 1st");
+  await expect(next).toContainText("8:02 AM");
+  await expect(trip.getByTestId("bus-stops")).toContainText("Main & 2nd");
+
+  await page.reload();
+  await expect(page.getByTestId("bus-trip")).toContainText("Bus 4201", {
+    timeout: 15_000,
+  });
+  await page.goBack();
+  await expect(page.getByTestId("route-buses")).toBeVisible();
+
+  await trip.or(page.getByTestId("route-buses")).first().waitFor();
+  await page.getByTestId("search-pick").getByLabel("Clear").click();
+  await page.getByLabel("Search routes and stops").fill("1st");
+  await page
+    .getByRole("listbox")
+    .getByRole("button", { name: /Main & 1st/ })
+    .click();
+  const arrivals = page.getByTestId("stop-arrivals");
+  await expect(arrivals).toContainText("Next at Main & 1st");
+  const row = arrivals.getByRole("button", { name: /Downtown/ }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.getByTestId("bus-trip")).toContainText("Main & 1st");
+});
+
 test("an alert from a gap, published and ended, and a note written", async ({
   page,
   request,

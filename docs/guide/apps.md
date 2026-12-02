@@ -123,6 +123,11 @@ stops that are closed, and the stops a detour misses.
   cancelled, detoured, or closed, whether riders have an alert about
   it, and the latest note. Search for a route or a stop to see only
   what affects it. A transit center includes all of its bays.
+  - A route also lists its buses: how late or early each one is, and
+    its next stop. Pick a bus to see each stop of its trip, when it is
+    scheduled there, and when it is expected. The map draws the trip.
+  - A stop also lists what leaves next, with live times and the
+    alerts about it. Pick a departure to see its trip.
 - **Alerts** lists what riders have not been told about yet, each with
   "Start alert", and the agency's alerts: in force, upcoming, drafts,
   and ended. Edit one, or end it now.

@@ -73,7 +73,7 @@ pub struct LateTrip {
     pub near_stop: Option<StopName>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
 pub struct StopName {

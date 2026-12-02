@@ -20,6 +20,13 @@ pub fn examples() -> Vec<Example> {
         .checked()
         .expect("the fixture alerts pass");
     let feed = transit_rt::encode_alerts(&net.network, &alerts, fixtures::ALERTS_NOW).bytes;
+    let (live, live_hash) = fixtures::live_example().expect("the fixture live document");
+    let with_live = || {
+        vec![
+            fixtures::load_network(&ctx.network),
+            fixtures::load("load_live", "live", &live),
+        ]
+    };
     vec![
         Example {
             bytes: Some((0, payload.clone())),
@@ -49,6 +56,22 @@ pub fn examples() -> Vec<Example> {
             op: "late_trips",
             loads: joined(),
             request: json!({ "op": "late_trips", "network_hash": ctx.network_hash, "rt_hash": ctx.rt_hash, "min_delay_secs": 60, "vp_hash": null }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "route_buses",
+            loads: with_live(),
+            request: json!({ "op": "route_buses", "network_hash": ctx.network_hash, "live_hash": live_hash, "route": "10",
+                             "date": "2026-11-02", "now_secs": 28860 }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "bus_trip",
+            loads: with_live(),
+            request: json!({ "op": "bus_trip", "network_hash": ctx.network_hash, "live_hash": live_hash, "trip": "t10",
+                             "start_secs": 28800, "date": "2026-11-02", "now_secs": 28860 }),
         },
         Example {
             bytes: None,

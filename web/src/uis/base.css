@@ -35,18 +35,18 @@
    chart series. A route's own color is data, never a token. */
 :root {
   color-scheme: light;
-  --surface: #f6f8fa;
-  --surface-2: #edf0f4;
+  --surface: #e9edf2;
+  --surface-2: #dfe4ea;
   --text: #161b24;
-  --muted: #566175;
-  --line: #dce2e9;
-  --line-strong: #c2cad6;
-  --hover: #e9edf2;
+  --muted: #505b6e;
+  --line: #cdd5df;
+  --line-strong: #b5bfcc;
+  --hover: #dde3eb;
   --accent: #2b5e9c;
   --accent-strong: #204674;
-  --accent-soft: #e3edf8;
+  --accent-soft: #d6e3f2;
   --on-accent: #ffffff;
-  --highlight: #b8520a;
+  --highlight: #a64a08;
   --chrome: #2f3542;
   --on-chrome: #ffffff;
   --chrome-muted: #b9c1ce;
@@ -56,13 +56,13 @@
   --chrome-line: #4a5262;
   --bad: #ba1724;
   --bad-soft: #fbe8e9;
-  --warn: #975a00;
+  --warn: #8a5200;
   --warn-soft: #fdf1dc;
-  --ok: #1d7a3d;
+  --ok: #1a6f37;
   --ok-soft: #e4f4e8;
   --info: #0b6e8a;
   --info-soft: #e0f2f7;
-  --live: #0f7a62;
+  --live: #0d6f59;
   --scheduled: #4f5fa8;
   --stale: var(--warn);
   --unavailable: var(--muted);

@@ -6,12 +6,14 @@ pub mod gtfs_rt {
     include!(concat!(env!("OUT_DIR"), "/transit_realtime.rs"));
 }
 
+pub mod buses;
 pub mod encode;
 pub mod live;
 pub mod load;
 pub mod overview;
 pub mod progress;
 
+pub use buses::{bus_trip, route_buses, BusStop, BusTrip, BusVehicle, Moment, NextStop, RouteBus};
 pub use encode::{
     encode_alerts, entity_reading, read_alerts, DroppedAlert, EncodedAlerts, EntityNames,
     EntityReading, EntityRoute, EntityStop, EntityTrip, ReadAlerts, SkippedEntity,

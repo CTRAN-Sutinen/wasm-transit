@@ -9,10 +9,13 @@
     whoText,
   } from "./disruptionsFormat";
   import type { AlertSource } from "../types/AlertSource";
+  import type { DirectoryRoute } from "../types/cap_directory/DirectoryRoute";
   import type { Today } from "../types/Today";
+  import { routeColor } from "./rideFormat";
 
   let {
     today,
+    routes,
     zone,
     date,
     focus,
@@ -20,12 +23,17 @@
     onfocus,
   }: {
     today: Today;
+    routes: DirectoryRoute[];
     zone: string | undefined;
     date: string;
     focus: string;
     onopen: (source: AlertSource) => void;
     onfocus: (route: { id: string; label: string } | null) => void;
   } = $props();
+
+  const colors = $derived(
+    new Map(routes.map((r) => [r.route_id, routeColor(r.color)])),
+  );
 </script>
 
 <section class="status" data-testid="route-status">
@@ -45,6 +53,8 @@
           type="button"
           class="badge"
           title={r.long_name ?? r.name}
+          style:--route={colors.get(r.route) ?? null}
+          style:--route-text={colors.get(r.route) ? "#fff" : null}
           onclick={() =>
             onfocus(focus === r.route ? null : { id: r.route, label: r.name })}
         >
@@ -138,8 +148,8 @@
     border-radius: 6px;
     border: 0;
     cursor: pointer;
-    background: var(--text);
-    color: var(--surface);
+    background: var(--route, var(--accent));
+    color: var(--route-text, var(--on-accent));
     font-weight: 700;
     font-size: 0.9rem;
   }

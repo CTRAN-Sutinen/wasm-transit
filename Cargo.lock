@@ -471,6 +471,7 @@ dependencies = [
  "sha2",
  "transit-alerts",
  "transit-codec",
+ "transit-date",
  "transit-live",
  "transit-network",
  "transit-rt",

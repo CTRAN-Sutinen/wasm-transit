@@ -89,6 +89,8 @@ import type { Network } from "../../types/Network";
 import type { NoteRow } from "../../types/NoteRow";
 import type { Today } from "../../types/Today";
 import type { TripStopView } from "../../types/TripStopView";
+import type { RouteBus } from "../../types/RouteBus";
+import type { BusTrip } from "../../types/BusTrip";
 
 assemble("disruptions");
 
@@ -111,6 +113,13 @@ const POLL_MS = 30_000;
 const FOUND = 8;
 
 export type Pick = { kind: "route" | "stop"; id: string; label: string };
+// One trip instance on its service date, opened from a bus or a departure.
+export type BusPick = {
+  key: string;
+  trip: string;
+  start_secs: number;
+  date: string;
+};
 
 export const dz = $state({
   status: "",
@@ -134,9 +143,16 @@ export const dz = $state({
   // dropped.
   openItem: null as Disruption | null,
   openRoute: "",
+  openRouteId: "",
   openNotes: [] as NoteRow[],
   openStops: [] as TripStopView[],
   openPath: [] as Coord[],
+  // The picked route's buses, and the picked stop's board.
+  buses: null as RouteBus[] | null,
+  board: null as StopBoard | null,
+  busPick: null as BusPick | null,
+  busTrip: null as BusTrip | null,
+  busPath: [] as Coord[],
   bus: null as { lat: number; lon: number } | null,
   // The host's clock in Unix seconds, as of the last poll.
   now: 0,
@@ -240,6 +256,12 @@ const request = declaredGraph(
     late: {
       visible: () => dz.view === "dispatch",
     },
+    route_buses: {
+      visible: () => dz.view === "status",
+    },
+    stop_board: {
+      visible: () => dz.view === "status",
+    },
     notes_between: {
       visible: () => dz.view === "dispatch",
     },
@@ -330,6 +352,7 @@ const request = declaredGraph(
     pickRoute: () => (dz.pick?.kind === "route" ? dz.pick.id : null),
     pickStop: () => (dz.pick?.kind === "stop" ? dz.pick.id : null),
     open: () => dz.open,
+    busPick: () => dz.busPick,
     openTrip: () => {
       const d = dz.openItem;
       return d?.trip && d.start_secs != null
@@ -365,6 +388,7 @@ const request = declaredGraph(
 function hold(): void {
   dz.openItem = null;
   dz.openRoute = "";
+  dz.openRouteId = "";
   if (!dz.open || !dz.day) return;
   const key = JSON.stringify(dz.open);
   for (const r of dz.day.routes)
@@ -372,6 +396,7 @@ function hold(): void {
       if (JSON.stringify(d.source) === key) {
         dz.openItem = d;
         dz.openRoute = d.from === "stops" ? "" : r.name;
+        dz.openRouteId = d.from === "stops" ? "" : r.route;
         return;
       }
 }
@@ -384,6 +409,11 @@ function writeHash(replace = false): void {
   if (dz.pick) q.set(dz.pick.kind, dz.pick.id);
   if (dz.pick) q.set("label", dz.pick.label);
   if (dz.open) q.set("open", JSON.stringify(dz.open));
+  if (dz.busPick)
+    q.set(
+      "bus",
+      `${dz.busPick.trip}@${dz.busPick.start_secs}@${dz.busPick.date}@${dz.busPick.key}`,
+    );
   const text = q.toString();
   const next = text ? `#${text}` : location.pathname + location.search;
   if (location.hash === (text ? next : "")) return;
@@ -416,6 +446,13 @@ function readHash(): string[] {
   }
   if (JSON.stringify(open) !== JSON.stringify(dz.open))
     ((dz.open = open), changed.push("open"));
+  const [trip, start, date, ...key] = (q.get("bus") ?? "").split("@");
+  const bus: BusPick | null =
+    trip && Number.isFinite(Number(start)) && date
+      ? { trip, start_secs: Number(start), date, key: key.join("@") }
+      : null;
+  if (JSON.stringify(bus) !== JSON.stringify(dz.busPick))
+    ((dz.busPick = bus), changed.push("bus"));
   return changed;
 }
 
@@ -624,6 +661,7 @@ export async function boot(): Promise<void> {
       "query",
       "pick",
       "open",
+      "bus",
       "form",
       "preview-stop",
     );
@@ -659,8 +697,15 @@ export function setPick(pick: Pick | null): Promise<void> {
   dz.pick = pick;
   dz.query = "";
   dz.found = null;
+  dz.busPick = null;
   writeHash();
-  return request("pick");
+  return request("pick", "bus");
+}
+
+export function pickBus(bus: BusPick | null): Promise<void> {
+  dz.busPick = bus;
+  writeHash();
+  return request("bus");
 }
 
 export function openDisruption(source: AlertSource | null): Promise<void> {
