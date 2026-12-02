@@ -102,6 +102,7 @@ work; a group is only a way to find them.
 | unit | what it is |
 |---|---|
 | [one-ts-host.md](one-ts-host.md) | caps-run's `--op` field check read from the registry's request schemas, once go-typed-ops step 1 writes them |
+| [answer-graphs.md](answer-graphs.md) | each page's questions as data that the browser and caps-run both run: rules out of the hosts into ops, one runner in the engine core, `caps-run ui`, and a parity gate per UI |
 | [go-typed-ops.md](go-typed-ops.md) | every op the Go server calls typed, from schemas of the Rust types: a generated client, strict answers, and a startup check of the module |
 
 ### The code the agency owns

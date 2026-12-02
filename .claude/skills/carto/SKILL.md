@@ -103,11 +103,17 @@ and source.
 
 ## Trust
 
+carto gives direction, not proof. It points you to the right code
+quickly, most of the time, so you search less. Act on its answers. The
+build, the tests, and the documentation sweep verify the work, as they
+do without carto.
+
 - **An answer is a lower bound.** carto sometimes misses a real call.
-  It rarely reports a call that is not there. Before you act on a list
-  being complete, confirm it with one targeted grep for the name. That
-  covers a signature change, a removal, and a claim that nothing calls
-  a function.
+  It rarely reports a call that is not there. Grep only where no check
+  catches a miss: a change in behavior with the same signature, a
+  claim that nothing calls a function, and names in strings. A
+  rename or a removal needs no grep, because the build fails on each
+  caller that carto missed.
 - **Read the confidence.** A `certain` edge matched an exact path. An
   `inferred` edge carries a `reason`. Read the code at an inferred
   edge before you change anything because of it.
