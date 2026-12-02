@@ -318,7 +318,13 @@ visible.
   each extend point by point.
 - **Give a shared component its own styles** in a scoped `<style>`
   block. `base.css` holds the tokens and the few class names that
-  components render with. A style in a page's stylesheet goes away with
+  components render with. The brand is the agency's blue, grey, black,
+  and white, and its face, Source Sans 3, bundled with the pages so an
+  offline or exported page keeps it. Another hue means something: a
+  state, a freshness, the item picked on a map (`--highlight`), or a
+  chart series (`--series-1` to `--series-8`). A staff UI's top bar or
+  a sign's header takes the class `chrome`, which is dark in both
+  themes and remaps the tokens for everything inside it. A style in a page's stylesheet goes away with
   that page, and the component then renders without it.
 - **Use only widely available web features**. A feature must
   be Baseline widely available, which means 30 months in every major
@@ -327,7 +333,7 @@ visible.
 - **Write to the accessibility gate** (`web/e2e/a11y.spec.mjs`,
   `docs/TESTING.md`). These rules come from what the gate found:
   - Text on an accent fill or a warn fill uses `var(--on-accent)`, not
-    `#fff`. White on the dark accent has a contrast of 2.26:1. A route
+    `#fff`. White on the dark accent has a contrast of 2.53:1. A route
     badge with an authored route color keeps white (D-184).
   - Draw focus as an `outline`, not as a `box-shadow` alone. Forced
     colors (Windows High Contrast) remove a box-shadow. `base.css`
@@ -353,7 +359,8 @@ visible.
     button inside one. The input names the active option with
     `aria-activedescendant`.
   - A target is at least 24 by 24 CSS pixels. `--muted` text must keep
-    a contrast of 4.5:1 on `--hover` and on `--accent-soft`.
+    a contrast of 4.5:1 on `--hover` and on `--accent-soft`, in both
+    themes and inside `chrome`.
 - **Give a clipped panel in a column `flex: none`.** A flex child with
   `overflow: hidden` has no minimum height, so a scrolling column can
   shrink it to one line. A spec that checks only the panel's text still

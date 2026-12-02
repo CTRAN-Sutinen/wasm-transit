@@ -10,7 +10,7 @@
   } = $props();
 </script>
 
-<nav class="rail" aria-label="Views" data-testid="design-rail">
+<nav class="rail chrome" aria-label="Views" data-testid="design-rail">
   {#each views as v, i (v.id)}
     <button
       type="button"
@@ -30,7 +30,7 @@
     flex-direction: column;
     gap: 2px;
     padding: 0.6rem 0;
-    background: #1c1917;
+    background: var(--chrome);
     min-height: 100%;
   }
   button {
@@ -42,14 +42,14 @@
     border: 0;
     border-left: 3px solid transparent;
     background: transparent;
-    color: #d6d3d1;
+    color: var(--chrome-muted);
     font: inherit;
     font-size: 0.72rem;
     cursor: pointer;
   }
   button:hover {
-    color: #fff;
-    background: #292524;
+    color: var(--on-chrome);
+    background: var(--chrome-hover);
   }
   b {
     display: flex;
@@ -58,20 +58,20 @@
     border-radius: 6px;
     align-items: center;
     justify-content: center;
-    border: 1px solid #57534e;
+    border: 1px solid var(--chrome-line);
     font-size: 0.72rem;
     font-weight: 500;
     font-family: ui-monospace, monospace;
   }
   .on {
-    color: #fff;
-    border-left-color: #fb923c;
-    background: #292524;
+    color: var(--on-chrome);
+    border-left-color: var(--chrome-accent);
+    background: var(--chrome-hover);
   }
   .on b {
-    background: #fb923c;
-    border-color: #fb923c;
-    color: #1c1917;
+    background: var(--chrome-accent);
+    border-color: var(--chrome-accent);
+    color: #0c1420;
   }
   @media (max-width: 720px) {
     .rail {
@@ -86,7 +86,7 @@
       border-bottom: 3px solid transparent;
     }
     .on {
-      border-bottom-color: #fb923c;
+      border-bottom-color: var(--chrome-accent);
     }
   }
 </style>

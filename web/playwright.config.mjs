@@ -70,6 +70,26 @@ export default defineConfig({
       stdout: "ignore",
       stderr: "pipe",
     },
+    // The journal-writes spec's disruptions writes, on a server of their own.
+    {
+      command:
+        "bash -c 'exec go run . -addr 127.0.0.1:8098 -today 2026-08-01 -store mem:// -feed ../web/e2e/fixtures/sample-gtfs.zip -work-orders stub:Maintenance -attachments mem://'",
+      cwd: "../server",
+      url: "http://127.0.0.1:8098",
+      reuseExistingServer: false,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    // The journal-writes spec's stops writes, on a server of their own.
+    {
+      command:
+        "bash -c 'exec go run . -addr 127.0.0.1:8099 -today 2026-08-01 -store mem:// -feed ../web/e2e/fixtures/sample-gtfs.zip -work-orders stub:Maintenance -attachments mem://'",
+      cwd: "../server",
+      url: "http://127.0.0.1:8099",
+      reuseExistingServer: false,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
     {
       command: "node e2e/fake-idp.mjs 8089 transit-server",
       url: "http://127.0.0.1:8089/.well-known/openid-configuration",

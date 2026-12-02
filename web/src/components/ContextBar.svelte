@@ -53,7 +53,7 @@
   let jump = $state("");
 </script>
 
-<header class="bar" data-testid="context-bar">
+<header class="bar chrome" data-testid="context-bar">
   <label class="chip">
     <small>Plan</small>
     <select

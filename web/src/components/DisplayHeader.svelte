@@ -16,7 +16,7 @@
   } = $props();
 </script>
 
-<header class="head">
+<header class="head chrome">
   <div class="stop">
     <h1 data-testid="display-stop">{name}</h1>
     <span class="id">Stop {stopId}</span>

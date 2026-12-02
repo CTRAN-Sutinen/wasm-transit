@@ -27,6 +27,11 @@ import { problems as declaredProblems } from "../web/src/uis/declared.ts";
 const ASK = /(?<![\w.$])ask\(/g;
 const LITERAL_ASK = /^ask\(\s*"([a-z_]+)"\s*,\s*"([a-z_]+)"/;
 const CAP_CALL = /(?<![\w.$])(available|load|together)\(([^)]*)\)/g;
+// A write's local check asks the intent's cap and op (`ask(intent.cap,
+// intent.op, ...)`), so the gate checks the op that `intent("cap", "op",
+// ...)` spells.
+const SHARED_ASK = /^ask\(\s*intent\.cap\s*,\s*intent\.op\b/;
+const INTENT = /(?<![\w.$])intent\(\s*"([a-z_]+)"\s*,\s*"([a-z_]+)"/g;
 
 export function checkUi({ id, source, ops, fetchedOps = [], kernelOps, answers }) {
   const declaredOps = (answers?.nodes ?? []).map((n) => n.op).filter(Boolean);
@@ -44,6 +49,7 @@ export function checkUi({ id, source, ops, fetchedOps = [], kernelOps, answers }
   }
   for (const match of source.matchAll(ASK)) {
     const call = source.slice(match.index, match.index + 200);
+    if (SHARED_ASK.test(call)) continue;
     const literal = LITERAL_ASK.exec(call);
     const line = source.slice(0, match.index).split("\n").length;
     if (!literal) {
@@ -53,6 +59,13 @@ export function checkUi({ id, source, ops, fetchedOps = [], kernelOps, answers }
     const [, cap, op] = literal;
     if (!kernel.has(op) && !listed.has(`${cap}.${op}`)) {
       problems.push(`${id}: line ${line} asks ${cap}.${op}, which ui.json's ops do not list`);
+    }
+  }
+  for (const match of source.matchAll(INTENT)) {
+    const line = source.slice(0, match.index).split("\n").length;
+    const [, cap, op] = match;
+    if (!kernel.has(op) && !listed.has(`${cap}.${op}`)) {
+      problems.push(`${id}: line ${line} writes ${cap}.${op}, which ui.json's ops do not list`);
     }
   }
   for (const match of source.matchAll(CAP_CALL)) {

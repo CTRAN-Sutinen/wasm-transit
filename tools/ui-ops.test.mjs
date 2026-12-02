@@ -66,3 +66,13 @@ test("a declaration that names no input fails", () => {
   const answers = { inputs: [], nodes: [{ id: "x", frame: "", op: "directory.routes", args: { v: "$nope" } }] };
   assert.match(checkUi({ ...base, source: "", answers }).join(), /names no input/);
 });
+
+test("a write's local check asks its intent, and the intent's op must be listed", () => {
+  const ok = `await writeAlerts("Ended.", "End", intent("board", "stop_board", {}), "alerts_hash");
+    const r = await ask(intent.cap, intent.op as never, checkArgs("alerts_hash", doc, intent) as never);`;
+  assert.deepEqual(checkUi({ ...base, source: ok }), []);
+  const bad = `await write("Saved.", intent("board", "grouped_board", {}), "stops_hash", "s", "l");`;
+  const problems = checkUi({ ...base, source: bad });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /board\.grouped_board/);
+});

@@ -13,18 +13,26 @@ deployed on its own.
 
 Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
 
-- **The tokens are colors only.** `web/src/uis/base.css` defines 12
-  color tokens, and the components use them widely (`--line` 249
-  times, `--muted` 234). The dark values are written twice, once for
-  `prefers-color-scheme` and once for `[data-theme="dark"]`. Nothing
-  else is a token:
+- **The tokens are colors and one face.** `web/src/uis/base.css`
+  defines 39 color tokens on the agency's blue, grey, black, and white:
+  the neutrals, the accent, the states with their soft fills, the
+  freshness states, `--highlight`, eight chart series, and the dark
+  `chrome` bar that the staff UIs and the sign's header use. The face
+  is Source Sans 3, bundled. The components use the older tokens widely
+  (`--line` 249 times, `--muted` 234); no component yet uses the
+  freshness, highlight, or series tokens. The dark values are written
+  twice, once for `prefers-color-scheme` and once for
+  `[data-theme="dark"]`, and `.chrome` repeats the dark state colors.
+  Nothing else is a token:
   - type: about 10 font sizes between 0.7rem and 1rem (0.75, 0.78,
     0.8, 0.82, 0.85, 0.88, 0.9, 0.95, and others);
   - space: 187 distinct `padding` values;
   - radius: 10 values (2, 3, 4, 5, 6, 8, 10, 12px, 999px, 50%);
-  - color: 116 hex literals in `.svelte` files. Some are data, such as
-    a route's color or a stop status's `STATUS_COLORS`. The rest are
-    tokens not yet named.
+  - color: 105 hex literals in `.svelte` files (2026-12-02). Some are
+    data, such as a route's color or a stop status's `STATUS_COLORS`.
+    The rest are tokens not yet used: the maps' orange marks the
+    picked item (`--highlight`), and their blue is a second meaning
+    that collides with the blue accent.
 - **Few primitives are shared.** `web/src/components/primitives/` holds
   9 files. `Unavailable` has 7 importers and `Combobox` 6. `Toggle`,
   `Tablist`, `DayTypePicker`, and `HourWindowPicker` have 1 each.
@@ -41,9 +49,9 @@ Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
 
 1. **Tokens.** `base.css` gains scales for type (about 5 steps),
    space, radius (3), elevation, z-index, and motion durations. The
-   dark values are written once. Semantic tokens name transit's
-   states: the freshness states above, and a route badge's fallback
-   pair. A raw hex value stays only where it is data (a feed's route
+   dark values are written once. A route badge's fallback pair gets a
+   token. The colors and the freshness tokens exist; the components
+   move to them in step 3. A raw hex value stays only where it is data (a feed's route
    color, a status palette keyed by data).
 2. **Profiles.** A UI names one profile in its `ui.json`. A profile
    describes how the UI is used, not only its size, along six axes:
@@ -125,8 +133,8 @@ Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
 
 ## Done when
 
-- `base.css` defines the scales of step 1 and the freshness tokens, and
-  writes the dark values once.
+- `base.css` defines the scales of step 1 and writes the dark values
+  once.
 - Each UI's `ui.json` names its profile, and each profile's token
   values and variants are defined once.
 - rg finds no font size, radius, or padding value in a `.svelte` file
