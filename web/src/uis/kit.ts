@@ -11,8 +11,10 @@ import {
   load,
   produced,
   readJournal,
+  served,
   startJournal,
   type CapId,
+  type DeploymentManifest,
 } from "../engine";
 import type { Boundary } from "../types/Boundary";
 import type { Network } from "../types/Network";
@@ -439,7 +441,176 @@ export async function importZip(
   };
 }
 
+export type Imported = NonNullable<Awaited<ReturnType<typeof importZip>>>;
+
+/// A rider page's load of a GTFS zip by hand. `ui` is the page's busy flag and status line.
+export function zipLoader(
+  ui: { busy: boolean; status: string },
+  fail: (e: unknown) => void,
+  take: (got: Imported) => Promise<void>,
+): (bytes: Uint8Array, label: string) => Promise<void> {
+  return async (bytes, label) => {
+    ui.busy = true;
+    ui.status = `Loading ${label}…`;
+    try {
+      const got = await importZip(bytes);
+      if (!got) {
+        ui.status = NO_NETWORK;
+        return;
+      }
+      ui.status = "";
+      await take(got);
+    } catch (e) {
+      fail(e);
+    } finally {
+      ui.busy = false;
+    }
+  };
+}
+
+/// A rider page's status while it has no network: `own` is the page's status, and `retrying` names what tries again ("This page").
+export function networkStatus(
+  own: string,
+  state: InputState | undefined,
+  held: boolean,
+  retrying: string,
+): string {
+  if (own) return own;
+  if (!state || state.kind === "reading")
+    return held ? "" : "Loading the agency's network…";
+  if (state.kind === "none" && !held)
+    return "This server publishes no network — load the agency's GTFS zip to begin.";
+  if (state.kind === "failed" && !state.held && !held)
+    return `${inputLabel(state)} ${retrying} will try again.`;
+  return "";
+}
+
 // A host's reads are its declared inputs, so this only ticks.
 export function clockEvery(ms: number, tick: () => void): void {
   whileVisible(ms, tick);
+}
+
+export function messageOf(e: unknown): string {
+  return (e as Error)?.message ?? String(e);
+}
+
+// The state that a page's host writes. A page's `$state` object has these.
+export type PageState = {
+  status: string;
+  alert: boolean;
+  busy: boolean;
+  frames: Record<string, FrameState>;
+  inputs: Record<string, InputState>;
+};
+
+// A host's actions over its own page state. `page` is the host's `$state`
+// object, so each write reaches the page's reactive state.
+export function pageActions(page: PageState) {
+  function say(text: string, alert = false): void {
+    page.status = text;
+    page.alert = alert;
+  }
+
+  /// A throw becomes the frame's failure and clears what it shows. The next answer clears the failure.
+  /// An action's failure belongs to its frame. The next answer clears it.
+  /// The next answer clears an action's failure.
+  async function act(
+    frame: string,
+    clear: () => void,
+    run: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await run();
+      delete page.frames[frame];
+    } catch (e) {
+      clear();
+      page.frames[frame] = { kind: "failed", message: messageOf(e) };
+      console.error(frame, e);
+    }
+  }
+
+  /// Ops run on this thread, so the status paints a frame before a real-size feed's work starts.
+  async function step<T>(
+    label: string,
+    run: () => Promise<T>,
+  ): Promise<T | undefined> {
+    page.busy = true;
+    say(label);
+    await new Promise((r) => setTimeout(r, 20));
+    try {
+      return await run();
+    } catch (e) {
+      say(`Error: ${messageOf(e)}`, true);
+      console.error(e);
+      return undefined;
+    } finally {
+      page.busy = false;
+    }
+  }
+
+  function offline(): boolean {
+    const m = page.inputs.manifest;
+    return (
+      m?.kind === "failed" ||
+      (m?.kind === "answered" && m.why === "the server is not answering")
+    );
+  }
+
+  function asOf(): string {
+    const m = page.inputs.manifest;
+    if (
+      !offline() ||
+      !m ||
+      (m.kind !== "answered" && m.kind !== "failed") ||
+      m.asOfMs == null
+    )
+      return "";
+    return clockLabelAt(m.asOfMs);
+  }
+
+  return { say, act, step, offline, asOf };
+}
+
+// The live feeds that a board reads, in the order a board reads them.
+export const LIVE_FEEDS = ["trips", "vehicles", "alerts"] as const;
+
+// The latest answer's time among the live feeds, as a clock label. "" when none answered.
+export function liveAtOf(inputs: Record<string, InputState>): string {
+  const at = Math.max(
+    0,
+    ...LIVE_FEEDS.map((k) => inputs[k]).map((s) =>
+      s?.kind === "answered" ? s.atMs : 0,
+    ),
+  );
+  return at ? clockLabelAt(at) : "";
+}
+
+// The failed live feeds, each with its message. "" when every feed answers.
+export function liveErrorOf(inputs: Record<string, InputState>): string {
+  return LIVE_FEEDS.map((k) => inputs[k])
+    .filter(
+      (s): s is Extract<InputState, { kind: "failed" }> => s?.kind === "failed",
+    )
+    .map((s) => `${s.input}: ${s.message}`)
+    .join("; ");
+}
+
+// Read again only when the pin moved.
+export function loggedReader(
+  manifestOf: () => DeploymentManifest | null,
+  kind: string,
+  adopt: (doc: Doc | null) => void | Promise<void>,
+): Reader<Doc> {
+  return {
+    read: async ({ signal, held }) => {
+      const manifest = manifestOf();
+      if (!manifest) throw new Error("the deployment's manifest is not read");
+      const pin = manifest[`${kind}_hash`];
+      if (typeof pin !== "string") return null;
+      if (held?.pin === pin) return { value: held, key: pin };
+      const doc = await served(kind, { manifest, signal });
+      return doc ? { value: doc, key: pin } : null;
+    },
+    adopt,
+  };
 }

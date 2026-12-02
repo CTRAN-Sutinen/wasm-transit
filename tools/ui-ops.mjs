@@ -66,12 +66,17 @@ export function checkUi({ id, source, ops, fetchedOps = [], kernelOps, answers }
   return problems;
 }
 
-function hostSource(dir) {
-  return readdirSync(dir)
+// A host's source includes the shared authoring path when the host imports it,
+// so an op that the path asks is still checked against this UI's ops.
+function hostSource(dir, uis) {
+  const own = readdirSync(dir)
     .filter((f) => f.endsWith(".ts"))
     .sort()
-    .map((f) => readFileSync(join(dir, f), "utf8"))
-    .join("\n");
+    .map((f) => readFileSync(join(dir, f), "utf8"));
+  const shared = own.some((t) => t.includes('from "../authoring.svelte"'))
+    ? [readFileSync(join(uis, "authoring.svelte.ts"), "utf8")]
+    : [];
+  return [...own, ...shared].join("\n");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -90,7 +95,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const descriptor = join(dir, "ui.json");
     if (!existsSync(descriptor)) continue;
     const { ops = [], fetched_ops: fetchedOps = [], answers } = JSON.parse(readFileSync(descriptor, "utf8"));
-    problems.push(...checkUi({ id: entry.name, source: hostSource(dir), ops, fetchedOps, kernelOps, answers }));
+    problems.push(...checkUi({ id: entry.name, source: hostSource(dir, uis), ops, fetchedOps, kernelOps, answers }));
   }
   if (problems.length) {
     for (const p of problems) console.error(`UI OPS FAIL: ${p}`);

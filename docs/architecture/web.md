@@ -88,13 +88,14 @@ File ownership:
   restore through a module. `restorePlans(readStoredSet)` reads the set
   through cap-network (`stored_plans`). It gets the plans, or a refusal
   of another kind or a newer version, and then the page never writes
-  over the set. `restorePlans(readStoredSet, readStoredNetwork)` also
-  reads each plan through cap-author (an `apply` with no edits answers
-  the canonical document), so a plan saved under older field names comes
-  back in the current shape. `readPlan(id, readStoredNetwork)` reads one
-  plan on first use. When a migration brought a plan forward, the set as
-  stored is kept first in the document store (`plan_set`). The host
-  never sniffs a shape.
+  over the set. Each plan is read on first use, through the UI's
+  declared answers: `migrate.migrate` with `keep_current` brings it to
+  the version this build reads, and cap-author's `apply` with no edits
+  answers the canonical document, so a plan saved under older field
+  names comes back in the current shape (`tookPlan`;
+  [generated-uis.md](generated-uis.md)). When a migration brought a plan
+  forward, the set as stored is kept first in the document store
+  (`plan_set`). The host never sniffs a shape.
 - `src/basemap.ts` is the basemap choice that every map view shares
   (local pmtiles, else OpenFreeMap), and the MapLibre worker wiring. It
   reads the archive's header once, with the one `PMTiles` instance that

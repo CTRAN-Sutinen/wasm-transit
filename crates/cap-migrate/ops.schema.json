@@ -106,6 +106,12 @@
       {
         "properties": {
           "document": true,
+          "keep_current": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "kind": {
             "type": "string"
           },

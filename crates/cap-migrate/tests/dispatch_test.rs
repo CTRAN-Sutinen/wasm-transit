@@ -5,6 +5,9 @@
 //! 2. The chain's losses come back as notes, each naming its step.
 //! 3. A current document is refused, a newer one is refused naming both
 //!    versions, and an unknown kind names the kinds that it knows.
+//! 4. With `keep_current`, a current document answers unchanged with `from`
+//!    equal to `to`, under the kernel's identity. An older one comes forward
+//!    as without it, and a newer one is still refused.
 
 use cap_migrate::{dispatch_json, KINDS};
 use serde_json::{json, Value};
@@ -158,5 +161,43 @@ fn version_answers_without_migrating() {
             json!({"op": "version", "kind": "watchlist", "document": {"kind": "watchlist", "schema_version": 2, "stops": []}})
         ),
         json!({"op": "version", "version": 2, "reads": 2})
+    );
+}
+
+#[test]
+fn keep_current_answers_a_current_document_unchanged() {
+    let current = serde_json::to_value(transit_network::Network::default()).unwrap();
+    let answer = ok(
+        json!({"op": "migrate", "kind": "network", "document": current, "keep_current": true}),
+    );
+    let reads = transit_network::SCHEMA_VERSION as u64;
+    assert_eq!(
+        (answer["from"].as_u64(), answer["to"].as_u64()),
+        (Some(reads), Some(reads))
+    );
+    assert_eq!(answer["document"], current);
+    assert_eq!(answer["notes"], json!([]));
+    let typed: transit_network::Network = serde_json::from_value(current).unwrap();
+    assert_eq!(
+        answer["document_hash"].as_str().unwrap(),
+        cap_abi::canonical_hash(&typed).unwrap()
+    );
+
+    for (kind, document) in [
+        ("network", v1_network()),
+        ("edit_records", json!([])),
+        ("watchlist", json!({"version": "v1", "stops": []})),
+    ] {
+        let mut kept = ok(json!({"op": "migrate", "kind": kind, "document": document, "keep_current": true}));
+        let plain = ok(json!({"op": "migrate", "kind": kind, "document": document}));
+        kept["op"] = plain["op"].clone();
+        assert_eq!(kept, plain, "{kind}: an older document comes forward as without the field");
+    }
+
+    let mut newer = serde_json::to_value(transit_network::Network::default()).unwrap();
+    newer["schema_version"] = json!(transit_network::SCHEMA_VERSION + 1);
+    assert!(
+        err(json!({"op": "migrate", "kind": "network", "document": newer, "keep_current": true}))
+            .contains("newer than this build")
     );
 }

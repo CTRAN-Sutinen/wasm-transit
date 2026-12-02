@@ -451,8 +451,10 @@ page, control by control, and checks each answer against `caps-run`.
   `?answers` at a fixed instant, reads each node's answer from
   `transitAnswers`, runs the same declaration through
   `caps-run ui <id>` over the same fixture (`CAPS_RUN_NOW` pins the
-  instant), and compares every node that both ran. It covers
-  stop-display, ride-now, and service-design.
+  instant), and compares every node that both ran. It covers all six
+  UIs, and ride-now's stop, route, and bus views. A node that needs a
+  document the fixture lacks (notes, stop requests, a stored plan) or a
+  person's input that the case does not give is not compared.
 - **Pin each control that you fix** in the UI's spec.
 - **The standing end-to-end test** is `qa/route-99/`
   (`qa/route-99/run.sh`; its README has the steps). It runs one new

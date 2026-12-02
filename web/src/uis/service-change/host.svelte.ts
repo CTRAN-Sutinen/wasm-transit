@@ -3,16 +3,13 @@
 //
 // The selection (plan, baseline, combination, stage, stop, route, direction,
 // hub, hour window) lives in the URL hash, and the page follows it both ways.
-//
-// The authoring path (fork, apply, undo, export, publish) is copied from the
-// service-design host, because one UI never imports another's files.
 
 import {
-  type ReadPlan,
   getAllPlans,
   getActivePlanId,
   putPlan,
-  readPlan,
+  planUnreadable,
+  unreadPlan,
   removePlan,
   setActivePlan,
   restorePlans,
@@ -21,46 +18,43 @@ import {
   ask,
   assemble,
   available,
-  keep,
   produced,
   publishedPickValue,
-  publishedPlanSet,
-  readManifest,
   served,
-  servedNetworkValue,
   Doc,
-  type DeploymentManifest,
 } from "../../engine";
-import { stopWarnings, withStopVersions } from "../picks";
+
 import {
   declaredGraph,
-  applyBuild,
   buildWaiting,
   onBuildReady,
   clockEvery,
-  clockLabelAt,
   inputGraph,
   inputLabel,
   installApp,
-  reason,
-  setAgencyZone,
+  messageOf,
+  pageActions,
   today,
   type Declared,
   type FrameState,
   type InputDeclaration,
   type InputState,
-  type Reader,
 } from "../kit";
 import descriptor from "./ui.json";
+import {
+  authoring,
+  plannerHeld,
+  plannerReaders,
+  POLL_MS,
+  WRITTEN,
+} from "../authoring.svelte";
 
 import { resumeSignIn } from "../../signin.svelte";
 import {
   discardWrite,
-  heldReason,
   openOutbox,
   outbox,
   queueWrite,
-  retryWrite,
   sendWaiting,
 } from "../../outbox.svelte";
 // Each document registers once in the page's one linked module.
@@ -85,7 +79,7 @@ import type { Timetable } from "../../types/Timetable";
 import type { DayType } from "../../types/DayType";
 import type { DayTypeComparison } from "../../types/DayTypeComparison";
 import type { ServiceKey } from "../../types/ServiceKey";
-import type { Stop } from "../../types/Stop";
+
 import type { FleetSummary } from "../../types/FleetSummary";
 import type { Suggestion } from "../../types/transit_runs/Suggestion";
 import type { BlockChainTrip } from "../../types/BlockChainTrip";
@@ -203,14 +197,62 @@ export type NewRouteSpec = {
   }[];
 };
 
-function active(): Network | null {
-  return getAllPlans()[sc.activeKey] ?? null;
-}
-
-function baseline(): Network | null {
-  return getAllPlans()[sc.compareKey] ?? null;
-}
-
+const au = authoring(sc, {
+  select,
+  groupMembers,
+  retryRequest: () => request.retry(),
+  extraDocs: () => [],
+  picks: () => sc.pickSet,
+  stopsHeld: () => held.stops,
+  answering: "Re-reading the plan…",
+  proposal: "Proposal",
+  refuse: () =>
+    editable()
+      ? null
+      : sc.plans.find((p) => p.key === sc.activeKey)?.published
+        ? `${planName(sc.activeKey)} is published, so it does not change: fork it (Plan & calendar) and change the fork.`
+        : `${planName(sc.activeKey)} has no pick date: set one (Plan & calendar) before changing it.`,
+});
+export const {
+  change,
+  undoChange,
+  redoChange,
+  gestures,
+  heldWrites,
+  sendNow,
+  retryHeld,
+  discardHeld,
+  applyUpdate,
+  retry,
+  why,
+  selectGroup,
+  selectDirection,
+  setEditType,
+  selectTimetableStop,
+  toggleEdit,
+  selectTrip,
+  setWindow,
+  exportPlan,
+} = au;
+const {
+  authoredHealth,
+  docs,
+  undo,
+  redo,
+  reading,
+  active,
+  baseline,
+  docOf,
+  readStoredSet,
+  release,
+  syncHistory,
+  read,
+  took,
+  apply,
+  adopt,
+  where,
+  syncEditType,
+} = au;
 function selectedGroup() {
   for (const t of sc.dayTypes)
     for (const g of t.groups) if (g.id === sc.group) return g;
@@ -224,11 +266,6 @@ export function groupMembers(): string[] {
 /// The plan frame's pick date is the one field that a host reads of a document.
 function periodFrom(): string {
   return active()?.plan?.effective_from || today();
-}
-
-function syncEditType(): void {
-  const members = groupMembers();
-  if (!members.includes(sc.editType)) sc.editType = members[0] ?? "";
 }
 
 export function planName(key: string): string {
@@ -320,101 +357,33 @@ async function stampAsPick(doc: Network, name: string): Promise<Network> {
   return stamped.network;
 }
 
-const authoredHealth = new WeakMap<
-  Network,
-  { issues: NetworkError[]; warnings: NetworkWarning[] }
->();
-
-const docs = new WeakMap<Network, Doc<Network>>();
-function docOf(network: Network): Doc<Network> {
-  let doc = docs.get(network);
-  if (!doc) docs.set(network, (doc = new Doc("network", { value: network })));
-  return doc;
-}
-
-async function readStoredSet(
-  stored: unknown,
-): Promise<Record<string, unknown>> {
-  return (await ask("network", "stored_plans", { document: stored })).plans;
-}
-
-async function readStoredNetwork(stored: unknown): Promise<ReadPlan | null> {
-  if (!(await available("author"))) return null;
-  let migrated = false;
-  if (await available("migrate")) {
-    const { version, reads } = await ask("migrate", "version", {
-      kind: "network",
-      document: stored,
-    });
-    if (version < reads) {
-      stored = (
-        await ask("migrate", "migrate", { kind: "network", document: stored })
-      ).document;
-      migrated = true;
-    }
-  }
-  const answer = await ask("author", "apply", {
-    network_hash: new Doc("network", { value: stored as Network }),
-    edits: [],
-  });
-  docs.set(
-    answer.network,
-    produced("network", answer.network, "author", answer.network_hash),
-  );
-  return { network: answer.network, migrated };
-}
-
-function release(): Promise<void> {
-  return keep(Object.values(getAllPlans()).map(docOf));
-}
-
-const undo: Record<string, Network[]> = {};
-const redo: Record<string, Network[]> = {};
-
-function syncHistory(): void {
-  sc.canUndo = (undo[sc.activeKey]?.length ?? 0) > 0;
-  sc.canRedo = (redo[sc.activeKey]?.length ?? 0) > 0;
-}
-
-function say(text: string, alert = false): void {
-  sc.status = text;
-  sc.alert = alert;
-}
-
-function message(e: unknown): string {
-  return (e as Error)?.message ?? String(e);
-}
-
-/// An action's failure belongs to its frame. The next answer clears it.
-async function act(
-  frame: string,
-  clear: () => void,
-  run: () => Promise<void>,
-): Promise<void> {
-  try {
-    await run();
-    delete sc.frames[frame];
-  } catch (e) {
-    clear();
-    sc.frames[frame] = { kind: "failed", message: message(e) };
-    console.error(frame, e);
-  }
-}
+const { say, act, step, offline, asOf } = pageActions(sc);
+export { offline, asOf };
 
 let healthWarnings: NetworkWarning[] = [];
 
 const request = declaredGraph(
   descriptor.answers as Declared,
   {
+    migrated_active: {
+      starved: () => (reading.active = null),
+      apply: (a, _touch, args) =>
+        void (reading.active = read(sc.activeKey, args.document, a)),
+      failed: (e) => planUnreadable(sc.activeKey, e),
+    },
     document_active: {
-      run: async () => {
-        await readPlan(sc.activeKey, readStoredNetwork);
-      },
+      apply: (a) => took(reading.active, a),
+      failed: (e) => planUnreadable(sc.activeKey, e),
+    },
+    migrated_compare: {
+      starved: () => (reading.compare = null),
+      apply: (a, _touch, args) =>
+        void (reading.compare = read(sc.compareKey, args.document, a)),
+      failed: (e) => planUnreadable(sc.compareKey, e),
     },
     document_compare: {
-      run: async () => {
-        if (sc.compareKey) await readPlan(sc.compareKey, readStoredNetwork);
-      },
+      apply: (a) => took(reading.compare, a),
+      failed: (e) => planUnreadable(sc.compareKey, e),
     },
     day_types: {
       clear: () => (sc.dayTypes = []),
@@ -555,6 +524,10 @@ const request = declaredGraph(
       const doc = baseline();
       return doc ? docOf(doc) : null;
     },
+    storedActive: () => unreadPlan(sc.activeKey),
+    storedCompare: () => (sc.compareKey ? unreadPlan(sc.compareKey) : null),
+    migratedActive: () => reading.active?.doc ?? null,
+    migratedCompare: () => reading.compare?.doc ?? null,
     group: () => selectedGroup(),
     periodFrom: () => periodFrom(),
     route: () => sc.route,
@@ -568,44 +541,15 @@ const request = declaredGraph(
       const doc = active();
       return doc && !authoredHealth.has(doc) ? true : null;
     },
-    heldStops: () => heldStops,
+    heldStops: () => held.stops,
   },
   sc.frames,
   (e) => {
-    say(`Error: ${message(e)}`, true);
+    say(`Error: ${messageOf(e)}`, true);
     console.error(e);
   },
   sc.inputs,
 );
-
-
-async function step<T>(
-  label: string,
-  run: () => Promise<T>,
-): Promise<T | undefined> {
-  sc.busy = true;
-  say(label);
-  await new Promise((r) => setTimeout(r, 20));
-  try {
-    return await run();
-  } catch (e) {
-    say(`Error: ${message(e)}`, true);
-    console.error(e);
-    return undefined;
-  } finally {
-    sc.busy = false;
-  }
-}
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-function changeStatus(done: string): void {
-  const health =
-    sc.issues.length || sc.warnings.length
-      ? `The plan now has ${plural(sc.issues.length, "issue")} and ${plural(sc.warnings.length, "warning")} (Proposal).`
-      : "The plan has no issues.";
-  say(`${done} ${health}`, sc.issues.length > 0);
-}
 
 let writing = false;
 
@@ -689,69 +633,14 @@ addEventListener("popstate", () => {
   if (changed.length) void request(...changed);
 });
 
-type Manifest = DeploymentManifest;
+const held = plannerHeld();
 
-let manifest: Manifest | null = null;
 /// The published network is read only while no plan is open.
-let heldPlans: PublishedPlans | null = null;
-let heldStops: Doc | null = null;
-let servedBase: { network: Doc<Network>; boundary: Doc<Boundary> } | null =
-  null;
 
-const readers: Record<string, Reader<any>> = {
-  manifest: {
-    read: async ({ signal }) => {
-      const read = await readManifest(signal);
-      return {
-        value: read.manifest,
-        key: JSON.stringify(read.manifest),
-        asOfMs: read.asOfMs ?? undefined,
-        why: read.why ?? undefined,
-      };
-    },
-    adopt: (m: Manifest | null) => {
-      manifest = m;
-      setAgencyZone(m?.timezone);
-    },
-  },
-  plans: {
-    read: async ({ signal, held }) => {
-      if (!manifest) throw new Error("the deployment's manifest is not read");
-      const pin = manifest.plans_hash;
-      if (!pin) return null;
-      if (held && heldPlansPin === pin) return { value: held, key: pin };
-      const set = await publishedPlanSet({ manifest, signal });
-      heldPlansPin = set ? pin : null;
-      return set ? { value: set, key: pin } : null;
-    },
-    adopt: async (set: PublishedPlans | null) => {
-      heldPlans = set;
-      sc.pickSet = set;
-      await syncPlanRows();
-    },
-  },
-  stops: {
-    read: async ({ signal, held }) => {
-      if (!manifest) throw new Error("the deployment's manifest is not read");
-      const pin = manifest.stops_hash;
-      if (typeof pin !== "string") return null;
-      if (held?.pin === pin) return { value: held, key: pin };
-      const doc = await served("stops", { manifest, signal });
-      return doc ? { value: doc, key: pin } : null;
-    },
-    adopt: (doc: Doc | null) => void (heldStops = doc),
-  },
-  network: {
-    // The base that a first plan forks. Read only while the device holds no plan.
-    read: async ({ signal }) => {
-      if (Object.keys(getAllPlans()).length) return null;
-      const got = await servedNetworkValue(signal);
-      return got ? { value: got, key: got.network.pin ?? "" } : null;
-    },
-    adopt: (got) => void (servedBase = got),
-  },
-};
-let heldPlansPin: string | null = null;
+const readers = plannerReaders(held, async () => {
+  sc.pickSet = held.plans;
+  await syncPlanRows();
+});
 
 const inputs = inputGraph(
   descriptor.inputs as InputDeclaration[],
@@ -759,28 +648,6 @@ const inputs = inputGraph(
   sc.inputs,
   request,
 );
-
-const WRITTEN = ["manifest", "plans", "stops"];
-
-export function offline(): boolean {
-  const m = sc.inputs.manifest;
-  return (
-    m?.kind === "failed" ||
-    (m?.kind === "answered" && m.why === "the server is not answering")
-  );
-}
-
-export function asOf(): string {
-  const m = sc.inputs.manifest;
-  if (
-    !offline() ||
-    !m ||
-    (m.kind !== "answered" && m.kind !== "failed") ||
-    m.asOfMs == null
-  )
-    return "";
-  return clockLabelAt(m.asOfMs);
-}
 
 export async function boot(): Promise<void> {
   void installApp();
@@ -810,7 +677,7 @@ export async function boot(): Promise<void> {
   const key = await step("Loading the deployment's feed…", async () => {
     const base = sc.inputs.network;
     if (base?.kind === "failed") throw new Error(inputLabel(base));
-    const served = servedBase;
+    const served = held.base;
     if (!served?.network.value) return null;
     docs.set(served.network.value, served.network);
     const network = await stampAsPick(
@@ -1011,21 +878,6 @@ export function setScanView(view: ScanView): Promise<void> {
   return select("scan-view");
 }
 
-export function selectGroup(group: string): Promise<void> {
-  sc.group = group;
-  syncEditType();
-  return select("group");
-}
-
-export function setEditType(type: string): void {
-  sc.editType = type;
-}
-
-export function setWindow(window: HourWindow | null): Promise<void> {
-  sc.window = window;
-  return select("window");
-}
-
 export function openRoute(route: string): Promise<void> {
   if (sc.route !== route) {
     sc.selectedStop = "";
@@ -1094,14 +946,14 @@ async function readNewRouteOptions(): Promise<void> {
     ask("directory", "service_keys", { network_hash: docOf(doc) }),
     ask("directory", "routes", { network_hash: docOf(doc) }),
   ]);
-  const held = new Set(own.stops.map((x) => x.stop_id));
+  const inPlan = new Set(own.stops.map((x) => x.stop_id));
   const stops: NewRouteStop[] = own.stops.map((x) => ({
     value: x.stop_id,
     label: x.name || x.stop_id,
     sub: x.stop_id,
     fromStops: false,
   }));
-  const record = heldStops;
+  const record = held.stops;
   if (record) {
     const theirs = await ask("stops", "stops_on", {
       stops_hash: record,
@@ -1109,7 +961,7 @@ async function readNewRouteOptions(): Promise<void> {
       statuses: ["planned", "permitted", "built", "in_service"],
     });
     for (const x of theirs.stops) {
-      if (held.has(x.stop_id)) continue;
+      if (inPlan.has(x.stop_id)) continue;
       const name = x.name || x.stop_id;
       stops.push({
         value: x.stop_id,
@@ -1155,7 +1007,7 @@ export async function createRoute(spec: NewRouteSpec): Promise<void> {
       name: d.name,
     })),
   ];
-  const record = heldStops;
+  const record = held.stops;
   if (record) {
     try {
       const take = await ask("stops", "take_stops", {
@@ -1166,7 +1018,7 @@ export async function createRoute(spec: NewRouteSpec): Promise<void> {
       });
       edits.push(...take.edits);
     } catch (e) {
-      sc.newRouteProblems = [`Not created: ${message(e)}`];
+      sc.newRouteProblems = [`Not created: ${messageOf(e)}`];
       return;
     }
   }
@@ -1202,7 +1054,7 @@ export async function createRoute(spec: NewRouteSpec): Promise<void> {
   try {
     applied = await ask("author", "apply", { network_hash: docOf(doc), edits });
   } catch (e) {
-    sc.newRouteProblems = [`Not created: ${message(e)}`];
+    sc.newRouteProblems = [`Not created: ${messageOf(e)}`];
     return;
   }
   docs.set(
@@ -1245,164 +1097,6 @@ export function openHub(stop: string): Promise<void> {
   sc.stop = stop;
   return select("stop");
 }
-
-export function selectDirection(direction: string | null): Promise<void> {
-  sc.direction = direction;
-  sc.selectedStop = "";
-  return select("direction");
-}
-
-export function selectTimetableStop(stop: string): void {
-  sc.selectedStop = sc.selectedStop === stop ? "" : stop;
-}
-
-export function selectTrip(key: string): void {
-  sc.selectedTrip = key;
-}
-
-export function toggleEdit(): void {
-  sc.editing = !sc.editing;
-}
-
-export function why(frame: string): string {
-  return reason(sc.frames[frame]);
-}
-
-/// Errors are never cached.
-export function retry(): Promise<void> {
-  return request.retry();
-}
-
-async function apply(doc: Network, edits: NetworkEdit[]) {
-  if (!(await available("author"))) {
-    say("The authoring capability did not load — changes are off.", true);
-    return null;
-  }
-  try {
-    const applied = await ask("author", "apply", {
-      network_hash: docOf(doc),
-      edits,
-    });
-    docs.set(
-      applied.network,
-      produced("network", applied.network, "author", applied.network_hash),
-    );
-    return applied;
-  } catch (e) {
-    say(`Change refused: ${message(e)}`, true);
-    return null;
-  }
-}
-
-async function adopt(
-  next: Network,
-  health: { issues: NetworkError[]; warnings: NetworkWarning[] } | null,
-  done: string,
-): Promise<void> {
-  if (health) authoredHealth.set(next, health);
-  putPlan(sc.activeKey, next);
-  sc.exported = "";
-  sc.published = null;
-  sc.publishRefused = [];
-  delete sc.frames.Export;
-  delete sc.frames.Publish;
-  syncHistory();
-  await release();
-  await step("Re-reading the plan…", () => select("active"));
-  changeStatus(done);
-}
-
-export async function change(edits: NetworkEdit[]): Promise<void> {
-  const doc = active();
-  if (!doc) return;
-  if (!editable()) {
-    say(
-      sc.plans.find((p) => p.key === sc.activeKey)?.published
-        ? `${planName(sc.activeKey)} is published, so it does not change: fork it (Plan & calendar) and change the fork.`
-        : `${planName(sc.activeKey)} has no pick date: set one (Plan & calendar) before changing it.`,
-      true,
-    );
-    return;
-  }
-  const applied = await apply(doc, edits);
-  if (!applied) return;
-  (undo[sc.activeKey] ??= []).push(doc);
-  redo[sc.activeKey] = [];
-  await adopt(
-    applied.network,
-    { issues: applied.issues, warnings: applied.warnings },
-    "Changed.",
-  );
-}
-
-export async function undoChange(): Promise<void> {
-  const prev = undo[sc.activeKey]?.pop();
-  const doc = active();
-  if (!prev || !doc) return;
-  (redo[sc.activeKey] ??= []).push(doc);
-  await adopt(prev, null, "Undone.");
-}
-
-export async function redoChange(): Promise<void> {
-  const next = redo[sc.activeKey]?.pop();
-  const doc = active();
-  if (!next || !doc) return;
-  (undo[sc.activeKey] ??= []).push(doc);
-  await adopt(next, null, "Redone.");
-}
-
-function where() {
-  return {
-    route: sc.route,
-    direction: sc.direction ?? undefined,
-    service_type: sc.editType,
-  };
-}
-
-export const gestures = {
-  span: (first_secs: number | null, last_secs: number | null) =>
-    change([
-      {
-        edit: "set_span",
-        ...where(),
-        first_secs: first_secs ?? undefined,
-        last_secs: last_secs ?? undefined,
-      },
-    ]),
-  running: (from_secs: number, to_secs: number, delta_secs: number) =>
-    change([
-      {
-        edit: "adjust_running_time",
-        ...where(),
-        from_secs,
-        to_secs,
-        delta_secs,
-      },
-    ]),
-  retime: (trip: string, to_secs: number) =>
-    change([{ edit: "retime_trip", trip, to_secs }]),
-  insertStop: (stop: string, after: string) =>
-    change([
-      {
-        edit: "insert_direction_stop",
-        route: sc.route,
-        direction: sc.direction ?? undefined,
-        stop,
-        after,
-      },
-    ]),
-  removeStop: (stop: string) =>
-    change([
-      {
-        edit: "remove_direction_stop",
-        route: sc.route,
-        direction: sc.direction ?? undefined,
-        stop,
-      },
-    ]).then(() => {
-      sc.selectedStop = "";
-    }),
-};
 
 export const calendar = {
   toggleDay: (
@@ -1498,32 +1192,6 @@ export async function publishPlan(): Promise<void> {
   );
 }
 
-export async function exportPlan(): Promise<void> {
-  const doc = active();
-  if (!doc) return;
-  await act(
-    "Export",
-    () => (sc.exported = ""),
-    async () => {
-      // the export carries the stops' history over the plan's period
-      const out = await ask("network", "export", {
-        network_hash: await withStopVersions(docOf(doc), sc.pickSet, heldStops),
-      });
-      const bytes = Uint8Array.from(atob(out.zip_b64), (c) => c.charCodeAt(0));
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(
-        new Blob([bytes], { type: "application/zip" }),
-      );
-      link.download = `${doc.plan?.name || "network"}.zip`;
-      link.click();
-      URL.revokeObjectURL(link.href);
-      sc.exported = out.feed_hash;
-    },
-  );
-}
-
-const POLL_MS = 30_000;
-
 async function published(): Promise<void> {
   await inputs.read(...WRITTEN);
   say("A publish that waited on this device was sent.");
@@ -1534,28 +1202,3 @@ export function label(input: string): string {
   return inputLabel(sc.inputs[input]);
 }
 
-export function heldWrites(): { key: string; label: string; reason: string }[] {
-  return outbox.held.map((w) => ({
-    key: w.key,
-    label: w.label,
-    reason: heldReason(w),
-  }));
-}
-
-export function sendNow(): Promise<void> {
-  return sendWaiting();
-}
-
-export async function retryHeld(key: string): Promise<void> {
-  await retryWrite(key);
-}
-
-export function discardHeld(key: string): Promise<void> {
-  return discardWrite(key);
-}
-
-/// The plans live on the device, so a reload keeps them. It waits while a change is under way.
-export function applyUpdate(): void {
-  if (sc.busy) return;
-  applyBuild();
-}

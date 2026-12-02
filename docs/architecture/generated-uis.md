@@ -154,17 +154,44 @@ Shared by every generated UI:
     state. A document read (frame `""`) that fails goes to the page's
     handler. `reason(state)` gives the state as a sentence for a prop
     that takes text. The property tests are `src/uis/answers.test.mjs`.
+  - The page actions over a host's `$state` object, from `pageActions(page)`:
+    `say` sets the status line, `act` makes a failed action the failure of
+    its frame, `step` runs a long step with the busy flag set, and
+    `offline()` and `asOf()` say that the server does not answer and since
+    when. `messageOf(e)` is a failure's message.
+  - The live feeds a board reads (`LIVE_FEEDS`). `liveAtOf(inputs)` is the
+    latest answer's clock label, and `liveErrorOf(inputs)` names the failed
+    feeds. Both take the host's `inputs` record.
+  - `loggedReader(manifest, kind, adopt)` reads a logged document (the
+    manifest's `<kind>_hash` pin) again only when the pin moved.
+  - The rider pages' network: `zipLoader(ui, fail, take)` makes the load
+    of a GTFS zip by hand, with the page's busy flag and status line, and
+    `networkStatus(…)` is the status line while the page has no network.
 - `src/plans.svelte.ts` holds the service plans (`getAllPlans`,
-  `putPlan`, `setActivePlan`, `restorePlans`, `readPlan`), which
-  JavaScript owns ([web.md](web.md), "Parity"). A host reads every plan
-  it uses through cap-author before it uses the plan. It reads the set
-  through cap-network at boot (`restorePlans(readStoredSet)`), and each
-  plan then too (`restorePlans(readStoredSet, readStoredNetwork)`) or on
-  first use (`readPlan(id, readStoredNetwork)`). The service-design host
-  reads on first use, because a workspace of many forks reads only the
-  two it opens. JavaScript has no serde aliases, so a stored plan read
-  without this step may have old field names. Only the `plan` frame may
-  be read before this read, because every stored shape spells it alike.
+  `putPlan`, `setActivePlan`, `restorePlans`, `unreadPlan`, `tookPlan`),
+  which JavaScript owns ([web.md](web.md), "Parity"). A host reads every
+  plan it uses through cap-author before it uses the plan. It reads the
+  set through cap-network at boot (`restorePlans(readStoredSet)`), and
+  each plan on first use, because a workspace of many forks reads only
+  the two it opens. The read is declared: `migrated_active` asks
+  `migrate.migrate` with `keep_current` over `unreadPlan(key)`, and
+  `document_active` asks `author.apply` with no edits over its answer
+  (`document_compare` likewise for the baseline). The host gives the
+  answer to `tookPlan`. JavaScript has no serde aliases, so a stored plan
+  read without this step may have old field names. Only the `plan` frame
+  may be read before this read, because every stored shape spells it
+  alike.
+- `src/uis/authoring.svelte.ts` (host layer only) holds the planner's
+  authoring path, which the service-design and service-change hosts both
+  import: the gestures, apply, undo and redo, the stored plans' reads,
+  export, and the held writes. `authoring(page, host)` takes the host's
+  `$state` object and what differs between the two planners: its answer
+  reads, its change guard, the export's pick set, and the words that name
+  the proposal and the answer step. `plannerReaders(held, plansAdopted)`
+  are both planners' input readers (the manifest, the published plans,
+  the stops document, and the base network a first plan forks), over the
+  `plannerHeld()` record that the host keeps. A host keeps what differs
+  (its feed loads, fork) and exports the functions its shell calls.
 - `src/basemap.ts` holds the basemap style choice and the MapLibre
   worker wiring for any map view ([web.md](web.md)).
 

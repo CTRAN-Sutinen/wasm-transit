@@ -23,7 +23,7 @@ Two untagged shapes have a fixed version. A network without `schema_version` is 
 
 The op refuses in these cases:
 
-- A document already at or past `to`: there is nothing to migrate.
+- A document already at or past `to`: there is nothing to migrate. With `keep_current: true`, a document already at `to` answers unchanged instead, with `from` equal to `to` and no notes. A host that reads a stored document of any version through one declared node sets it (`docs/architecture/generated-uis.md`, "The answers").
 - A document newer than this build: the error names both versions, and the op never re-emits the document.
 - An unknown kind: the error names the kinds it knows.
 

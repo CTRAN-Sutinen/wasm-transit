@@ -102,7 +102,7 @@ work; a group is only a way to find them.
 | unit | what it is |
 |---|---|
 | [one-ts-host.md](one-ts-host.md) | op schemas for every capability, and caps-run's `--op` field check read from the registry's request schemas |
-| [answer-graphs.md](answer-graphs.md) | each page's questions as data that the browser and caps-run both run: rules out of the hosts into ops, one runner in the engine core, `caps-run ui`, and a parity gate per UI |
+| [answer-graphs.md](answer-graphs.md) | the full `just check` passing: e2e tests that time out under the suite's own load |
 
 ### The UI system
 

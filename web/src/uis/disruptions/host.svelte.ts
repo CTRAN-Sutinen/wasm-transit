@@ -7,7 +7,6 @@ import {
   keep,
   produced,
   readManifest,
-  served,
   servedNetwork,
   servedNetworkPin,
   Doc,
@@ -20,10 +19,14 @@ import {
   onBuildReady,
   clockEvery,
   clockLabel,
-  clockLabelAt,
   inputGraph,
+  liveAtOf,
+  liveErrorOf,
   liveFeedReader,
   inputLabel,
+  loggedReader,
+  messageOf,
+  pageActions,
   installApp,
   readHeadKept,
   readLiveFeeds,
@@ -175,14 +178,8 @@ const snapshots = {
 };
 let urls: Partial<LiveUrls> = {};
 
-function say(text: string, alert = false): void {
-  dz.status = text;
-  dz.alert = alert;
-}
-
-function message(e: unknown): string {
-  return (e as Error)?.message ?? String(e);
-}
+const { say, offline, asOf } = pageActions(dz);
+export { offline, asOf };
 
 function nowUnix(): number {
   return Math.floor(Date.now() / 1000);
@@ -384,7 +381,7 @@ const request = declaredGraph(
     allStopsMissing: () => (dz.allStops.length ? null : true),
   },
   dz.frames,
-  (e) => say(`Error: ${message(e)}`, true),
+  (e) => say(`Error: ${messageOf(e)}`, true),
   dz.inputs,
 );
 
@@ -513,20 +510,14 @@ function release(): Promise<void> {
 
 // Read again only when the pin moved.
 function logged(kind: string, adopt: (doc: Doc | null) => void): Reader<Doc> {
-  return {
-    read: async ({ signal, held }) => {
-      if (!manifest) throw new Error("the deployment's manifest is not read");
-      const pin = manifest[`${kind}_hash`];
-      if (typeof pin !== "string") return null;
-      if (held?.pin === pin) return { value: held, key: pin };
-      const doc = await served(kind, { manifest, signal });
-      return doc ? { value: doc, key: pin } : null;
-    },
-    adopt: async (doc) => {
+  return loggedReader(
+    () => manifest,
+    kind,
+    async (doc) => {
       adopt(doc);
       await release();
     },
-  };
+  );
 }
 
 // A feed that does not answer drops its snapshot, so the page shows the
@@ -667,45 +658,12 @@ export function status(): string {
   return "";
 }
 
-export function offline(): boolean {
-  const m = dz.inputs.manifest;
-  return (
-    m?.kind === "failed" ||
-    (m?.kind === "answered" && m.why === "the server is not answering")
-  );
-}
-
-export function asOf(): string {
-  const m = dz.inputs.manifest;
-  if (
-    !offline() ||
-    !m ||
-    (m.kind !== "answered" && m.kind !== "failed") ||
-    m.asOfMs == null
-  )
-    return "";
-  return clockLabelAt(m.asOfMs);
-}
-
-const FEEDS = ["trips", "vehicles", "alerts"] as const;
-
 export function liveAt(): string {
-  const at = Math.max(
-    0,
-    ...FEEDS.map((k) => dz.inputs[k]).map((s) =>
-      s?.kind === "answered" ? s.atMs : 0,
-    ),
-  );
-  return at ? clockLabelAt(at) : "";
+  return liveAtOf(dz.inputs);
 }
 
 export function liveError(): string {
-  return FEEDS.map((k) => dz.inputs[k])
-    .filter(
-      (s): s is Extract<InputState, { kind: "failed" }> => s?.kind === "failed",
-    )
-    .map((s) => `${s.input}: ${s.message}`)
-    .join("; ");
+  return liveErrorOf(dz.inputs);
 }
 
 export async function boot(): Promise<void> {
@@ -728,7 +686,7 @@ export async function boot(): Promise<void> {
       "preview-stop",
     );
   } catch (e) {
-    say(`Error: ${message(e)}`, true);
+    say(`Error: ${messageOf(e)}`, true);
   }
   clockEvery(POLL_MS, () => {
     tickClock();
@@ -1021,7 +979,7 @@ async function writeAlerts(
     await request("form", "clock");
     return true;
   } catch (e) {
-    dz.writeError = message(e);
+    dz.writeError = messageOf(e);
     return false;
   } finally {
     dz.busy = false;
@@ -1093,7 +1051,7 @@ export async function writeNote(
     else say(waitingText());
     return true;
   } catch (e) {
-    dz.writeError = message(e);
+    dz.writeError = messageOf(e);
     return false;
   } finally {
     dz.busy = false;

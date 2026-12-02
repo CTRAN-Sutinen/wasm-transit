@@ -25,6 +25,9 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "bindings", ts(optional))]
         to: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        keep_current: Option<bool>,
     },
     Version {
         kind: String,
@@ -197,7 +200,12 @@ fn loose(doc: &serde_json::Value) -> Result<(String, String), String> {
 
 pub fn dispatch(request: Request) -> Result<Response, String> {
     match request {
-        Request::Migrate { kind, document, to } => {
+        Request::Migrate {
+            kind,
+            document,
+            to,
+            keep_current,
+        } => {
             let reads = current(&kind)?;
             let to = to.unwrap_or(reads);
             if to > reads {
@@ -211,7 +219,11 @@ pub fn dispatch(request: Request) -> Result<Response, String> {
                     "{kind} v{from} is newer than this build, which reads v{reads}: a newer build wrote it (refused, never rewritten)"
                 ));
             }
-            let (document, notes) = migrate(&kind, document, to)?;
+            let (document, notes) = if keep_current == Some(true) && from == to {
+                (document, Vec::new())
+            } else {
+                migrate(&kind, document, to)?
+            };
             let (canonical, document_hash) = if to == reads {
                 canonical(&kind, &document)?
             } else {

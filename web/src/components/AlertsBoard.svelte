@@ -106,22 +106,16 @@
 
   <section data-testid="alert-list">
     <h2>Service alerts</h2>
-    <Tablist items={TABS} bind:selected={tab} label="Alerts" testid="alerts-tabs">
-
-    </Tablist>
-    <div class="tabs" role="tablist">
-      {#each TABS as t (t.id)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === t.id}
-          class:on={tab === t.id}
-          onclick={() => (tab = t.id)}
-        >
-          {t.label} · {list ? list[t.id].length : 0}
-        </button>
-      {/each}
-    </div>
+    {#snippet tabLabel(t: { id: string; label?: string })}
+      {t.label} · {list ? list[t.id as Tab].length : 0}
+    {/snippet}
+    <Tablist
+      items={TABS}
+      bind:selected={tab}
+      label="Alerts"
+      testid="alerts-tabs"
+      tab={tabLabel}
+    ></Tablist>
     {#if rows.length === 0}<p class="muted">None</p>{/if}
     {#each rows as r (r.id)}
       <div class="alert" data-testid="alert-row">
@@ -207,22 +201,6 @@
   }
   button.danger {
     color: var(--bad);
-  }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-    margin-bottom: 0.4rem;
-    flex-wrap: wrap;
-  }
-  .tabs button {
-    border: 0;
-    background: none;
-    color: var(--muted);
-  }
-  .tabs button.on {
-    background: var(--accent-soft);
-    color: var(--text);
-    font-weight: 600;
   }
   .alert {
     display: grid;

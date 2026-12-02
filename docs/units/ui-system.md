@@ -2,8 +2,9 @@
 
 The generated UIs share one visual and interaction system in four
 layers: tokens, primitives, answer renderers, and shells. A layer uses
-only the layers above it. After answer-graphs, a host only maps answers
-to state, so the Svelte code becomes renderers. This unit makes those
+only the layers above it. A host only maps declared answers to state
+(`docs/architecture/generated-uis.md`, "The answers"), so the Svelte
+code becomes renderers. This unit makes those
 renderers one system, so the same answer looks and behaves the same in
 every UI that shows it. Each UI still builds its own copy and is
 deployed on its own.
@@ -91,9 +92,8 @@ Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
    (`roving.ts`, focus, reduced motion). `forms.css` folds into the
    primitives that it styles. The components move to tokens and
    primitives in this step, one UI at a time.
-4. **Answer renderers.** Blocked: answer-graphs step 2
-   (`docs/units/answer-graphs.md`), which decides what a page binds to.
-   A renderer takes one answer type from the generated TS bindings
+4. **Answer renderers.** A page binds each declared answer
+   (`web/src/uis/<id>/ui.json`, `answers`) to its state. A renderer takes one answer type from the generated TS bindings
    (`web/src/types/`) and draws it: a departure list, a day profile, a
    coverage layer, an unavailable notice. It is keyed to the answer,
    not to a UI. The panels that serve one UI become renderers, or move

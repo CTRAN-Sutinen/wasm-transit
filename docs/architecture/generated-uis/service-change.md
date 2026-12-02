@@ -4,7 +4,7 @@
 service-design, laid out as the stages a service change took when it
 was worked through on C-TRAN: Plan & calendar, Scan, Stops, Route,
 Vehicles & hours, and Proposal, under one selection bar. Its authoring
-path is service-design's, copied; a UI never imports another's files.
+path is shared with service-design (`src/uis/authoring.svelte.ts`).
 
 - There is no base network. The picks the deployment publishes and the
   drafts on this device are one list by pick date. A published

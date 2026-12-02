@@ -34,10 +34,12 @@ import {
   buildWaiting,
   onBuildReady,
   clockEvery,
-  clockLabelAt,
   inputGraph,
   inputLabel,
   installApp,
+  loggedReader,
+  messageOf,
+  pageActions,
   reason,
   setAgencyZone,
   today,
@@ -163,30 +165,8 @@ export function readDate(): string {
 let stopsDoc: Doc | null = null;
 let requestsDoc: Doc | null = null;
 
-function say(text: string, alert = false): void {
-  st.status = text;
-  st.alert = alert;
-}
-
-function message(e: unknown): string {
-  return (e as Error)?.message ?? String(e);
-}
-
-/// The next answer clears an action's failure.
-async function act(
-  frame: string,
-  clear: () => void,
-  run: () => Promise<void>,
-): Promise<void> {
-  try {
-    await run();
-    delete st.frames[frame];
-  } catch (e) {
-    clear();
-    st.frames[frame] = { kind: "failed", message: message(e) };
-    console.error(frame, e);
-  }
-}
+const { say, act, offline, asOf } = pageActions(st);
+export { offline, asOf };
 
 let recordedEvents: { stop: string; event: Event }[] = [];
 
@@ -302,7 +282,7 @@ const request = declaredGraph(
     datedNetwork: () => datedNetwork?.network ?? null,
   },
   st.frames,
-  (e) => say(`Error: ${message(e)}`, true),
+  (e) => say(`Error: ${messageOf(e)}`, true),
   st.inputs,
 );
 
@@ -397,17 +377,7 @@ let datedNetwork: Dated | null = null;
 let feed: { network: Doc<Network>; id: string } | null = null;
 
 function logged(kind: string, adopt: (doc: Doc | null) => void): Reader<Doc> {
-  return {
-    read: async ({ signal, held }) => {
-      if (!manifest) throw new Error("the deployment's manifest is not read");
-      const pin = manifest[`${kind}_hash`];
-      if (typeof pin !== "string") return null;
-      if (held?.pin === pin) return { value: held, key: pin };
-      const doc = await served(kind, { manifest, signal });
-      return doc ? { value: doc, key: pin } : null;
-    },
-    adopt,
-  };
+  return loggedReader(() => manifest, kind, adopt);
 }
 
 async function networkOn(
@@ -514,26 +484,6 @@ export function status(): string {
   const s = st.inputs.stops;
   if (s?.kind === "failed" && !s.held) return inputLabel(s);
   return st.status;
-}
-
-export function offline(): boolean {
-  const m = st.inputs.manifest;
-  return (
-    m?.kind === "failed" ||
-    (m?.kind === "answered" && m.why === "the server is not answering")
-  );
-}
-
-export function asOf(): string {
-  const m = st.inputs.manifest;
-  if (
-    !offline() ||
-    !m ||
-    (m.kind !== "answered" && m.kind !== "failed") ||
-    m.asOfMs == null
-  )
-    return "";
-  return clockLabelAt(m.asOfMs);
 }
 
 export async function boot(): Promise<void> {
@@ -720,7 +670,7 @@ export async function nearMe(): Promise<void> {
       `Nearest stops to you (location good to about ${Math.round(st.near.accuracy)} m).`,
     );
   } catch (e) {
-    say(`No location: ${message(e)}.`, true);
+    say(`No location: ${messageOf(e)}.`, true);
   } finally {
     st.locating = false;
   }
@@ -859,7 +809,7 @@ async function write(
     say(outcome.state === "sent" ? done : waitingText());
     return true;
   } catch (e) {
-    st.taskError = `Error: ${message(e)}`;
+    st.taskError = `Error: ${messageOf(e)}`;
     say(st.taskError, true);
     console.error(e);
     return false;
@@ -1016,7 +966,7 @@ async function writeRequests(
     say(outcome.state === "sent" ? done : waitingText());
     return true;
   } catch (e) {
-    st.taskError = `Error: ${message(e)}`;
+    st.taskError = `Error: ${messageOf(e)}`;
     say(st.taskError, true);
     console.error(e);
     return false;
@@ -1086,7 +1036,7 @@ export async function workOrder(
           : `Work order ${wo.id}: ${wo.status ?? "no status"}.`,
     );
   } catch (e) {
-    say(`Error: ${message(e)}`, true);
+    say(`Error: ${messageOf(e)}`, true);
     console.error(e);
   } finally {
     st.busy = false;

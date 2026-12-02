@@ -32,12 +32,14 @@ import {
   askOracle,
   buildWaiting,
   clockEvery,
-  clockLabelAt,
   inputGraph,
-  importZip,
+  LIVE_FEEDS,
+  liveAtOf,
+  liveErrorOf,
   liveFeedReader,
-  NO_NETWORK,
   inputLabel,
+  zipLoader,
+  networkStatus,
   installApp,
   nowSecs,
   readHead,
@@ -483,9 +485,7 @@ function release(): Promise<void> {
     boundary,
     edits,
     live,
-    snapshots.trips,
-    snapshots.vehicles,
-    snapshots.alerts,
+    ...Object.values(snapshots),
     streets,
     walks,
     watchlist,
@@ -639,36 +639,20 @@ export function label(input: string): string {
 }
 
 export function status(): string {
-  if (ride.status) return ride.status;
-  const state = ride.inputs.network;
-  if (!state || state.kind === "reading")
-    return network ? "" : "Loading the agency's network…";
-  if (state.kind === "none" && !network)
-    return "This server publishes no network — load the agency's GTFS zip to begin.";
-  if (state.kind === "failed" && !state.held && !network)
-    return `${inputLabel(state)} This page will try again.`;
-  return "";
+  return networkStatus(
+    ride.status,
+    ride.inputs.network,
+    !!network,
+    "This page",
+  );
 }
 
-const FEEDS = ["trips", "vehicles", "alerts"] as const;
-
 export function liveAt(): string {
-  const at = Math.max(
-    0,
-    ...FEEDS.map((k) => ride.inputs[k]).map((s) =>
-      s?.kind === "answered" ? s.atMs : 0,
-    ),
-  );
-  return at ? clockLabelAt(at) : "";
+  return liveAtOf(ride.inputs);
 }
 
 export function liveError(): string {
-  return FEEDS.map((k) => ride.inputs[k])
-    .filter(
-      (s): s is Extract<InputState, { kind: "failed" }> => s?.kind === "failed",
-    )
-    .map((s) => `${s.input}: ${s.message}`)
-    .join("; ");
+  return liveErrorOf(ride.inputs);
 }
 
 export async function boot(): Promise<void> {
@@ -710,27 +694,10 @@ export async function boot(): Promise<void> {
 }
 
 /// The boundary document holds the stop_sequence numbering that the live feeds name.
-export async function loadFeedBytes(
-  bytes: Uint8Array,
-  label: string,
-): Promise<void> {
-  ride.busy = true;
-  ride.status = `Loading ${label}…`;
-  try {
-    const got = await importZip(bytes);
-    if (!got) {
-      ride.status = NO_NETWORK;
-      return;
-    }
-    byHand = got;
-    ride.status = "";
-    await inputs.read("network", "edits");
-  } catch (e) {
-    fail(e);
-  } finally {
-    ride.busy = false;
-  }
-}
+export const loadFeedBytes = zipLoader(ride, fail, async (got) => {
+  byHand = got;
+  await inputs.read("network", "edits");
+});
 
 /// The reload can lose what the rider typed. The rider chose to apply it.
 export function applyUpdate(): void {
@@ -777,7 +744,7 @@ export async function setLiveUrls(urls: LiveUrls): Promise<void> {
   } catch {
     // kept for this visit only
   }
-  await inputs.read(...FEEDS);
+  await inputs.read(...LIVE_FEEDS);
 }
 
 async function locateIfAllowed(): Promise<void> {

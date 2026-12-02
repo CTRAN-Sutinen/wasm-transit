@@ -46,8 +46,6 @@ const readPlans = new Set<string>();
 /** Matches transit-network `PLAN_SET_VERSION`. */
 const PLAN_SET_VERSION = 1;
 
-export type ReadPlan = { network: Network; migrated: boolean };
-
 let storedSet: unknown = undefined;
 let storedSetKept = false;
 
@@ -77,14 +75,10 @@ function persistPlans(): void {
     .catch((e) => console.warn("plan persistence failed:", e));
 }
 
-/** `readSet` reads the stored set through network `stored_plans`. `read`
- * canonicalizes each stored plan, so a plan saved under older field names
- * is persisted in the current shape. When a migration brought a plan
- * forward, the set as stored is kept first in the `plan_set` document
- * record. A plan that the module refuses is kept as stored. */
+/** `readSet` reads the stored set through network `stored_plans`. Each
+ * plan is read on first use (`unreadPlan`). */
 export async function restorePlans(
   readSet: (stored: unknown) => Promise<Record<string, unknown>>,
-  read?: (stored: unknown) => Promise<ReadPlan | null>,
 ): Promise<void> {
   try {
     const raw = await idbGet(PLANS_KEY);
@@ -98,22 +92,7 @@ export async function restorePlans(
         throw e;
       }
     }
-    if (stored) {
-      const next: Record<string, Network> = {};
-      for (const [key, doc] of Object.entries(stored)) {
-        try {
-          const answer = read ? await read(doc) : null;
-          if (answer?.migrated) await keepStoredSet();
-          next[key] = answer?.network ?? (doc as Network);
-          if (read) readPlans.add(key);
-        } catch (e) {
-          console.warn(`stored plan ${key} could not be read:`, e);
-          next[key] = doc as Network;
-        }
-      }
-      plans = next;
-      if (read) persistPlans();
-    }
+    if (stored) plans = stored as Record<string, Network>;
     const active = localStorage.getItem(ACTIVE_PLAN_KEY);
     if (active && plans[active]) {
       activePlanId = active;
@@ -123,23 +102,31 @@ export async function restorePlans(
   }
 }
 
-/** The on-demand half of `restorePlans` without `read`. Each read is a
- * whole-document round trip through a module, so a host that opens few of
- * many plans reads only those. Plan metadata (`plan`) reads the same in
- * every stored shape, so a host may list plans before reading them. */
-export async function readPlan(
+/** A stored plan that no module has read yet, or null. The host's declared
+ * answers read it (`migrate.migrate`, then `author.apply`) and give the
+ * answer to `tookPlan`. Each read is a whole-document round trip through a module, so
+ * a host that opens few of many plans reads only those. Plan metadata
+ * (`plan`) reads the same in every stored shape, so a host may list plans
+ * before reading them. */
+export function unreadPlan(id: string): Network | null {
+  return readPlans.has(id) ? null : (plans[id] ?? null);
+}
+
+/** `stored` is the document that the read began from. A plan replaced
+ * since keeps its new document. */
+export async function tookPlan(
   id: string,
-  read: (stored: unknown) => Promise<ReadPlan | null>,
-): Promise<Network | null> {
-  const doc = plans[id];
-  if (!doc || readPlans.has(id)) return doc ?? null;
-  try {
-    const answer = await read(doc);
-    if (answer?.migrated) await keepStoredSet();
-    if (answer && plans[id] === doc) plans = { ...plans, [id]: answer.network };
-  } catch (e) {
-    console.warn(`stored plan ${id} could not be read:`, e);
-  }
+  stored: unknown,
+  network: Network,
+  migrated: boolean,
+): Promise<void> {
+  if (migrated) await keepStoredSet();
+  if (plans[id] === stored) plans = { ...plans, [id]: network };
   readPlans.add(id);
-  return plans[id];
+}
+
+/** A plan that the modules refuse is kept as stored, and not read again. */
+export function planUnreadable(id: string, e: unknown): void {
+  console.warn(`stored plan ${id} could not be read:`, e);
+  readPlans.add(id);
 }

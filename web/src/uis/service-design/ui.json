@@ -22,12 +22,9 @@
   ],
   "ops": [
     "gtfs.feed_info",
-    "migrate.version",
-    "migrate.migrate",
     "network.import",
     "network.export",
     "network.stored_plans",
-    "author.apply",
     "stops.export_pick"
   ],
   "components": [
@@ -116,6 +113,10 @@
       "active",
       "base",
       "compare",
+      "storedActive",
+      "storedCompare",
+      "migratedActive",
+      "migratedCompare",
       "published",
       "stops-doc",
       "plans",
@@ -136,16 +137,52 @@
       "heldStops",
       "heldPlans"
     ],
+    "derive": {
+      "migratedActive": "$migrated_active.document_hash",
+      "migratedCompare": "$migrated_compare.document_hash"
+    },
     "nodes": [
+      {
+        "id": "migrated_active",
+        "frame": "",
+        "needs": ["active"],
+        "op": "migrate.migrate",
+        "args": {
+          "kind": "network",
+          "document": "$storedActive",
+          "keep_current": true
+        }
+      },
       {
         "id": "document_active",
         "frame": "",
-        "needs": ["active"]
+        "needs": ["migrated_active"],
+        "op": "author.apply",
+        "args": {
+          "network_hash": "$migratedActive",
+          "edits": []
+        }
+      },
+      {
+        "id": "migrated_compare",
+        "frame": "",
+        "needs": ["compare"],
+        "op": "migrate.migrate",
+        "args": {
+          "kind": "network",
+          "document": "$storedCompare",
+          "keep_current": true
+        }
       },
       {
         "id": "document_compare",
         "frame": "",
-        "needs": ["compare"]
+        "needs": ["migrated_compare"],
+        "op": "author.apply",
+        "args": {
+          "network_hash": "$migratedCompare",
+          "edits": []
+        }
       },
       {
         "id": "groups",

@@ -336,9 +336,16 @@ pub fn routed_kinds(table: &serde_json::Value) -> Vec<RoutedKind> {
 }
 
 /// Gate 6. The kernel, the server, the runner, and the engine name no kind
-/// that the table routes generically. Comments do not count.
+/// that the table routes generically. Comments do not count, and neither
+/// does a generated file (Go's `// Code generated … DO NOT EDIT.` first
+/// line): the typed op client copies the ops' field names, such as a count
+/// named `stops`, from their schemas.
 pub fn kind_name_violations(file: &str, source: &str, kinds: &[RoutedKind]) -> Vec<String> {
     let mut out = Vec::new();
+    let first = source.lines().next().unwrap_or_default();
+    if first.starts_with("// Code generated ") && first.ends_with(" DO NOT EDIT.") {
+        return out;
+    }
     for (n, line) in source.lines().enumerate() {
         let code = line.split("//").next().unwrap_or_default();
         for k in kinds {

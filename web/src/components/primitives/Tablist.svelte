@@ -40,7 +40,10 @@
             aria-selected={selected=== t.id}
             tabindex={selected === t.id ? 0 : -1}
             class:on={selected === t.id}
-            onclick={() => onchange?.(t.id)}
+            onclick={() => {
+                selected = t.id;
+                onchange?.(t.id);
+            }}
         >
         {#if tab}
             {@render tab(t)}

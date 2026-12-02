@@ -208,7 +208,9 @@ test("an alert from a gap, published and ended, and a note written", async ({
 
   await page.clock.setFixedTime(new Date("2026-10-23T08:05:00-04:00"));
   await page.getByTestId("end-alert").click();
-  await page.getByRole("tab", { name: /Ended/ }).click();
+  const ended = page.getByRole("tab", { name: /Ended · 1/ });
+  await ended.click();
+  await expect(ended).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("alert-row")).toContainText(
     "Route 10: trip cancelled",
   );

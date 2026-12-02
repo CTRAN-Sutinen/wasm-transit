@@ -22,10 +22,10 @@ import {
   buildWaiting,
   clockEvery,
   inputGraph,
-  importZip,
   liveFeedReader,
-  NO_NETWORK,
   inputLabel,
+  zipLoader,
+  networkStatus,
   installApp,
   nowSecs,
   readHead,
@@ -113,15 +113,12 @@ export function label(input: string): string {
 }
 
 export function status(): string {
-  if (display.status) return display.status;
-  const state = display.inputs.network;
-  if (!state || state.kind === "reading")
-    return network ? "" : "Loading the agency's network…";
-  if (state.kind === "none" && !network)
-    return "This server publishes no network — load the agency's GTFS zip to begin.";
-  if (state.kind === "failed" && !state.held && !network)
-    return `${inputLabel(state)} This screen will try again.`;
-  return "";
+  return networkStatus(
+    display.status,
+    display.inputs.network,
+    !!network,
+    "This screen",
+  );
 }
 
 /// After the network is up, a failed answer sits beside the board. A display never blanks over one.
@@ -212,15 +209,7 @@ const request = declaredGraph(
 
 /// Documents not listed are dropped from every module (the engine's `keep`). The live documents and rt snapshots bound themselves between calls.
 function release(): Promise<void> {
-  return keep([
-    network,
-    boundary,
-    edits,
-    live,
-    snapshots.trips,
-    snapshots.vehicles,
-    snapshots.alerts,
-  ]);
+  return keep([network, boundary, edits, live, ...Object.values(snapshots)]);
 }
 
 const readers: Record<string, Reader<any>> = {
@@ -361,27 +350,10 @@ export async function boot(): Promise<void> {
 }
 
 /// The boundary document holds the stop_sequence numbering that the live feeds name.
-export async function loadFeedBytes(
-  bytes: Uint8Array,
-  label: string,
-): Promise<void> {
-  display.busy = true;
-  display.status = `Loading ${label}…`;
-  try {
-    const got = await importZip(bytes);
-    if (!got) {
-      display.status = NO_NETWORK;
-      return;
-    }
-    byHand = got;
-    display.status = "";
-    await inputs.read("network", "edits");
-  } catch (e) {
-    fail(e);
-  } finally {
-    display.busy = false;
-  }
-}
+export const loadFeedBytes = zipLoader(display, fail, async (got) => {
+  byHand = got;
+  await inputs.read("network", "edits");
+});
 
 /// Nobody is at a display to tap, so a waiting build applies itself. It applies only while the server answers (an outage never reloads a working display into an empty one) and never while the setup is open. It returns true when it applies. The page then reads nothing more, because the old build's worker hands over only when no request is in flight.
 function applyWaitingBuild(): boolean {
