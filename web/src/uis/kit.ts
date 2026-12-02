@@ -15,8 +15,10 @@ import {
   servedNetwork,
   servedNetworkPin,
   startJournal,
+  type Args,
   type CapId,
   type DeploymentManifest,
+  type OpOf,
 } from "../engine";
 import type { Boundary } from "../types/Boundary";
 import type { Network } from "../types/Network";
@@ -132,7 +134,21 @@ export function answerGraph(
 
 // A write as the outbox sends it: the op the server replays. The local
 // check asks the same op with the document under its hash field.
-export type Intent = { cap: string; op: string; args: Record<string, unknown> };
+export type Intent = { cap: CapId; op: string; args: Record<string, unknown> };
+
+type WithoutHashes<T> = {
+  [K in keyof T as K extends `${string}_hash` ? never : K]: T[K];
+};
+
+// Spells a write once, checked against the op's request type without its
+// document hashes, which the local check adds (`checkArgs`).
+export function intent<C extends CapId, O extends OpOf<C>>(
+  cap: C,
+  op: O,
+  args: WithoutHashes<Args<C, O>>,
+): Intent {
+  return { cap, op, args: args as Record<string, unknown> };
+}
 
 // The local check's arguments, built from the intent so the two cannot
 // differ. `optional` leaves the hash field out while there is no document

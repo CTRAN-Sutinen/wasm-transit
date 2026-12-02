@@ -162,7 +162,7 @@
 {/snippet}
 
 <div class="shell" class:focused={screen === "survey"}>
-  <header class="bar">
+  <header class="bar chrome">
     <h1>Stops</h1>
     <nav class="views" aria-label="Views">
       {#each VIEWS as [v, label] (v)}
@@ -520,10 +520,9 @@
     cursor: pointer;
   }
   .views button.on {
-    background: var(--surface);
+    background: var(--accent-soft);
     color: var(--text);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
   }
   .flag {
     position: absolute;

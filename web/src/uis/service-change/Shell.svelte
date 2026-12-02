@@ -137,7 +137,7 @@
 {/snippet}
 
 <div class="shell">
-  <header class="bar">
+  <header class="bar chrome">
     <label class="pick">
       <span>Plan</span>
       <select

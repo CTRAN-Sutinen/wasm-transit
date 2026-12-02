@@ -14,6 +14,7 @@ import {
 } from "../../engine";
 import {
   checkArgs,
+  intent,
   declaredGraph,
   type Intent,
   applyBuild,
@@ -854,7 +855,7 @@ export function saveAlert(publish: boolean): Promise<boolean> {
   return writeAlerts(
     publish ? "Published." : "Saved as a draft.",
     label,
-    { cap: "alerts", op: "put", args: { id: form.id, alert } },
+    intent("alerts", "put", { id: form.id, alert }),
     "alerts_hash",
     true,
   );
@@ -869,7 +870,7 @@ export function endAlert(id: string): Promise<boolean> {
   return writeAlerts(
     "Ended.",
     `End alert ${id}`,
-    { cap: "alerts", op: "end", args: { id, at } },
+    intent("alerts", "end", { id, at }),
     "alerts_hash",
     false,
     at + 1,
@@ -889,8 +890,8 @@ async function writeAlerts(
   try {
     const answer = (await ask(
       intent.cap,
-      intent.op,
-      checkArgs(hashField, alerts, intent, optionalDoc),
+      intent.op as never,
+      checkArgs(hashField, alerts, intent, optionalDoc) as never,
     )) as { refusals: AlertRefusal[]; alerts: unknown | null };
     if (answer.refusals.length || !answer.alerts) {
       dz.refusals = answer.refusals;

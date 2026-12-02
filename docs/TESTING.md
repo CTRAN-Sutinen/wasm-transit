@@ -319,8 +319,8 @@ and before a release.
      the calls it cannot repeat (`docs/architecture/web.md`, "The
      journal").
    - `web/e2e/journal-writes.spec.mjs` pins the same replay for the
-     write paths of the five writing UIs: disruptions and stops (on
-     their own servers, started by the spec), and service-design,
+     write paths of the five writing UIs: disruptions and stops (each on
+     a server of its own, `:8098` and `:8099`), and service-design,
      service-change and ride-now (on the default server). Each test
      drives its writes, replays the journal, and holds every output
      hash equal.

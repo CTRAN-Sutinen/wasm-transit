@@ -35,13 +35,13 @@
    chart series. A route's own color is data, never a token. */
 :root {
   color-scheme: light;
-  --surface: #ffffff;
-  --surface-2: #f4f6f9;
+  --surface: #f6f8fa;
+  --surface-2: #edf0f4;
   --text: #161b24;
   --muted: #566175;
   --line: #dce2e9;
   --line-strong: #c2cad6;
-  --hover: #edf1f6;
+  --hover: #e9edf2;
   --accent: #2b5e9c;
   --accent-strong: #204674;
   --accent-soft: #e3edf8;

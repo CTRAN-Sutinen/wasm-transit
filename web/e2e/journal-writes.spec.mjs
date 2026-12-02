@@ -13,7 +13,7 @@
 // start an empty journal. Navigation inside a page is by hash.
 
 import { test, expect } from "@playwright/test";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
@@ -21,7 +21,6 @@ import fs from "node:fs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.join(here, "fixtures");
 const runner = path.join(here, "..", "..", "tools", "caps-run.mjs");
-const serverDir = path.join(here, "..", "..", "server");
 const feed = path.join(fixtures, "sample-gtfs.zip");
 
 const PNG = Buffer.from(
@@ -75,34 +74,6 @@ function expectReplays({ file, count }) {
   expect(single.same + single.unchecked + single.cannot.length).toBe(count);
 }
 
-/// A server with the flags of the :8084 server, on its own port.
-async function startServer(port) {
-  const child = spawn(
-    "bash",
-    [
-      "-c",
-      `exec go run . -addr 127.0.0.1:${port} -today 2026-08-01 -store mem:// -feed "${feed}" -work-orders stub:Maintenance -attachments mem://`,
-    ],
-    { cwd: serverDir, detached: true, stdio: "ignore" },
-  );
-  const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 480; i++) {
-    try {
-      const r = await fetch(`${url}/healthz`);
-      if (r.ok) return child;
-    } catch {
-      // Not listening yet.
-    }
-    await new Promise((done) => setTimeout(done, 250));
-  }
-  process.kill(-child.pid, "SIGTERM");
-  throw new Error(`server on ${port} did not start`);
-}
-
-function stopServer(child) {
-  if (child) process.kill(-child.pid, "SIGTERM");
-}
-
 /// The rt feed answers for every live feed URL, as the UI specs serve it.
 async function serveLiveFeeds(page) {
   await page.route(/\/rt\?url=/, (route) =>
@@ -118,13 +89,6 @@ async function serveLiveFeeds(page) {
 test.describe("disruptions writes", () => {
   const port = 8098;
   test.use({ baseURL: `http://127.0.0.1:${port}`, timezoneId: "UTC" });
-
-  let server;
-  test.beforeAll(async ({}, testInfo) => {
-    testInfo.setTimeout(180_000);
-    server = await startServer(port);
-  });
-  test.afterAll(() => stopServer(server));
 
   test("an alert from a gap is drafted, published and ended, and a note is written", async ({
     page,
@@ -217,10 +181,16 @@ test.describe("disruptions writes", () => {
       .getByRole("button", { name: "Close" })
       .click();
     await editor.getByTestId("save-draft").click();
+    await page.getByRole("tab", { name: /Drafts · 1/ }).click();
     await expect(page.getByTestId("alert-row")).toContainText(
       "Route 10: trip cancelled on Friday, October 23",
     );
+    await page
+      .getByTestId("alert-row")
+      .getByRole("button", { name: "Edit" })
+      .click();
     await editor.getByTestId("publish").click();
+    await page.getByRole("tab", { name: /In force · 1/ }).click();
     await expect(page.getByTestId("alert-row")).toContainText(
       "Route 10: trip cancelled on Friday, October 23",
     );
@@ -261,13 +231,6 @@ test.describe("disruptions writes", () => {
 test.describe("stops writes", () => {
   const port = 8099;
   test.use({ baseURL: `http://127.0.0.1:${port}` });
-
-  let server;
-  test.beforeAll(async ({}, testInfo) => {
-    testInfo.setTimeout(180_000);
-    server = await startServer(port);
-  });
-  test.afterAll(() => stopServer(server));
 
   async function change(page, kind) {
     await page.getByTestId("action-change").click();

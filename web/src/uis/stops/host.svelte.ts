@@ -30,6 +30,7 @@ import {
 } from "../../engine";
 import {
   checkArgs,
+  intent,
   declaredGraph,
   type Intent,
   applyBuild,
@@ -193,7 +194,8 @@ const request = declaredGraph(
       },
     },
     survey_questions: {
-      apply: (a) => void (st.questions = { site: a.site, amenities: a.amenities }),
+      apply: (a) =>
+        void (st.questions = { site: a.site, amenities: a.amenities }),
     },
     document_stops: {
       run: async () => {
@@ -679,7 +681,7 @@ export function addEvent(
   const fresh = isNew ? { new: true } : {};
   return write(
     done,
-    { cap: "stops", op: "add_event", args: { stop_id: stopId, event, ...fresh } },
+    intent("stops", "add_event", { stop_id: stopId, event, ...fresh }),
     "stops_hash",
     stopId,
     `${eventLabel(event)}: stop ${stopId}`,
@@ -695,11 +697,11 @@ export function correctEvent(
 ): Promise<boolean> {
   return write(
     done,
-    {
-      cap: "stops",
-      op: "correct_event",
-      args: { stop_id: stopId, event_id: eventId, ...(event ? { event } : {}) },
-    },
+    intent("stops", "correct_event", {
+      stop_id: stopId,
+      event_id: eventId,
+      ...(event ? { event } : {}),
+    }),
     "stops_hash",
     stopId,
     `${event ? "Correction" : "Event taken out"}: stop ${stopId}`,
@@ -744,8 +746,8 @@ async function write(
   try {
     const answer = (await ask(
       intent.cap,
-      intent.op,
-      checkArgs(hashField, doc, intent),
+      intent.op as never,
+      checkArgs(hashField, doc, intent) as never,
     )) as { refusals: Refusal[]; stops: unknown | null };
     if (answer.refusals.length || !answer.stops) {
       st.refusals = answer.refusals;
@@ -854,7 +856,7 @@ export async function putRequest(
     req.stop,
     id,
     done,
-    { cap: "requests", op: "put", args: { id, request: req, ...isNew } },
+    intent("requests", "put", { id, request: req, ...isNew }),
     "requests_hash",
     true,
   );
@@ -870,7 +872,7 @@ export function recordWorkOrder(
     stop,
     id,
     `Work order ${wo.id} recorded on ${id}.`,
-    { cap: "requests", op: "record_work_order", args: { id, work_order: wo } },
+    intent("requests", "record_work_order", { id, work_order: wo }),
     "requests_hash",
   );
 }
@@ -891,8 +893,8 @@ async function writeRequests(
   try {
     const answer = (await ask(
       intent.cap,
-      intent.op,
-      checkArgs(hashField, doc, intent, optionalDoc),
+      intent.op as never,
+      checkArgs(hashField, doc, intent, optionalDoc) as never,
     )) as { refusals: RequestRefusal[]; requests: unknown | null };
     if (answer.refusals.length || !answer.requests) {
       st.requestRefusals = answer.refusals;

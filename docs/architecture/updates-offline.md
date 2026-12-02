@@ -95,11 +95,14 @@ They share one lifecycle:
   - A write is made when the person saves, with an idempotency key.
     Every attempt sends the same key. A log's write is its intent,
     `{key, ops, read_seq}` to `POST /logs/<log>` (stops, alerts, notes;
-    [storage.md](storage.md), "The intent write"). A publish
-    (`POST /plans`) is its document, run at send time against the plan
-    set as it is then. A work order request carries its key. A photo is
-    named by the hash of its bytes, waits as its bytes, and is queued
-    before the survey that names it, so it is sent first.
+    [storage.md](storage.md), "The intent write"). The page's local
+    check asks the same intent's op with the document under its hash
+    field (kit's `checkArgs`), so the check and the sent intent cannot
+    differ. Kit's `intent(cap, op, args)` spells the write once, typed
+    by the op's request without its document hashes. A publish (`POST /plans`) is its document, run at send time
+    against the plan set as it is then. A work order request carries its
+    key. A photo is named by the hash of its bytes, waits as its bytes,
+    and is queued before the survey that names it, so it is sent first.
   - A write that waited carries `claimed_at_ms`, the device's time it
     was made.
   - A log's write names its store kind. While a write waits, the page

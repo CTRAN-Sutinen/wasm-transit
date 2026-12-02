@@ -62,7 +62,7 @@
 
 <div class="page">
   <div class="top">
-    <header class="bar">
+    <header class="bar chrome">
       <strong class="name">Disruptions</strong>
       <span class="when" data-testid="clock">
         {dz.date ? dateText(dz.date) : ""} · {dz.clock}

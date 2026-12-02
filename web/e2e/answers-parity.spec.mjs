@@ -351,7 +351,12 @@ test.describe("stops", () => {
       { timeout: 15_000 },
     );
     await compare(page, ranStops(), {
-      expectNodes: ["seed_stops", "stops_all", "stops_shown"],
+      expectNodes: [
+        "status_vocabulary",
+        "seed_stops",
+        "stops_all",
+        "stops_shown",
+      ],
     });
   });
 
