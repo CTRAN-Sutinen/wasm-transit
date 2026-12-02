@@ -698,11 +698,11 @@ impl Tally {
 }
 
 /// Moves a composition toward the rules' mix, cheapest first. A move merges
-/// two one-piece runs into one run of a class, or gives a run another class,
-/// and the run it makes breaks no rule. Each step takes the move with the
-/// least added pay for each point it closes, and the steps stop when the
-/// mix is met or no move closes any of it. So the set is never further from
-/// the mix than the least-pay composition.
+/// two one-piece runs into one run of a class, or gives a run another class
+/// (a run that a merge made too), and the run it makes breaks no rule. Each
+/// step takes the move with the least added pay for each point it closes,
+/// and the steps stop when the mix is met or no move closes any of it. So
+/// the set is never further from the mix than the least-pay composition.
 fn toward_mix(runs: Vec<Drafted>, chooser: &Chooser) -> Vec<Drafted> {
     let rules = chooser.rules;
     let mut tally = Tally::default();
@@ -787,6 +787,7 @@ fn toward_mix(runs: Vec<Drafted>, chooser: &Chooser) -> Vec<Drafted> {
             }
         }
         let Some((_, _, k)) = best else { break };
+        let mut made_moves = Vec::new();
         match &moves[k] {
             Move::Merge(i, j, c, judged) => {
                 let (a, b) = (
@@ -796,11 +797,14 @@ fn toward_mix(runs: Vec<Drafted>, chooser: &Chooser) -> Vec<Drafted> {
                 tally.add(&a.1, a.2.pay_secs, -1);
                 tally.add(&b.1, b.2.pay_secs, -1);
                 tally.add(&Some(c.clone()), judged.pay_secs, 1);
-                set.push(Some((
-                    vec![a.0[0].clone(), b.0[0].clone()],
-                    Some(c.clone()),
-                    judged.clone(),
-                )));
+                let pieces = vec![a.0[0].clone(), b.0[0].clone()];
+                let at = set.len();
+                for other in rules.classes.iter().filter(|o| o.id != *c) {
+                    if let Some(j) = clean_as(&pieces, &other.id) {
+                        made_moves.push(Move::Reclass(at, other.id.clone(), j));
+                    }
+                }
+                set.push(Some((pieces, Some(c.clone()), judged.clone())));
             }
             Move::Reclass(i, c, judged) => {
                 let a = set[*i].take().expect("a live move");
@@ -809,6 +813,7 @@ fn toward_mix(runs: Vec<Drafted>, chooser: &Chooser) -> Vec<Drafted> {
                 set[*i] = Some((a.0, Some(c.clone()), judged.clone()));
             }
         }
+        moves.extend(made_moves);
         if tally.met(rules) {
             break;
         }
