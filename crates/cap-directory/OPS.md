@@ -139,7 +139,7 @@ The answer is null for an unknown route.
 
 One stop's composition. The answer is null for an unknown stop. It has these parts:
 
-- The routes whose patterns visit the stop (id, name, and `long_name` rows, in id order). A stop with service of its own answers its own routes. A bay never answers its siblings' routes. A stop that no pattern visits (a station pin) answers its walking group's routes.
+- The routes whose patterns visit the stop (id, name, and `long_name` rows, in id order). A stop with service of its own answers its own routes. A bay never answers its siblings' routes. A stop that no pattern visits (a station pin) answers its walking group's routes. When `members` is given, only the routes that run a trip under one of those service types are listed, so a date's `active_services` lists no route on a day the schedule does not run.
 - `stop`: the stop's own record (name, point, parent, kind, transfer, info).
 - `visits`: every pattern position that visits this stop. It never lists its group's positions. The order is by route, then pattern id, then position.
 

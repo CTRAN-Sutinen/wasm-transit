@@ -786,6 +786,16 @@ fn apply_one(net: &mut Network, edit: &NetworkEdit) -> Result<Option<CreatedEnti
             }
             let through = through.as_deref().map(Date::read).transpose()?;
             clip_calendars(net, plan.effective_from, through);
+            if let Some(p) = net.publisher.as_mut() {
+                let compact = |d: Date| d.to_string().replace('-', "");
+                if let Some(from) = plan.effective_from {
+                    p.start_date = Some(compact(from));
+                }
+                if let Some(through) = through {
+                    p.end_date = Some(compact(through));
+                }
+                p.version = None;
+            }
             net.plan = plan.clone();
         }
         NetworkEdit::SetName { name } => net.name = name.clone(),

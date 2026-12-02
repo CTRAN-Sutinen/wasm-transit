@@ -1444,6 +1444,7 @@ name = "module-ui-stops"
 version = "0.1.0"
 dependencies = [
  "cap-abi",
+ "cap-calendar",
  "cap-directory",
  "cap-network",
  "cap-requests",

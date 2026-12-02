@@ -12,9 +12,12 @@
 //!    `effective_from` go.
 //! 5. A `through` before `effective_from`, or not a date, is a named error,
 //!    and the input is untouched.
+//! 6. The fork's `feed_info` dates are its own period, and it clears the
+//!    source's `feed_version`.
 
 use proptest::prelude::*;
 use transit_date::{Date, Days, Weekday};
+use transit_network::operators::Publisher;
 use transit_network::{
     apply_edits, CalendarException, CalendarRule, DateRange, DayState, Network, NetworkEdit,
     PlanMeta, ServiceType, WeekdaySet,
@@ -364,4 +367,49 @@ fn the_winter_fork_runs_past_the_import_calendar() {
         3,
         "every key stays: trips still name them"
     );
+}
+
+fn published() -> Network {
+    Network {
+        name: "Imported".into(),
+        publisher: Some(Publisher {
+            name: "Agency".into(),
+            url: "https://example.org".into(),
+            language: "en".into(),
+            start_date: Some("20260913".into()),
+            end_date: Some("20270109".into()),
+            version: Some("20260913-20270109".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn compact(date: Date) -> String {
+    date.to_string().replace('-', "")
+}
+
+/// 6. A fork's `feed_info` dates are its own period, and it does not claim the
+///    import's `feed_version`. Publisher identity is untouched.
+#[test]
+fn a_fork_publishes_its_own_period_not_its_sources() {
+    let net = published();
+    let next = apply_edits(&net, &[set_plan(120, Some(d(300)))]).unwrap();
+    let p = next.publisher.as_ref().unwrap();
+    assert_eq!(p.start_date.as_deref(), Some(compact(d(120)).as_str()));
+    assert_eq!(p.end_date.as_deref(), Some(compact(d(300)).as_str()));
+    assert_eq!(p.version, None);
+    assert_eq!((&p.name, &p.url, &p.language), (&"Agency".into(), &"https://example.org".into(), &"en".into()));
+
+    let open = apply_edits(&net, &[set_plan(120, None)]).unwrap();
+    let p = open.publisher.as_ref().unwrap();
+    assert_eq!(p.start_date.as_deref(), Some(compact(d(120)).as_str()));
+    assert_eq!(p.end_date.as_deref(), Some("20270109"), "no `through`: the end is not the fork's to name");
+    assert_eq!(p.version, None);
+}
+
+#[test]
+fn a_network_with_no_publisher_gains_none() {
+    let next = apply_edits(&Network::default(), &[set_plan(120, Some(d(300)))]).unwrap();
+    assert!(next.publisher.is_none());
 }

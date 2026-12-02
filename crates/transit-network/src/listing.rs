@@ -830,8 +830,18 @@ pub fn stop_detail(
         Some(own) if !own.is_empty() => own.clone(),
         _ => crate::validate::routes_meeting_at(network, &index, stop),
     };
+    let runs = |rid: &str| {
+        members.is_none_or(|m| {
+            network.pattern_trips.values().any(|s| {
+                m.contains(&s.service_type)
+                    && !s.trips.is_empty()
+                    && network.patterns.get(&s.pattern).is_some_and(|p| p.route == rid)
+            })
+        })
+    };
     let routes = routes
         .into_iter()
+        .filter(|rid| runs(rid))
         .map(|rid| route_row(network, &rid))
         .collect();
     Some(StopDetail {

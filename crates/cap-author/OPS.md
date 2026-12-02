@@ -21,7 +21,7 @@ Each edit is `name {arguments}`. An argument that ends in `?` is optional. The e
 
 Plan and name:
 
-- `set_plan {plan: {id, name, effective_from}, through?}`: fork the network into the next pick, or stamp a fresh import into the chain. The fork's calendar becomes its period.
+- `set_plan {plan: {id, name, effective_from}, through?}`: fork the network into the next pick, or stamp a fresh import into the chain. The fork's calendar becomes its period. The publisher record follows it: `feed_start_date` is `effective_from`, `feed_end_date` is `through` when given, and `feed_version` is cleared, because it names the source's dataset.
   - Without `through`, the period is open at the end.
   - With `through` (the period's last day), the calendar is carried forward first. Each weekly service type that still runs in the calendar's final week, and whose last range ends before `through`, now ends on `through`.
   - A type still runs in the final week when its last range ends within six days of the latest date that any type names.

@@ -212,16 +212,6 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   departure, else copies the nearest trip's times. A frequency change
   is a target with a tolerance over a range the planner enters, and it
   moves no trip that is within tolerance.
-- **QAF-110 DEFECT** — a fork's export keeps its source's
-  `feed_info.txt`: the dates and version are the import's, not the
-  fork's period, so the exported feed says it is good only for days
-  before its own service starts. `set_plan` (the fork) carries the
-  publisher record unchanged, and the codec writes it back verbatim.
-  Pin: 2026-11-13 C-TRAN, the service-change UI: fork "QA Spring"
-  picking 2027-01-10 through 2027-05-31, published, Export GTFS —
-  `calendar.txt` runs 20270110–20270531, `feed_info.txt` still says
-  `feed_start_date` 20260913, `feed_end_date` 20270109,
-  `feed_version` 20260913-20270109.
 - **QAF-111 OP GAP** — a fork's "runs through" works only at the
   fork. Forked without it, the fork's calendar is cut to its period
 , so a pick past the import's last date leaves every key
@@ -310,19 +300,6 @@ work rules, and the bid over them.
   within 300 m straight-line have none. Router `plan` 812 → 852 on
   2026-10-29 at 08:20 walks 158 s in a straight line, and over the
   walk table rides route 007 around, arriving 08:51.
-
-## The stops page
-
-- **QAF-108 OP GAP** — a stop's card lists the routes that stop there
-  "in the schedule running on" the date read, but on a date the
-  schedule does not run the card still lists them: C-TRAN's feed ends
-  2027-01-09, and on 2027-03-01 stop 1132 (Andresen & Fourth Plain)
-  still reads "032 … In the schedule running on 2027-03-01". The page
-  asks cap-directory `stop_detail` over the pick in force on the date,
-  which answers the patterns that visit the stop, whatever runs that
-  day.
-  Pin: `just qa`, `stops.html#on=2027-03-01&open=1132`.
-
 
 ## Outages
 

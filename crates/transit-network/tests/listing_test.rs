@@ -220,6 +220,27 @@ fn a_stop_lists_the_routes_serving_it() {
 /// A parent station whose patterns visit only its bays answers their routes
 /// (C-TRAN, Fisher's Landing).
 #[test]
+fn a_stop_lists_only_the_routes_that_run_under_the_service_types_asked() {
+    let net = network();
+    let ids = |members: Option<&[String]>| {
+        stop_detail(&net, "B", members)
+            .unwrap()
+            .routes
+            .into_iter()
+            .map(|r| r.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(None), ["10"], "no members asked: every route");
+    assert_eq!(ids(Some(&["weekday".to_string()])), ["10"]);
+    assert_eq!(
+        ids(Some(&["holiday-not-in-the-network".to_string()])),
+        Vec::<String>::new(),
+        "a date on which nothing runs lists no route"
+    );
+    assert_eq!(ids(Some(&[])), Vec::<String>::new());
+}
+
+#[test]
 fn a_station_answers_its_bays_routes() {
     let net = apply_edits(
         &network(),
