@@ -182,32 +182,29 @@ export function declaredGraph(
   const seen =
     typeof location !== "undefined" &&
     new URLSearchParams(location.search).has("answers")
-      ? ((globalThis as { transitAnswers?: Record<string, unknown> })
-          .transitAnswers ??= {})
+      ? ((
+          globalThis as { transitAnswers?: Record<string, unknown> }
+        ).transitAnswers ??= {})
       : null;
   return answerGraph(
-    declare(
-      declared,
-      binds,
-      {
-        inputs: values,
-        ask: (cap, op, args) =>
-          (ask as (c: string, o: string, a: unknown) => Promise<unknown>)(
-            cap,
-            op,
-            args,
-          ),
-        available: (cap) => available(cap as CapId),
-        clock: (name) =>
-          name === "TODAY"
-            ? today()
-            : name === "NOW_SECS"
-              ? nowSecs()
-              : previousDay(),
-        record: seen ? (id, answer) => void (seen[id] = answer) : undefined,
-        page,
-      },
-    ),
+    declare(declared, binds, {
+      inputs: values,
+      ask: (cap, op, args) =>
+        (ask as (c: string, o: string, a: unknown) => Promise<unknown>)(
+          cap,
+          op,
+          args,
+        ),
+      available: (cap) => available(cap as CapId),
+      clock: (name) =>
+        name === "TODAY"
+          ? today()
+          : name === "NOW_SECS"
+            ? nowSecs()
+            : previousDay(),
+      record: seen ? (id, answer) => void (seen[id] = answer) : undefined,
+      page,
+    }),
     frames,
     onerror,
     inputs,
@@ -515,7 +512,11 @@ export const NO_NETWORK =
 /// A GTFS zip that a person loads by hand. This is the only time that the page assembles the network module. Null when it did not assemble.
 export async function importZip(
   bytes: Uint8Array,
-): Promise<{ network: Doc<Network>; boundary: Doc<Boundary>; pin: string } | null> {
+): Promise<{
+  network: Doc<Network>;
+  boundary: Doc<Boundary>;
+  pin: string;
+} | null> {
   if (!(await available("network"))) return null;
   const imported = await ask("network", "import", {
     feed_hash: new Doc("feed", { bytes }),

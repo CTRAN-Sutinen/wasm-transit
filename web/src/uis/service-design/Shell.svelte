@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SignInControl from "../../components/SignInControl.svelte";
+  import SignInControl from "../../system/frame/SignInControl.svelte";
   import { signin as signinState, signIn, signOut } from "../../signin.svelte";
   import {
     sd,
@@ -41,38 +41,38 @@
     asOf,
   } from "./host.svelte";
   import { dismissWarning, outbox, warnedWrites } from "../../outbox.svelte";
-  import SyncStatus from "../../components/SyncStatus.svelte";
+  import SyncStatus from "../../system/frame/SyncStatus.svelte";
   import { today } from "../kit";
-  import { spansText } from "../../components/designFormat";
-  import DesignRail from "../../components/DesignRail.svelte";
-  import ContextBar from "../../components/ContextBar.svelte";
-  import Unavailable from "../../components/primitives/Unavailable.svelte";
-  import PickTimeline from "../../components/PickTimeline.svelte";
-  import PlanList from "../../components/PlanList.svelte";
-  import GroupTable from "../../components/GroupTable.svelte";
-  import GroupLedger from "../../components/GroupLedger.svelte";
-  import DayProfile from "../../components/DayProfile.svelte";
-  import FrequencyGrid from "../../components/FrequencyGrid.svelte";
-  import CoveragePanel from "../../components/CoveragePanel.svelte";
-  import CoverageMap from "../../components/CoverageMap.svelte";
-  import HubMatrix from "../../components/HubMatrix.svelte";
-  import CorridorTable from "../../components/CorridorTable.svelte";
-  import StopWaits from "../../components/StopWaits.svelte";
-  import Combobox from "../../components/primitives/Combobox.svelte";
-  import RouteHeader from "../../components/RouteHeader.svelte";
-  import DirectionTabs from "../../components/DirectionTabs.svelte";
-  import StringLine from "../../components/StringLine.svelte";
-  import TimetableGrid from "../../components/TimetableGrid.svelte";
-  import RunTimes from "../../components/RunTimes.svelte";
-  import HourGaps from "../../components/HourGaps.svelte";
-  import GesturePanel from "../../components/GesturePanel.svelte";
-  import ChangeLedger from "../../components/ChangeLedger.svelte";
-  import FocusMap from "../../components/FocusMap.svelte";
-  import ProposalScore from "../../components/ProposalScore.svelte";
-  import NearMisses from "../../components/NearMisses.svelte";
-  import LongestWaits from "../../components/LongestWaits.svelte";
-  import Redline from "../../components/Redline.svelte";
-  import Readiness from "../../components/Readiness.svelte";
+  import { spansText } from "../../system/renderers/designFormat";
+  import DesignRail from "./DesignRail.svelte";
+  import ContextBar from "./ContextBar.svelte";
+  import Unavailable from "../../system/renderers/Unavailable.svelte";
+  import PickTimeline from "../../system/renderers/PickTimeline.svelte";
+  import PlanList from "./PlanList.svelte";
+  import GroupTable from "../../system/renderers/GroupTable.svelte";
+  import GroupLedger from "../../system/renderers/GroupLedger.svelte";
+  import DayProfile from "../../system/renderers/DayProfile.svelte";
+  import FrequencyGrid from "../../system/renderers/FrequencyGrid.svelte";
+  import CoveragePanel from "../../system/renderers/CoveragePanel.svelte";
+  import CoverageMap from "../../system/renderers/CoverageMap.svelte";
+  import HubMatrix from "../../system/renderers/HubMatrix.svelte";
+  import CorridorTable from "../../system/renderers/CorridorTable.svelte";
+  import StopWaits from "../../system/renderers/StopWaits.svelte";
+  import Combobox from "../../system/primitives/Combobox.svelte";
+  import RouteHeader from "../../system/renderers/RouteHeader.svelte";
+  import DirectionTabs from "../../system/renderers/DirectionTabs.svelte";
+  import StringLine from "../../system/renderers/StringLine.svelte";
+  import TimetableGrid from "../../system/renderers/TimetableGrid.svelte";
+  import RunTimes from "../../system/renderers/RunTimes.svelte";
+  import HourGaps from "../../system/renderers/HourGaps.svelte";
+  import GesturePanel from "../../system/renderers/GesturePanel.svelte";
+  import ChangeLedger from "../../system/renderers/ChangeLedger.svelte";
+  import FocusMap from "../../system/renderers/FocusMap.svelte";
+  import ProposalScore from "../../system/renderers/ProposalScore.svelte";
+  import NearMisses from "../../system/renderers/NearMisses.svelte";
+  import LongestWaits from "../../system/renderers/LongestWaits.svelte";
+  import Redline from "../../system/renderers/Redline.svelte";
+  import Readiness from "../../system/renderers/Readiness.svelte";
 
   const bytesOf = async (f: File) => new Uint8Array(await f.arrayBuffer());
   const planName = (key: string) =>

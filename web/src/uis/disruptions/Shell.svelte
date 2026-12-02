@@ -38,23 +38,23 @@
     type View,
   } from "./host.svelte";
   import { dismissWarning, outbox, warnedWrites } from "../../outbox.svelte";
-  import SyncStatus from "../../components/SyncStatus.svelte";
-  import AlertsBoard from "../../components/AlertsBoard.svelte";
-  import AlertEditor from "../../components/AlertEditor.svelte";
-  import AlertPreview from "../../components/AlertPreview.svelte";
-  import AlertReach from "../../components/AlertReach.svelte";
-  import DisruptionsMap from "../../components/DisruptionsMap.svelte";
-  import RouteStatus from "../../components/RouteStatus.svelte";
-  import BusList from "../../components/BusList.svelte";
-  import BusTrip from "../../components/BusTrip.svelte";
-  import StopArrivals from "../../components/StopArrivals.svelte";
-  import RouteStopSearch from "../../components/RouteStopSearch.svelte";
-  import DispatchBoard from "../../components/DispatchBoard.svelte";
-  import DisruptionDetail from "../../components/DisruptionDetail.svelte";
-  import SignInControl from "../../components/SignInControl.svelte";
-  import Unavailable from "../../components/primitives/Unavailable.svelte";
-  import { dateText } from "../../components/disruptionsFormat";
-  import { routeColor } from "../../components/rideFormat";
+  import SyncStatus from "../../system/frame/SyncStatus.svelte";
+  import AlertsBoard from "../../system/renderers/AlertsBoard.svelte";
+  import AlertEditor from "./AlertEditor.svelte";
+  import AlertPreview from "./AlertPreview.svelte";
+  import AlertReach from "../../system/renderers/AlertReach.svelte";
+  import DisruptionsMap from "./DisruptionsMap.svelte";
+  import RouteStatus from "../../system/renderers/RouteStatus.svelte";
+  import BusList from "../../system/renderers/BusList.svelte";
+  import BusTrip from "../../system/renderers/BusTrip.svelte";
+  import StopArrivals from "../../system/renderers/StopArrivals.svelte";
+  import RouteStopSearch from "../../system/renderers/RouteStopSearch.svelte";
+  import DispatchBoard from "../../system/renderers/DispatchBoard.svelte";
+  import DisruptionDetail from "../../system/renderers/DisruptionDetail.svelte";
+  import SignInControl from "../../system/frame/SignInControl.svelte";
+  import Unavailable from "../../system/renderers/Unavailable.svelte";
+  import { dateText } from "../../system/renderers/disruptionsFormat";
+  import { routeColor } from "../../system/renderers/rideFormat";
   import { signin, signIn, signOut } from "../../signin.svelte";
 
   const VIEWS: { id: View; label: string }[] = [

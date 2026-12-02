@@ -257,6 +257,34 @@ On C-TRAN, the stop display at Fisher's Landing TC journals 8 calls and
 and replays in under a second. `e2e/journal.spec.mjs` pins both replays
 on the fixture.
 
+## The UI system
+
+The generated UIs share one system of components in `src/system/`. Each
+UI builds its own copy, so a change reaches a UI when that UI is built
+and deployed again.
+
+```
+src/system/tokens.css     the tokens (colors in light and dark, the chrome
+                          bar's), the agency's face, and the page base
+src/system/primitives/    controls with no domain: combobox, toggle, tab list,
+                          the panel (TaskFrame), forms.css, roving.ts
+src/system/renderers/     one answer type each (a type in src/types/), and the
+                          helpers that format answers for display
+src/system/frame/         the host's own state that shells share: sync status,
+                          signing in
+src/uis/<id>/             the shell, its host, and the parts only that UI uses
+```
+
+- Imports go down only. Nothing in `src/system/` imports a UI. A
+  primitive imports no answer type and nothing above it. Renderers and
+  the frame do not import each other; a shell joins them. The
+  generated UIs gate (`web/gates/uis.mjs`) checks each rule.
+- A component that draws an answer type is a renderer, even when one UI
+  uses it. A flow that writes, a map that joins several answers, or a
+  part that lays out one UI's view lives in that UI's folder.
+- A renderer is render-only ("Parity"): props in, events out,
+  formatting only.
+
 ## The bus worker
 
 `src/bus.worker.ts` is the page's adapter over the bus

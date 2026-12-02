@@ -44,7 +44,7 @@ called `records`, and used it in the app.
 | 7. Add the op to the app's list | `web/src/uis/service-change/ui.json` | One line |
 | 8. Rebuild | `just caps-fast` | The build generates the rest |
 | 9. Call the op from the app | `web/src/uis/service-change/host.svelte.ts` | You decide when to ask |
-| 10. Show the answer | a component in `web/src/components/` | You design the screen |
+| 10. Show the answer | a component in `web/src/system/renderers/` | You design the screen |
 | 11. Test in the browser | `web/e2e/ui-service-change.spec.mjs` | You write the test |
 | 12. Run all the checks | `just check` | The build |
 

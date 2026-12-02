@@ -378,11 +378,15 @@ const request = declaredGraph(
     plan_issues: {
       starved: () => (sd.chain = null),
       apply: (a) => {
-        sd.chain = chainParts && { ...chainParts, issues: a.issues } as never;
+        sd.chain = chainParts && ({ ...chainParts, issues: a.issues } as never);
       },
     },
     health: {
-      clear: () => ((sd.issues = []), (sd.warnings = []), (healthWarnings = [])),
+      clear: () => (
+        (sd.issues = []),
+        (sd.warnings = []),
+        (healthWarnings = [])
+      ),
       // The authoring capability already answered a document that it authored, so the page does not register it in the network capability again.
       starved: () => {
         const doc = active();
@@ -738,4 +742,3 @@ async function published(): Promise<void> {
   say("A publish that waited on this device was sent.");
   await inputs.read(...WRITTEN);
 }
-

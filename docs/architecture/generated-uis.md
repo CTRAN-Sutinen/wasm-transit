@@ -27,7 +27,7 @@ web/src/uis/<id>/ui.json       the descriptor the picker renders: id (= the dire
                                ([updates-offline.md](updates-offline.md)), and
                                `precache_assembly: false` for one whose assembly
                                the worker keeps on first use (a staff page, D-223)
-web/src/uis/<id>/main.ts       imports ../base.css (+ maplibre css if it maps), mounts
+web/src/uis/<id>/main.ts       imports the tokens (+ maplibre css if it maps), mounts
                                Shell, then awaits the host's boot (the layout paints first)
 web/src/uis/<id>/Shell.svelte  placement only: reads the host's answers state, passes
                                props, routes events to host functions
@@ -38,10 +38,9 @@ web/e2e/ui-<id>.spec.mjs       the UI's e2e spec (fixture feed: e2e/fixtures/)
 
 Shared by every generated UI:
 
-- `src/uis/base.css` holds the color tokens (`--surface --text --muted
-  --line --hover --accent --accent-soft --bad --warn --ok`) in light and
-  dark, the page base, and the class names the shared components render
-  with (`.muted`, `.table-scroll`, `.chip`, `.picker-row`). `.wb-scroll`
+- `src/system/tokens.css` holds the tokens ([web.md](web.md), "The UI
+  system"), the page base, and the class names the shared components
+  render with (`.muted`, `.table-scroll`, `.chip`, `.picker-row`). `.wb-scroll`
   is a table that scrolls in its own box with an opaque sticky header.
 - `src/uis/kit.ts` (host layer only):
   - The clock. `today()` and `nowSecs()` read the instant in the
@@ -219,8 +218,8 @@ Shared by every generated UI:
 
 The component catalog. Every component is thin: props in, events out,
 formatting only. A component imports neither the bus nor a UI's host
-layer (the gates check both). `src/components/` lists them, and each
-takes its op's answer as props. These rules are not visible in a
+layer (the gates check both). `src/system/` holds them ([web.md](web.md),
+"The UI system"), and each takes its op's answer as props. These rules are not visible in a
 component's code:
 
 - Unavailable renders a frame with no answer. It states what is missing
@@ -378,9 +377,10 @@ any code, and delete it when the UI lands.
    owns its default. The test is whether `caps-run` or the Go server
    would have to re-implement the rule to get the same answer. If so, it
    belongs in an op.
-7. **Then the components, then the shell.** Write thin components in
-   `src/components/` (props in, events out, formatting only). Then
-   write `Shell.svelte` (placement only).
+7. **Then the renderers, then the shell.** Write thin renderers in
+   `src/system/renderers/` (props in, events out, formatting only), and
+   a part that only this UI uses in `src/uis/<id>/`. Then write
+   `Shell.svelte` (placement only).
 8. **Land it.** Add `ui.json`, the page, and `e2e/ui-<id>.spec.mjs`.
    The host layer names its page (`assemble("<id>")`). `just caps`
    generates its linked assembly from `ui.json`'s `ops`. QA it on the

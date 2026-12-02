@@ -1,8 +1,8 @@
 <script lang="ts">
-  import DisplayAlerts from "../../components/DisplayAlerts.svelte";
-  import DisplayGroup from "../../components/DisplayGroup.svelte";
-  import DisplayHeader from "../../components/DisplayHeader.svelte";
-  import DisplaySetup from "../../components/DisplaySetup.svelte";
+  import DisplayAlerts from "../../system/renderers/DisplayAlerts.svelte";
+  import DisplayGroup from "../../system/renderers/DisplayGroup.svelte";
+  import DisplayHeader from "./DisplayHeader.svelte";
+  import DisplaySetup from "./DisplaySetup.svelte";
   import {
     closeSetup,
     display,

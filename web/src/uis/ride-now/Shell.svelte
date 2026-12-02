@@ -34,16 +34,16 @@
     liveError,
     type Place,
   } from "./host.svelte";
-  import RideMap from "../../components/RideMap.svelte";
-  import LiveFeeds from "../../components/LiveFeeds.svelte";
-  import PlaceSearch from "../../components/PlaceSearch.svelte";
-  import StopCard from "../../components/StopCard.svelte";
-  import RiderBoard from "../../components/RiderBoard.svelte";
-  import TripPlan from "../../components/TripPlan.svelte";
-  import AlertList from "../../components/AlertList.svelte";
-  import RouteList from "../../components/RouteList.svelte";
-  import RouteView from "../../components/RouteView.svelte";
-  import BusView from "../../components/BusView.svelte";
+  import RideMap from "./RideMap.svelte";
+  import LiveFeeds from "../../system/renderers/LiveFeeds.svelte";
+  import PlaceSearch from "../../system/renderers/PlaceSearch.svelte";
+  import StopCard from "../../system/renderers/StopCard.svelte";
+  import RiderBoard from "../../system/renderers/RiderBoard.svelte";
+  import TripPlan from "./TripPlan.svelte";
+  import AlertList from "../../system/renderers/AlertList.svelte";
+  import RouteList from "../../system/renderers/RouteList.svelte";
+  import RouteView from "../../system/renderers/RouteView.svelte";
+  import BusView from "../../system/renderers/BusView.svelte";
 
   const FOUND = 25;
   const alerts = $derived(ride.live?.live.alerts ?? []);

@@ -21,14 +21,19 @@ const CLEAN = {
   "web/src/bus.ts": "const w = new Worker(url);",
   "web/src/bus.worker.ts": 'import { bus } from "./core/bus.ts";',
   "web/src/core/module.ts": "WebAssembly.instantiate(b); transit_invoke();",
-  "tools/caps-run/session.ts": 'import { send } from "../../web/src/core/engine.ts";',
+  "tools/caps-run/session.ts":
+    'import { send } from "../../web/src/core/engine.ts";',
   "web/src/types/Rt.ts": "stop_updates: X; WebAssembly.Memory;",
-  "web/src/components/Board.svelte":
-    "<script>let { rows } = $props();</script>",
+  "web/src/system/primitives/Row.svelte":
+    "<script>let { children } = $props();</script>",
+  "web/src/system/renderers/Board.svelte":
+    'import Row from "../primitives/Row.svelte";',
+  "web/src/system/frame/Sync.svelte":
+    "<script>let { held } = $props();</script>",
   "web/src/uis/board/ui.json": UI,
   "web/src/uis/board/host.svelte.ts": 'import { ask } from "../../engine";',
   "web/src/uis/board/Shell.svelte":
-    'import Board from "../../components/Board.svelte";',
+    'import Board from "../../system/renderers/Board.svelte";',
   "web/board.html": "",
   "web/e2e/ui-board.spec.mjs": "",
 };
@@ -51,7 +56,8 @@ test("a clean tree passes", () => assert.deepEqual(check({}), []));
 
 const BROKEN = {
   "bus-in-components": {
-    "web/src/components/Map.svelte": 'import { ask } from "../engine";',
+    "web/src/system/renderers/Map.svelte":
+      'import { ask } from "../../engine";',
   },
   "rt-join-in-web": {
     "web/src/uis/board/host.svelte.ts": "const d = snap.stop_updates;",
@@ -106,18 +112,42 @@ test("uis: a UI with no page, no spec, or a descriptor missing a field fails", (
   );
 });
 
-test("uis: a UI that imports another UI's files, or a component that imports a host, fails", () => {
+test("uis: a UI that imports another UI's files, or a system file that imports upward, fails", () => {
   assert.match(
     check({
       "web/src/uis/board/Shell.svelte": 'import x from "../stops/host.svelte";',
     }).join(),
     /imports another generated UI's files/,
   );
-  assert.match(
-    check({
-      "web/src/components/Board.svelte":
-        'import h from "../uis/board/host.svelte";',
-    }).join(),
-    /imports a generated UI's host layer/,
-  );
+  for (const [path, text, why] of [
+    [
+      "web/src/system/renderers/Board.svelte",
+      'import h from "../../uis/board/host.svelte";',
+      /imports a generated UI's files/,
+    ],
+    [
+      "web/src/system/primitives/Row.svelte",
+      'import B from "../renderers/Board.svelte";',
+      /is a primitive that imports a layer above it/,
+    ],
+    [
+      "web/src/system/primitives/Row.svelte",
+      'import type { Stop } from "../../types/Stop";',
+      /is a primitive that imports a layer above it or an answer type/,
+    ],
+    [
+      "web/src/system/renderers/Board.svelte",
+      'import S from "../frame/Sync.svelte";',
+      /is a renderer that imports the frame/,
+    ],
+    [
+      "web/src/system/frame/Sync.svelte",
+      'import B from "../renderers/Board.svelte";',
+      /is in the frame and imports a renderer/,
+    ],
+  ]) {
+    const problems = check({ [path]: text });
+    assert.equal(problems.length, 1, problems.join("\n"));
+    assert.match(problems[0], why);
+  }
 });

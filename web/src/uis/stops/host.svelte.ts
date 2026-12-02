@@ -81,7 +81,7 @@ import type { StopOn } from "../../types/StopOn";
 import type { NearStop } from "../../types/NearStop";
 import type { StopDetail } from "../../types/StopDetail";
 import type { SiteQuestion } from "../../types/cap_stops/SiteQuestion";
-import type { SurveyDraft } from "../../components/SurveyPage.svelte";
+import type { SurveyDraft } from "./SurveyPage.svelte";
 import type { IdRequest } from "../../types/cap_requests/IdRequest";
 import type { RequestCount } from "../../types/RequestCount";
 import type { StopRequest } from "../../types/StopRequest";
@@ -259,10 +259,12 @@ const request = declaredGraph(
       clear: () => (st.requestWarnings = {}),
       apply: (a) => {
         st.requestWarnings = Object.fromEntries(
-          a.warnings.map((w: { request: string; stop: string; reason: string }) => [
-            w.request,
-            `This request names stop ${w.stop}, which ${w.reason}.`,
-          ]),
+          a.warnings.map(
+            (w: { request: string; stop: string; reason: string }) => [
+              w.request,
+              `This request names stop ${w.stop}, which ${w.reason}.`,
+            ],
+          ),
         );
       },
     },

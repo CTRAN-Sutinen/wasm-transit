@@ -57,7 +57,11 @@ export type Binding = {
 
 export type Scope = {
   inputs: Record<string, () => unknown>;
-  ask: (cap: string, op: string, args: Record<string, unknown>) => Promise<unknown>;
+  ask: (
+    cap: string,
+    op: string,
+    args: Record<string, unknown>,
+  ) => Promise<unknown>;
   // The host's clock, in the agency's zone: `$TODAY`, `$NOW_SECS`, and
   // `$PREVIOUS_DAY`.
   clock: (name: string) => unknown;
@@ -117,7 +121,9 @@ export function problems(declared: Declared): string[] {
         out.push(here(`into ${field}: ${String(path)} is not an answer path`));
     for (const need of [...(d.needs ?? []), ...(d.requires ?? [])])
       if (!known.has(need) && !ids.has(need))
-        out.push(here(`needs ${need}, which is no input and no earlier answer`));
+        out.push(
+          here(`needs ${need}, which is no input and no earlier answer`),
+        );
     for (const ref of referencesOf(d)) {
       const root = rootOf(ref);
       if (!known.has(root) && !ids.has(root) && !CLOCK.includes(root))
@@ -175,10 +181,13 @@ function placed(
 ): Binding {
   if (!d.into) return b;
   const here = (what: string) => `answer ${d.id}: ${what}`;
-  if (b.apply) throw new Error(here("into and the host's apply both place the answer"));
+  if (b.apply)
+    throw new Error(here("into and the host's apply both place the answer"));
   if (!page) throw new Error(here("into needs the page's state"));
   const fields = Object.entries(d.into);
-  const first = Object.fromEntries(fields.map(([f]) => [f, firstValue(page[f])]));
+  const first = Object.fromEntries(
+    fields.map(([f]) => [f, firstValue(page[f])]),
+  );
   return {
     ...b,
     apply: (answer) => {
@@ -210,7 +219,12 @@ export function nodes(
         : scope.inputs[root]?.();
     return path === undefined
       ? base
-      : walk(base, path.split(".").filter((s) => s.length), ref, true);
+      : walk(
+          base,
+          path.split(".").filter((s) => s.length),
+          ref,
+          true,
+        );
   };
   return declared.nodes.map((d): AnswerNode => {
     const b = placed(d, binds[d.id] ?? {}, scope.page);
@@ -237,7 +251,9 @@ export function nodes(
       node.run = async (touch) => {
         const got = arguments_(d, read);
         const silent =
-          d.frame === "" && scope.available && !(await scope.available(capability));
+          d.frame === "" &&
+          scope.available &&
+          !(await scope.available(capability));
         if ("missing" in got || silent) {
           answered.delete(d.id);
           (b.starved ?? b.clear)?.();
@@ -291,7 +307,12 @@ export function steps(
       const value = root in given ? given[root] : from;
       if (path === undefined) return value;
       if (isRef(value)) return `${value}.${path}`;
-      return walk(value, path.split(".").filter((s) => s.length), ref, true);
+      return walk(
+        value,
+        path.split(".").filter((s) => s.length),
+        ref,
+        true,
+      );
     };
     const got = arguments_(d, read);
     if ("missing" in got) {

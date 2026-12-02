@@ -10,7 +10,8 @@ import { files, matching, report } from "../../tools/gates/files.mjs";
 const source = (root) =>
   files(root, "web/src").filter((p) => /\.(ts|svelte)$/.test(p));
 // Every JS and TS file in the tree that is not built output or a package.
-const SKIP = /(^|\/)(node_modules|target|dist[^/]*|pkg|public|test-results|\.carto)\//;
+const SKIP =
+  /(^|\/)(node_modules|target|dist[^/]*|pkg|public|test-results|\.carto)\//;
 const tree = (root) =>
   ["web", "tools", "crates", "server", "qa", "LRP"]
     .flatMap((dir) => files(root, dir))
@@ -26,7 +27,7 @@ export const RULES = [
     name: "bus-in-components",
     files: (root) =>
       source(root).filter((p) =>
-        /^web\/src\/(components|uis\/[^/]+|picker)\/[^/]+\.svelte$/.test(p),
+        /^web\/src\/(system\/[^/]+|uis\/[^/]+|picker)\/[^/]+\.svelte$/.test(p),
       ),
     pattern: /from "[./]*(engine|bus)"/,
     fix: "a component imports the engine or the bus; take node values as props",

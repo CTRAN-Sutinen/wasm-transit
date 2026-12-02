@@ -317,8 +317,8 @@ visible.
   form and ignores the other points. RideMap, FocusMap, and CoverageMap
   each extend point by point.
 - **Give a shared component its own styles** in a scoped `<style>`
-  block. `base.css` holds the tokens and the few class names that
-  components render with. The brand is the agency's blue, grey, black,
+  block. `src/system/tokens.css` holds the tokens and the few class
+  names that components render with. The brand is the agency's blue, grey, black,
   and white, and its face, Source Sans 3, bundled with the pages so an
   offline or exported page keeps it. Another hue means something: a
   state, a freshness, the item picked on a map (`--highlight`), or a
@@ -336,12 +336,12 @@ visible.
     `#fff`. White on the dark accent has a contrast of 2.53:1. A route
     badge with an authored route color keeps white (D-184).
   - Draw focus as an `outline`, not as a `box-shadow` alone. Forced
-    colors (Windows High Contrast) remove a box-shadow. `base.css`
+    colors (Windows High Contrast) remove a box-shadow. `tokens.css`
     gives every `:focus-visible` a ring. A control that sets
     `outline: none` must draw its own.
   - Put every animation and transition inside
     `@media (prefers-reduced-motion: no-preference)`. The loading
-    placeholder is `.skeleton span` in `base.css`. A panel sets only its
+    placeholder is `.skeleton span` in `tokens.css`. A panel sets only its
     height and radius.
   - A view change moves focus. The shell focuses the new view's heading
     (`h1` or `h2`, with `tabindex="-1"`). A polite region
@@ -352,7 +352,7 @@ visible.
     The map is a labelled region, and the corner controls are a
     `<header>`.
   - A radio group or a tab list takes the arrow keys. Use the `roving`
-    action (`components/primitives/roving.ts`). The selected item has
+    action (`system/primitives/roving.ts`). The selected item has
     `tabindex="0"`, and the others have `-1`. A tab list names its
     panel (`aria-controls`, `role="tabpanel"`).
   - A combobox option is the `role="option"` element itself, not a

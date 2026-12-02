@@ -94,12 +94,12 @@ test("text on the accent fill takes the on-accent token in both modes", async ({
   await page.emulateMedia({ colorScheme: "light" });
   expect(await colors()).toEqual({
     text: "rgb(255, 255, 255)",
-    fill: "rgb(194, 65, 12)",
+    fill: "rgb(43, 94, 156)",
   });
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await colors()).toEqual({
-    text: "rgb(28, 25, 23)",
-    fill: "rgb(251, 146, 60)",
+    text: "rgb(12, 20, 32)",
+    fill: "rgb(114, 166, 230)",
   });
 });
 

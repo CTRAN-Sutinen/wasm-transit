@@ -1,7 +1,10 @@
 // The generated UIs (docs/architecture/generated-uis.md): each
 // web/src/uis/<id>/ carries its descriptor, its page, and its e2e spec,
-// and owns its host layer. Nothing reaches into another UI's directory,
-// and no component imports a UI's host. uis.test.mjs is the broken
+// and owns its host layer. Nothing reaches into another UI's directory.
+// The shared system (web/src/system, docs/architecture/web.md, "The UI
+// system") imports only downward: nothing in it imports a UI, a
+// primitive knows no answer type and no layer above it, and renderers
+// and the frame do not import each other. gates.test.mjs is the broken
 // fixture.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -53,14 +56,38 @@ export function uis(root) {
       `${h.path}:${h.line} imports another generated UI's files; each UI owns its host layer (src/uis/<id>/host.svelte.ts)`,
     );
   }
-  const components = files(root, "web/src/components").filter((p) =>
-    /^web\/src\/components\/[^/]+\.(svelte|ts)$/.test(p),
+  const system = files(root, "web/src/system").filter((p) =>
+    /\.(svelte|ts)$/.test(p),
   );
-  for (const h of matching(root, components, /from "\.\.\/uis\//)) {
-    problems.push(
-      `${h.path}:${h.line} imports a generated UI's host layer; take node values as props`,
-    );
-  }
+  const LAYERS = [
+    [
+      /^web\/src\/system\//,
+      /from "(\.\.\/)+uis\//,
+      "imports a generated UI's files; take node values as props",
+    ],
+    [
+      /^web\/src\/system\/primitives\//,
+      /from "\.\.\/(renderers|frame)\/|from "(\.\.\/)+types\//,
+      "is a primitive that imports a layer above it or an answer type; a primitive knows no domain",
+    ],
+    [
+      /^web\/src\/system\/renderers\//,
+      /from "\.\.\/frame\//,
+      "is a renderer that imports the frame; a shell joins them",
+    ],
+    [
+      /^web\/src\/system\/frame\//,
+      /from "\.\.\/renderers\//,
+      "is in the frame and imports a renderer; a shell joins them",
+    ],
+  ];
+  for (const [where, pattern, why] of LAYERS)
+    for (const h of matching(
+      root,
+      system.filter((p) => where.test(p)),
+      pattern,
+    ))
+      problems.push(`${h.path}:${h.line} ${why}`);
   return problems;
 }
 

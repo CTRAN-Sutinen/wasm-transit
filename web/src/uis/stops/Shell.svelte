@@ -40,22 +40,25 @@
     asOf,
   } from "./host.svelte";
   import { dismissWarning, outbox, warnedWrites } from "../../outbox.svelte";
-  import SyncStatus from "../../components/SyncStatus.svelte";
-  import StopLifeMap from "../../components/StopLifeMap.svelte";
-  import StopLifeList from "../../components/StopLifeList.svelte";
-  import StopsTable from "../../components/StopsTable.svelte";
-  import StopPage from "../../components/StopPage.svelte";
-  import ChangeFlow from "../../components/ChangeFlow.svelte";
-  import SurveyPage from "../../components/SurveyPage.svelte";
-  import RequestPage from "../../components/RequestPage.svelte";
-  import WorkTable from "../../components/WorkTable.svelte";
-  import NewStopFlow from "../../components/NewStopFlow.svelte";
-  import FeedReview from "../../components/FeedReview.svelte";
-  import SignInControl from "../../components/SignInControl.svelte";
+  import SyncStatus from "../../system/frame/SyncStatus.svelte";
+  import StopLifeMap from "../../system/renderers/StopLifeMap.svelte";
+  import StopLifeList from "../../system/renderers/StopLifeList.svelte";
+  import StopsTable from "../../system/renderers/StopsTable.svelte";
+  import StopPage from "./StopPage.svelte";
+  import ChangeFlow from "./ChangeFlow.svelte";
+  import SurveyPage from "./SurveyPage.svelte";
+  import RequestPage from "./RequestPage.svelte";
+  import WorkTable from "./WorkTable.svelte";
+  import NewStopFlow from "./NewStopFlow.svelte";
+  import FeedReview from "../../system/renderers/FeedReview.svelte";
+  import SignInControl from "../../system/frame/SignInControl.svelte";
   import { signin, signIn, signOut } from "../../signin.svelte";
-  import Combobox from "../../components/primitives/Combobox.svelte";
-  import Unavailable from "../../components/primitives/Unavailable.svelte";
-  import { STATUS_COLORS, STATUS_WORDS } from "../../components/stopWords";
+  import Combobox from "../../system/primitives/Combobox.svelte";
+  import Unavailable from "../../system/renderers/Unavailable.svelte";
+  import {
+    STATUS_COLORS,
+    STATUS_WORDS,
+  } from "../../system/renderers/stopWords";
 
   let find = $state("");
   const options = $derived(

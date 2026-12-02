@@ -59,6 +59,7 @@ golang.org/x/sys                    via wazero
 maplibre-gl                         the map
 pmtiles                             the basemap's tiles, read from one file with no tile server
 @protomaps/basemaps                 the basemap's style
+@fontsource-variable/source-sans-3  the agency's face, bundled so an offline or exported page keeps it
 @mapbox/jsonlint-lines-primitives   via maplibre-gl
 @mapbox/point-geometry              via maplibre-gl
 @mapbox/tiny-sdf                    via maplibre-gl

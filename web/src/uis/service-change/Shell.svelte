@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SignInControl from "../../components/SignInControl.svelte";
+  import SignInControl from "../../system/frame/SignInControl.svelte";
   import { signin as signinState, signIn, signOut } from "../../signin.svelte";
   import {
     sc,
@@ -55,34 +55,34 @@
     label,
   } from "./host.svelte";
   import { dismissWarning, outbox, warnedWrites } from "../../outbox.svelte";
-  import SyncStatus from "../../components/SyncStatus.svelte";
-  import NetworkMap from "../../components/NetworkMap.svelte";
-  import StopMap from "../../components/StopMap.svelte";
-  import StopRecord from "../../components/StopRecord.svelte";
-  import DayTypePicker from "../../components/primitives/DayTypePicker.svelte";
-  import HourWindowPicker from "../../components/primitives/HourWindowPicker.svelte";
-  import ServiceKeys from "../../components/ServiceKeys.svelte";
-  import FleetPanel from "../../components/FleetPanel.svelte";
-  import NewRouteFlow from "../../components/NewRouteFlow.svelte";
-  import TripList from "../../components/TripList.svelte";
-  import PlanScore from "../../components/PlanScore.svelte";
-  import FrequencyGrid from "../../components/FrequencyGrid.svelte";
-  import RouteHeader from "../../components/RouteHeader.svelte";
-  import DirectionToggle from "../../components/DirectionToggle.svelte";
-  import StringLine from "../../components/StringLine.svelte";
-  import TimetableGrid from "../../components/TimetableGrid.svelte";
-  import RunTimes from "../../components/RunTimes.svelte";
-  import HourGaps from "../../components/HourGaps.svelte";
-  import GesturePanel from "../../components/GesturePanel.svelte";
-  import ChangeLedger from "../../components/ChangeLedger.svelte";
-  import HubMatrix from "../../components/HubMatrix.svelte";
-  import NearMisses from "../../components/NearMisses.svelte";
-  import StopWaits from "../../components/StopWaits.svelte";
-  import Readiness from "../../components/Readiness.svelte";
-  import PickList from "../../components/PickList.svelte";
-  import PickTimeline from "../../components/PickTimeline.svelte";
-  import Combobox from "../../components/primitives/Combobox.svelte";
-  import Unavailable from "../../components/primitives/Unavailable.svelte";
+  import SyncStatus from "../../system/frame/SyncStatus.svelte";
+  import NetworkMap from "../../system/renderers/NetworkMap.svelte";
+  import StopMap from "./StopMap.svelte";
+  import StopRecord from "../../system/renderers/StopRecord.svelte";
+  import DayTypePicker from "../../system/renderers/DayTypePicker.svelte";
+  import HourWindowPicker from "../../system/primitives/HourWindowPicker.svelte";
+  import ServiceKeys from "./ServiceKeys.svelte";
+  import FleetPanel from "../../system/renderers/FleetPanel.svelte";
+  import NewRouteFlow from "./NewRouteFlow.svelte";
+  import TripList from "../../system/renderers/TripList.svelte";
+  import PlanScore from "../../system/renderers/PlanScore.svelte";
+  import FrequencyGrid from "../../system/renderers/FrequencyGrid.svelte";
+  import RouteHeader from "../../system/renderers/RouteHeader.svelte";
+  import DirectionToggle from "../../system/renderers/DirectionToggle.svelte";
+  import StringLine from "../../system/renderers/StringLine.svelte";
+  import TimetableGrid from "../../system/renderers/TimetableGrid.svelte";
+  import RunTimes from "../../system/renderers/RunTimes.svelte";
+  import HourGaps from "../../system/renderers/HourGaps.svelte";
+  import GesturePanel from "../../system/renderers/GesturePanel.svelte";
+  import ChangeLedger from "../../system/renderers/ChangeLedger.svelte";
+  import HubMatrix from "../../system/renderers/HubMatrix.svelte";
+  import NearMisses from "../../system/renderers/NearMisses.svelte";
+  import StopWaits from "../../system/renderers/StopWaits.svelte";
+  import Readiness from "../../system/renderers/Readiness.svelte";
+  import PickList from "./PickList.svelte";
+  import PickTimeline from "../../system/renderers/PickTimeline.svelte";
+  import Combobox from "../../system/primitives/Combobox.svelte";
+  import Unavailable from "../../system/renderers/Unavailable.svelte";
   import { today } from "../kit";
 
   // A published pick cannot change. It forks.

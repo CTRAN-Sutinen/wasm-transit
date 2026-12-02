@@ -1,4 +1,4 @@
-import "../base.css";
+import "../../system/tokens.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { mount } from "svelte";
 import Shell from "./Shell.svelte";

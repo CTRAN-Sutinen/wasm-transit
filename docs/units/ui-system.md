@@ -1,19 +1,19 @@
 # One UI system for the generated UIs
 
-The generated UIs share one visual and interaction system in four
-layers: tokens, primitives, answer renderers, and shells. A layer uses
-only the layers above it. A host only maps declared answers to state
-(`docs/architecture/generated-uis.md`, "The answers"), so the Svelte
-code becomes renderers. This unit makes those
-renderers one system, so the same answer looks and behaves the same in
+The generated UIs share one visual and interaction system: tokens,
+primitives, renderers, the frame, and shells, laid out in
+`web/src/system/` (`docs/architecture/web.md`, "The UI system"). A
+host only maps declared answers to state
+(`docs/architecture/generated-uis.md`, "The answers"). This unit
+finishes the system, so the same answer looks and behaves the same in
 every UI that shows it. Each UI still builds its own copy and is
 deployed on its own.
 
 ## What is true today
 
-Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
+Measured 2026-12-02 with carto (import edges) and rg over `web/src`:
 
-- **The tokens are colors and one face.** `web/src/uis/base.css`
+- **The tokens are colors and one face.** `web/src/system/tokens.css`
   defines 39 color tokens on the agency's blue, grey, black, and white:
   the neutrals, the accent, the states with their soft fills, the
   freshness states, `--highlight`, eight chart series, and the dark
@@ -33,26 +33,28 @@ Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
     The rest are tokens not yet used: the maps' orange marks the
     picked item (`--highlight`), and their blue is a second meaning
     that collides with the blue accent.
-- **Few primitives are shared.** `web/src/components/primitives/` holds
-  9 files. `Unavailable` has 7 importers and `Combobox` 6. `Toggle`,
-  `Tablist`, `DayTypePicker`, and `HourWindowPicker` have 1 each.
-  `web/src/components/forms.css` (190 lines) styles controls outside
-  the primitives, and 6 files import it.
-- **Most components serve one UI.** Of the 78 files directly in
-  `web/src/components/`, 54 have one importer and 2 have none. 6 have
-  three or more.
+- **The primitives are few.** `web/src/system/primitives/` holds
+  Combobox, TaskFrame, Tablist, Toggle, HourWindowPicker,
+  AttachmentThumbs, and `roving.ts`. There is no button, field, table,
+  badge, or dialog primitive. `forms.css` (190 lines) styles controls
+  outside the primitives, and 6 files import it.
+- **The renderers are sorted, not merged.** `web/src/system/renderers/`
+  holds 57 renderers, and 22 parts live in their UI's folder. Three
+  pairs draw the same answer type: DirectionToggle and DirectionTabs
+  (`DirectionGroup`), RiderBoard and StopArrivals (`StopBoard`), and
+  RouteList and RouteStopSearch (`EntityRow`).
 - **Freshness has no shared look.** Each component decides how a live,
   scheduled, stale, or unavailable answer looks, though a page never
   shows an old answer as current (`docs/architecture/README.md`).
 
 ## Scope, in order
 
-1. **Tokens.** `base.css` gains scales for type (about 5 steps),
+1. **Tokens.** `tokens.css` gains scales for type (about 5 steps),
    space, radius (3), elevation, z-index, and motion durations. The
    dark values are written once. A route badge's fallback pair gets a
    token. The colors and the freshness tokens exist; the components
-   move to them in step 3. A raw hex value stays only where it is data (a feed's route
-   color, a status palette keyed by data).
+   move to them in step 3. A raw hex value stays only where it is
+   data (a feed's route color, a status palette keyed by data).
 2. **Profiles.** A UI names one profile in its `ui.json`. A profile
    describes how the UI is used, not only its size, along six axes:
    - **distance:** across a room, at arm's length on a phone, or at a
@@ -98,17 +100,12 @@ Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
    combobox, toggle, tab list, table, badge, dialog, and the panel
    (`TaskFrame`). Each owns its styles and its accessibility
    (`roving.ts`, focus, reduced motion). `forms.css` folds into the
-   primitives that it styles. The components move to tokens and
-   primitives in this step, one UI at a time.
-4. **Answer renderers.** A page binds each declared answer
-   (`web/src/uis/<id>/ui.json`, `answers`) to its state. A renderer takes one answer type from the generated TS bindings
-   (`web/src/types/`) and draws it: a departure list, a day profile, a
-   coverage layer, an unavailable notice. It is keyed to the answer,
-   not to a UI. The panels that serve one UI become renderers, or move
-   into that UI's folder (`web/src/uis/<id>/`) as part of its shell.
-5. **Docs.** `docs/architecture/web.md` describes the four layers and
-   where each lives. `docs/CONVENTIONS.md` states the rules for using
-   the tokens and primitives.
+   primitives that it styles. The renderers and the UI parts move to
+   tokens and primitives in this step, one UI at a time.
+4. **One renderer for each answer type.** The three pairs above merge,
+   so a UI that shows an answer type uses the one renderer for it.
+5. **Docs.** `docs/CONVENTIONS.md` states the rules for using the
+   tokens, the profiles, and the primitives.
 
 ## Constraints
 
@@ -133,14 +130,12 @@ Measured 2026-12-01 with carto (import edges) and rg over `web/src`:
 
 ## Done when
 
-- `base.css` defines the scales of step 1 and writes the dark values
+- `tokens.css` defines the scales of step 1 and writes the dark values
   once.
 - Each UI's `ui.json` names its profile, and each profile's token
   values and variants are defined once.
 - rg finds no font size, radius, or padding value in a `.svelte` file
   that is not a token, and no hex color other than data.
-- Each component in `web/src/components/` is a primitive or a
-  renderer. A component with one importer lives in that UI's folder.
 - Each UI that shows the same answer type uses the same renderer.
-- `docs/architecture/web.md` and `docs/CONVENTIONS.md` describe the
-  system, and `just check` passes.
+- `docs/CONVENTIONS.md` describes the tokens, the profiles, and the
+  primitives, and `just check` passes.

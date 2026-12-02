@@ -448,7 +448,11 @@ const request = declaredGraph(
     },
     hub_gaps: {
       visible: () => sc.stage === "route" && !!sc.stop,
-      clear: () => ((sc.gaps = null), (sc.connections = null), (sc.missed = null)),
+      clear: () => (
+        (sc.gaps = null),
+        (sc.connections = null),
+        (sc.missed = null)
+      ),
       apply: (a) => void (sc.gaps = a.gaps),
     },
     hub_connections: {
@@ -470,7 +474,11 @@ const request = declaredGraph(
         }),
     },
     health: {
-      clear: () => ((sc.issues = []), (sc.warnings = []), (healthWarnings = [])),
+      clear: () => (
+        (sc.issues = []),
+        (sc.warnings = []),
+        (healthWarnings = [])
+      ),
       // The authoring capability already answered a document that it authored, so the page does not register it in the network capability again.
       starved: () => {
         const doc = active();
@@ -1157,4 +1165,3 @@ async function published(): Promise<void> {
 export function label(input: string): string {
   return inputLabel(sc.inputs[input]);
 }
-

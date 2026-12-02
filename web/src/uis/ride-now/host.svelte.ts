@@ -269,8 +269,10 @@ const point = (p: Place | null) =>
       : { id: p.id, name: p.name }
     : null;
 
-const planning = (...modes: When["mode"][]) => () =>
-  !!trip && modes.includes(trip.when.mode);
+const planning =
+  (...modes: When["mode"][]) =>
+  () =>
+    !!trip && modes.includes(trip.when.mode);
 
 let tripProgress: TripProgress | null = null;
 
@@ -321,7 +323,8 @@ const request = declaredGraph(
         ride.live = { live: day, summary: a.summary };
         // A picked bus that moved on to its next trip is followed onto it.
         const v = ride.vehicle;
-        const now = v && day.vehicles.find((x: { key: string }) => x.key === v.key);
+        const now =
+          v && day.vehicles.find((x: { key: string }) => x.key === v.key);
         if (v && now && (now.trip !== v.trip || now.route !== v.route)) {
           ride.vehicle = { key: v.key, trip: now.trip, route: now.route };
           touch("vehicle");
@@ -422,7 +425,8 @@ const request = declaredGraph(
       snapshots.trips || snapshots.vehicles || snapshots.alerts ? true : null,
     queryText: () => ride.query?.text.trim() || null,
     near: () => ride.near,
-    nearPoint: () => (ride.near ? { lat: ride.near.lat, lon: ride.near.lon } : null),
+    nearPoint: () =>
+      ride.near ? { lat: ride.near.lat, lon: ride.near.lon } : null,
     stopId: () => ride.stop?.id ?? null,
     savedAny: () => (ride.saved.length ? true : null),
     focusRoute: () => ride.focusRoute,
