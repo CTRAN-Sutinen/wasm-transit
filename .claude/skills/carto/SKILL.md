@@ -50,6 +50,14 @@ empty answer, not an error.
 | What is the text of one function? | `carto query source <id>` |
 | What is this name's id? | `carto query search <name> --kind symbol --limit 5` |
 | Where is the risk (complexity times churn)? | `carto query hotspots` |
+| What does this change touch: tests to run, consumers, docs? | `carto plan --diff` or `carto plan <id>...` |
+
+`carto plan` answers for a change in one JSON object: `tests` (each
+group with the command that runs it), `consumers` (files that read or
+build the changed fields), `docs`, `copies`, `regenerate`, and `risk`
+(the inferred edges on the path). `--diff` takes the working tree, or
+`--diff <rev>`. An id is widened to its whole file. Its `docs` list
+comes from `references` edges, so read it with the caveat below.
 
 Which tests reach a symbol, which docs name it, and which files change
 together with a file. `coverage` follows calls transitively, so it
@@ -149,37 +157,21 @@ current state.
 
 ## Known gaps
 
-Last checked against cartograph 0.5.0 (a068846) on 2026-12-01, by
+Last checked against cartograph 0.6.0 (e29a0b8) on 2026-12-01, by
 comparing carto's callers with grep on a sample of functions. When you
 find a gap fixed, delete its line. When you find a new gap, add it
 with the commit that you checked. `carto version` prints the commit.
 
 - Go: none found.
-- Rust: a call inside a struct literal's field value has no edge
-  (`Response::RouteOverlap { overlaps: transit_analysis::route_overlap(..) }`):
-  39 of 40 sampled. Every capability wraps its library calls this way,
-  so `deps`, `impact`, and `coverage` stop at the library. `coverage`
-  of a library function misses the capability's dispatch tests: run
-  `cargo test -p cap-<id>` too.
-- TypeScript: a call through a re-export has no edge, for both
-  `export * from` and `export { f } from`. `web/src/engine.ts`
-  re-exports `src/core/engine.ts` with `export *`, so a page's `ask`,
-  `load`, and `keep` calls have no edge (354 unresolved sites in the
-  files that import it). Use grep for callers of anything in
-  `web/src/core/`.
-- Rust: a call through a glob re-export (`pub use m::*`) has no edge,
-  even by full path (`fixtures::ctran_2022_work_rules()`). A named
-  re-export (`pub use m::f`) and a glob import (`use m::*`) resolve.
+- Rust: a bare call through a glob import of a glob re-export has no
+  edge. `fixtures` has `pub use work_rules::*`, so
+  `ctran_2022_work_rules()` after `use fixtures::*` is missed (in
+  `crates/fixtures/tests/work_rules_fixture_test.rs`), while
+  `fixtures::ctran_2022_work_rules()` resolves.
 - Rust: a call in a `proptest!` parameter strategy (`a in lat()`) has
   no edge, and is not counted in `unresolved_sites`.
-- Field reads (regression in a068846): 57% of all edges are `reads`
-  edges that are `inferred` with reason `field-name-ambiguous`. They
-  match a field by its name alone, so `RouteStats::name` has 302
-  "readers", among them Go files and e2e specs that cannot read a Rust
-  field. A query that walks edges spreads through them: `impact` from
-  that field reaches 2,160 nodes, and `suggest` reaches the whole
-  graph (14,699). Pass `--type calls,constructs` to `impact` and
-  `deps`, and read a `reads` edge only when it is `certain` or
-  `field-type-match`. Ignore `suggest`'s `wide-blast-radius` line.
 - Svelte: a call in markup has an edge from the `.svelte` file, not
   from a function in it.
+- `plan`: a Node test inside a crate directory gets a cargo command
+  (`crates/cap-abi/independence.test.mjs` gets
+  `cargo test -p cap-abi <label>`). Run it with `node --test`.

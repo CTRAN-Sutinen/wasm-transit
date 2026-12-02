@@ -84,6 +84,11 @@ recipe for the first time. Build and test through the recipes.
   a unit is done, not for each change.
 - `node tools/caps-run.mjs` is the agent runner. `node tools/ui-shot.mjs
   <ui>` takes a screenshot of a UI with its status and page errors.
+- `carto` is the code graph. Ask it before you read across files: who
+  calls a function, what a change reaches, which tests and docs it
+  touches, and which files change with it. The `carto` skill
+  (`.claude/skills/carto/SKILL.md`) has the setup, what to trust, and
+  the known gaps. If carto is not installed, use grep.
 
 just, cargo, go, node, and pmtiles are on the PATH, and
 `rust-toolchain.toml` pins Rust. Installs are the user's job. cargo,
