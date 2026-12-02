@@ -27,22 +27,24 @@ import {
   type DocRecord,
 } from "../../documents.svelte";
 import {
-  answerGraph,
+  declaredGraph,
   applyBuild,
   askOracle,
   buildWaiting,
   clockEvery,
   clockLabelAt,
   inputGraph,
+  importZip,
+  liveFeedReader,
+  NO_NETWORK,
   inputLabel,
   installApp,
   nowSecs,
-  previousDay,
-  readFeed,
   readHead,
   readLiveFeeds,
   setAgencyZone,
   today,
+  type Declared,
   type FrameState,
   type InputDeclaration,
   type InputState,
@@ -53,9 +55,6 @@ import descriptor from "./ui.json";
 
 // Each document registers once in the page's one linked module.
 assemble("ride-now");
-import type { DirectWalk } from "../../types/DirectWalk";
-import type { End } from "../../types/End";
-import type { PointWalk } from "../../types/PointWalk";
 import type { Boundary } from "../../types/Boundary";
 import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
 import type { DirectoryStop } from "../../types/cap_directory/DirectoryStop";
@@ -95,11 +94,6 @@ export type When = {
 };
 
 const POLL_MS = 30_000;
-const BOARD_ROWS = 10;
-const CARD_ROWS = 3;
-const NEARBY = 5;
-const FOUND = 25;
-const MAX_LEGS = 4;
 // localStorage keys that an older build used. The values move into the document store once, then the keys are removed.
 const URLS_KEY = "ride-now:live-urls";
 const RECENT_KEY = "ride-now:recent";
@@ -226,10 +220,8 @@ const snapshots = {
 };
 let streets: Doc | null = null;
 let walks: Doc | null = null;
-let nearWalks: PointWalk[] | null = null;
 /// The ends and the time are fixed when asked. A "now" plan asks again on every poll.
 let trip: { from: Place; to: Place; date: string; when: When } | null = null;
-let planEnds: { from: End; to: End; direct: DirectWalk | null } | null = null;
 
 type Live = { live: LiveDay; summary: LiveSummary };
 
@@ -256,50 +248,6 @@ function herePlace(): Place | null {
     : null;
 }
 
-async function accessFrom(
-  p: Place,
-  to: Place | null,
-): Promise<{ walks: PointWalk[]; direct: DirectWalk | null } | null> {
-  if (
-    !network ||
-    !streets ||
-    p.lat == null ||
-    p.lon == null ||
-    !(await available("streets"))
-  )
-    return null;
-  const point = { lat: p.lat, lon: p.lon };
-  const target =
-    to?.lat != null && to.lon != null ? { lat: to.lat, lon: to.lon } : null;
-  const { walks, direct } = await ask("streets", "access", {
-    streets_hash: streets,
-    network_hash: network,
-    point,
-    to: target,
-    speed_mps: null,
-    max_walk_secs: null,
-  });
-  return { walks, direct };
-}
-
-async function routerEnds(
-  from: Place,
-  to: Place,
-): Promise<{ from: End; to: End; direct: DirectWalk | null }> {
-  const end = async (p: Place, other: Place | null) => {
-    if (!p.point) return { end: p.id as End, direct: null };
-    const access = await accessFrom(p, other?.point ? other : null);
-    if (!access)
-      throw new Error("planning from a point needs the published streets");
-    return {
-      end: { id: p.id, name: p.name, walks: access.walks } as End,
-      direct: access.direct,
-    };
-  };
-  const [f, t] = [await end(from, to), await end(to, null)];
-  return { from: f.end, to: t.end, direct: f.direct };
-}
-
 export function off(frame: string): boolean {
   return ride.frames[frame]?.kind === "unassembled";
 }
@@ -314,63 +262,30 @@ function fail(e: unknown): void {
   console.error(e);
 }
 
-async function stopBoard(stopId: string, rows: number): Promise<StopBoard> {
-  const answer = await ask("board", "stop_board", {
-    network_hash: network!,
-    edits_hash: edits ?? undefined,
-    stop_id: stopId,
-    date: today(),
-    from_secs: nowSecs(),
-    // The previous date's after-midnight trips still leaving.
-    previous: previousDay(),
-    limit: rows,
-    live_hash: live ?? undefined,
-  });
-  return answer.board;
-}
+const point = (p: Place | null) =>
+  p
+    ? p.point && p.lat != null && p.lon != null
+      ? { id: p.id, name: p.name, point: { lat: p.lat, lon: p.lon } }
+      : { id: p.id, name: p.name }
+    : null;
 
-const request = answerGraph(
-  [
-    {
-      id: "directory.stops+routes",
-      frame: "RideMap",
-      needs: ["network"],
-      caps: ["directory"],
-      run: async () => {
-        if (!network) return;
-        ride.stops = (
-          await ask("directory", "stops", {
-            network_hash: network,
-            limit: null,
-          })
-        ).stops;
-        ride.routes = (
-          await ask("directory", "routes", { network_hash: network })
-        ).routes;
-      },
-    },
-    {
-      id: "directory.stops?query",
-      frame: "PlaceSearch",
-      needs: ["network", "query"],
-      caps: ["directory"],
+const planning = (...modes: When["mode"][]) => () =>
+  !!trip && modes.includes(trip.when.mode);
+
+let tripProgress: TripProgress | null = null;
+
+const request = declaredGraph(
+  descriptor.answers as Declared,
+  {
+    stops: { apply: (a) => void (ride.stops = a.stops) },
+    routes: { apply: (a) => void (ride.routes = a.routes) },
+    found: {
       clear: () => (ride.found = null),
-      run: async () => {
-        const q = ride.query;
-        if (!network || !q || !q.text.trim()) {
-          ride.found = null;
-          return;
-        }
-        const text = q.text.trim();
-        const { stops } = await ask("directory", "stops", {
-          network_hash: network,
-          limit: FOUND,
-          query: text,
-        });
+      apply: (a, _, args) => {
         ride.found = {
-          field: q.field,
-          text,
-          places: stops.map((s) => ({
+          field: ride.query?.field ?? "search",
+          text: args.query as string,
+          places: a.stops.map((s: DirectoryStop) => ({
             id: s.stop_id,
             name: s.name,
             lat: s.lat,
@@ -379,43 +294,11 @@ const request = answerGraph(
         };
       },
     },
-    {
-      id: "streets.access[near]",
-      // An input to the list, not a frame. Without the streets the list orders by distance.
-      frame: "",
-      needs: ["network", "streets", "near"],
-      run: async () => {
-        const near = ride.near;
-        nearWalks = near
-          ? ((
-              await accessFrom(
-                { id: "", name: "", lat: near.lat, lon: near.lon },
-                null,
-              )
-            )?.walks ?? null)
-          : null;
-      },
-    },
-    {
-      id: "directory.stops_near",
-      frame: "NearbyList",
-      needs: ["network", "near", "streets.access[near]"],
-      caps: ["directory"],
+    near_access: {},
+    nearby: {
       clear: () => (ride.nearby = null),
-      run: async () => {
-        const near = ride.near;
-        if (!network || !near) {
-          ride.nearby = null;
-          return;
-        }
-        const { stops } = await ask("directory", "stops_near", {
-          network_hash: network,
-          lat: near.lat,
-          lon: near.lon,
-          limit: NEARBY,
-          walks: nearWalks ?? undefined,
-        });
-        ride.nearby = stops.map((s) => ({
+      apply: (a) => {
+        ride.nearby = a.stops.map((s: DirectoryStop & Place) => ({
           id: s.stop_id,
           name: s.name,
           lat: s.lat,
@@ -425,62 +308,37 @@ const request = answerGraph(
         }));
       },
     },
-    {
-      id: "rt.live",
-      frame: "LiveFeeds",
-      needs: ["network", "snapshot"],
-      caps: ["rt"],
+    rt_live: {
       clear: () => {
         live = null;
         ride.live = null;
       },
-      run: async (touch) => {
-        const { trips, vehicles, alerts } = snapshots;
-        if (!network || !boundary || (!trips && !vehicles && !alerts)) {
-          live = null;
-          ride.live = null;
-          return;
-        }
-        const answer = await ask("rt", "live", {
-          network_hash: network,
-          boundary_hash: boundary,
-          rt_hash: trips ?? undefined,
-          vp_hash: vehicles ?? undefined,
-          alerts_hash: alerts ?? undefined,
-        });
-        // The page reads the document's vehicles and alerts. The board and the router read the same document by hash, because rt created it in the linked module.
-        const day = answer.live;
+      // The page reads the document's vehicles and alerts. The board and the router read the same document by hash, because rt created it in the linked module.
+      apply: (a, touch) => {
+        const day = a.live;
         if (!day) throw new Error("the live answer carries no document");
-        live = produced("live", day, "rt", answer.live_hash);
-        ride.live = { live: day, summary: answer.summary };
+        live = produced("live", day, "rt", a.live_hash);
+        ride.live = { live: day, summary: a.summary };
         // A picked bus that moved on to its next trip is followed onto it.
         const v = ride.vehicle;
-        const now = v && day.vehicles.find((x) => x.key === v.key);
+        const now = v && day.vehicles.find((x: { key: string }) => x.key === v.key);
         if (v && now && (now.trip !== v.trip || now.route !== v.route)) {
           ride.vehicle = { key: v.key, trip: now.trip, route: now.route };
           touch("vehicle");
         }
       },
     },
-    {
-      id: "board.stop_board",
-      frame: "RiderBoard",
-      needs: ["network", "edits", "rt.live", "stop", "clock", "view"],
+    stop_board: {
       visible: () => ride.view === "stop",
-      caps: ["board"],
       clear: () => (ride.board = null),
-      run: async (touch) => {
-        const stop = ride.stop;
-        if (!network || !stop) {
-          ride.board = null;
-          return;
-        }
-        ride.board = await stopBoard(stop.id, BOARD_ROWS);
+      apply: (a, touch) => {
+        ride.board = a.board;
         const d = ride.departure;
         if (
           d &&
-          !ride.board.rows.some(
-            (r) => r.trip === d.trip && r.start_secs === d.start_secs,
+          !a.board.rows.some(
+            (r: { trip: string; start_secs: number }) =>
+              r.trip === d.trip && r.start_secs === d.start_secs,
           )
         ) {
           ride.departure = null;
@@ -488,227 +346,108 @@ const request = answerGraph(
         }
       },
     },
-    {
-      id: "board.stop_board[nearby]",
-      frame: "NearbyBoards",
-      needs: [
-        "network",
-        "edits",
-        "rt.live",
-        "directory.stops_near",
-        "clock",
-        "view",
-      ],
+    nearby_boards: {
       visible: () => ride.view === "home",
-      caps: ["board"],
       clear: () => (ride.nearbyBoards = {}),
-      run: async () => {
-        if (!network || !ride.nearby) {
-          ride.nearbyBoards = {};
-          return;
-        }
-        const boards: Record<string, StopBoard | null> = {};
-        for (const place of ride.nearby) {
-          try {
-            boards[place.id] = await stopBoard(place.id, CARD_ROWS);
-          } catch (e) {
-            console.error(e);
-            boards[place.id] = null;
-          }
-        }
-        ride.nearbyBoards = boards;
+      apply: (a) => {
+        ride.nearbyBoards = Object.fromEntries(
+          a.stops.map((r: { id: string; board: StopBoard }) => [r.id, r.board]),
+        );
       },
     },
-    {
-      id: "board.watchlist_board",
-      frame: "SavedList",
-      needs: ["network", "edits", "rt.live", "saved", "clock", "view"],
+    saved_boards: {
       visible: () => ride.view === "home",
-      caps: ["board"],
       clear: () => (ride.savedBoards = null),
+      apply: (a) => void (ride.savedBoards = a.stops),
+    },
+    focus_route: {
       run: async () => {
-        if (!network || !watchlist || ride.saved.length === 0) {
-          ride.savedBoards = null;
-          return;
-        }
-        const answer = await ask("board", "watchlist_board", {
-          watchlist_hash: watchlist,
-          network_hash: network,
-          edits_hash: edits ?? undefined,
-          date: today(),
-          from_secs: nowSecs(),
-          previous: previousDay(),
-          limit: CARD_ROWS,
-          live_hash: live ?? undefined,
-        });
-        ride.savedBoards = answer.stops;
+        ride.focusRoute = focusRoute();
       },
     },
-    {
-      id: "directory.focus",
-      frame: "RideMap",
-      needs: ["network", "departure", "route", "vehicle", "view"],
-      caps: ["directory"],
+    route_focus: {
       clear: () => (ride.routeFocus = null),
-      run: async () => {
-        const route = focusRoute();
-        ride.focusRoute = route;
-        if (!network || !route) {
-          ride.routeFocus = null;
-          return;
-        }
-        ride.routeFocus = (
-          await ask("directory", "focus", {
-            network_hash: network,
-            kind: "route",
-            id: route,
-          })
-        ).focus;
-      },
+      apply: (a) => void (ride.routeFocus = a.focus),
     },
-    {
-      id: "directory.entities[route]",
-      frame: "RouteList",
-      needs: ["network", "routeQuery", "view"],
+    route_rows: {
       visible: () => ride.view === "routes",
-      caps: ["directory"],
       clear: () => (ride.routeRows = null),
-      run: async () => {
-        if (!network) {
-          ride.routeRows = null;
-          return;
-        }
-        const query = ride.routeQuery.trim();
-        ride.routeRows = (
-          await ask("directory", "entities", {
-            network_hash: network,
-            kind: "route",
-            query,
-          })
-        ).rows;
-      },
+      apply: (a) => void (ride.routeRows = a.rows),
     },
-    {
-      id: "directory.route_detail",
-      frame: "RouteView",
-      needs: ["network", "route", "view"],
+    route_info: {
       visible: () => ride.view === "route",
-      caps: ["directory"],
       clear: () => (ride.routeInfo = null),
-      run: async () => {
-        const route = ride.route;
-        if (!network || !route) {
-          ride.routeInfo = null;
-          return;
-        }
-        ride.routeInfo = {
-          detail: (
-            await ask("directory", "route_detail", {
-              network_hash: network,
-              route_id: route,
-            })
-          ).detail,
-        };
-      },
+      apply: (a) => void (ride.routeInfo = { detail: a.detail }),
     },
-    {
-      id: "rt.trip_progress+directory.stops_by_ids",
-      frame: "BusView",
-      needs: ["network", "snapshot", "vehicle", "view"],
+    trip_progress: {
       visible: () => ride.view === "bus",
-      caps: ["rt"],
-      run: async () => {
-        const v = ride.vehicle;
-        if (!network || !boundary || !v?.trip || !snapshots.trips) {
-          ride.progress = v ? { progress: null, names: [] } : null;
-          return;
-        }
-        const { progress } = await ask("rt", "trip_progress", {
-          network_hash: network,
-          boundary_hash: boundary,
-          rt_hash: snapshots.trips,
-          trip_id: v.trip,
-        });
-        let names: DirectoryStop[] = [];
-        if (progress && (await available("directory"))) {
-          const ids = progress.stops.map((s) => s.stop_id);
-          names = (
-            await ask("directory", "stops_by_ids", {
-              network_hash: network,
-              ids,
-            })
-          ).stops;
-        }
-        ride.progress = { progress, names };
-      },
+      starved: () =>
+        (ride.progress = ride.vehicle ? { progress: null, names: [] } : null),
+      apply: (a) => void (tripProgress = a.progress),
     },
-    {
-      id: "router.plan",
-      frame: "TripPlan",
-      needs: ["network", "edits", "rt.live", "trip", "streets", "walks"],
-      caps: ["router"],
-      // The panel says it could not plan. It never says there are no trips.
+    // The progress and its stop names land together.
+    trip_names: {
+      visible: () => ride.view === "bus",
+      starved: () => (ride.progress = { progress: tripProgress, names: [] }),
+      apply: (a) =>
+        void (ride.progress = { progress: tripProgress, names: a.stops }),
+    },
+    ends: {
       clear: () => (ride.plan = null),
-      run: async () => {
-        if (!network || !trip) {
-          ride.plan = null;
-          return;
-        }
-        const t = trip;
-        const ends = await routerEnds(t.from, t.to);
-        planEnds = ends;
-        const common = {
-          network_hash: network,
-          edits_hash: edits,
-          from: ends.from,
-          to: ends.to,
-          date: t.date,
-          max_legs: MAX_LEGS,
-          live_hash: live,
-          walks_hash: walks,
-          direct: ends.direct,
-        };
-        if (t.when.mode === "now" || t.when.mode === "depart") {
-          const { active, notice } = await ask("router", "plan_compare", {
-            ...common,
-            depart_secs: t.when.secs ?? nowSecs(),
-          });
-          ride.plan = { itinerary: active, notice: notice?.text ?? null };
-        } else {
-          const deadline = t.when.mode === "arrive" ? t.when.secs : null;
-          const { itinerary } = await ask("router", "plan_arrive_by", {
-            ...common,
-            arrive_by_secs: deadline,
-          });
-          ride.plan = { itinerary, notice: null };
-        }
+    },
+    plan_depart: {
+      visible: planning("now", "depart"),
+      // The panel says it could not plan. It never says there are no trips.
+      clear: () => {
+        if (planning("now", "depart")()) ride.plan = null;
+      },
+      apply: (a) => {
+        ride.plan = { itinerary: a.active, notice: a.notice?.text ?? null };
       },
     },
-    {
-      id: "router.itinerary_paths",
-      frame: "RideMap",
-      needs: ["router.plan"],
-      caps: ["router"],
+    plan_arrive: {
+      visible: planning("arrive", "last"),
+      clear: () => {
+        if (planning("arrive", "last")()) ride.plan = null;
+      },
+      apply: (a) => {
+        ride.plan = { itinerary: a.itinerary, notice: null };
+      },
+    },
+    paths: {
       clear: () => (ride.paths = null),
-      run: async () => {
-        const it = ride.plan?.itinerary;
-        if (!network || !it || !trip) {
-          ride.paths = null;
-          return;
-        }
-        const answer = await ask("router", "itinerary_paths", {
-          network_hash: network,
-          edits_hash: edits,
-          date: trip.date,
-          itinerary: it,
-          from: planEnds?.from ?? null,
-          to: planEnds?.to ?? null,
-          direct: planEnds?.direct ?? null,
-        });
-        ride.paths = answer.paths;
-      },
+      apply: (a) => void (ride.paths = a.paths),
     },
-  ],
+  },
+  {
+    network: () => network,
+    boundary: () => boundary,
+    edits: () => edits,
+    live: () => live,
+    watchlist: () => watchlist,
+    streets: () => streets,
+    walks: () => walks,
+    trips: () => snapshots.trips,
+    vehicles: () => snapshots.vehicles,
+    alerts: () => snapshots.alerts,
+    snapshots: () =>
+      snapshots.trips || snapshots.vehicles || snapshots.alerts ? true : null,
+    queryText: () => ride.query?.text.trim() || null,
+    near: () => ride.near,
+    nearPoint: () => (ride.near ? { lat: ride.near.lat, lon: ride.near.lon } : null),
+    stopId: () => ride.stop?.id ?? null,
+    savedAny: () => (ride.saved.length ? true : null),
+    focusRoute: () => ride.focusRoute,
+    route: () => ride.route,
+    routeText: () => ride.routeQuery.trim() || null,
+    vehicleTrip: () => ride.vehicle?.trip ?? null,
+    fromPlace: () => (trip ? point(trip.from) : null),
+    toPlace: () => (trip ? point(trip.to) : null),
+    tripDate: () => trip?.date ?? null,
+    departSecs: () => trip?.when.secs ?? nowSecs(),
+    deadline: () => (trip?.when.mode === "arrive" ? trip.when.secs : null),
+    itinerary: () => ride.plan?.itinerary ?? null,
+  },
   ride.frames,
   fail,
   ride.inputs,
@@ -751,20 +490,6 @@ function release(): Promise<void> {
     walks,
     watchlist,
   ]);
-}
-
-/// A feed that does not answer drops its snapshot, so answers read the schedule and say so. A stale prediction never shows as live.
-function liveFeed(kind: keyof typeof snapshots): Reader<Doc> {
-  return {
-    read: async ({ signal }) => {
-      const url = ride.urls[kind];
-      if (!url || !(await available("rt"))) return null;
-      const snapshot = new Doc("rt", { bytes: await readFeed(url, signal) });
-      const { hash } = await load("rt", snapshot);
-      return { value: snapshot, key: hash };
-    },
-    adopt: (snapshot) => void (snapshots[kind] = snapshot),
-  };
 }
 
 const readers: Record<string, Reader<any>> = {
@@ -888,9 +613,18 @@ const readers: Record<string, Reader<any>> = {
       await release();
     },
   },
-  trips: liveFeed("trips"),
-  vehicles: liveFeed("vehicles"),
-  alerts: liveFeed("alerts"),
+  trips: liveFeedReader(
+    () => ride.urls.trips,
+    (snapshot) => void (snapshots.trips = snapshot),
+  ),
+  vehicles: liveFeedReader(
+    () => ride.urls.vehicles,
+    (snapshot) => void (snapshots.vehicles = snapshot),
+  ),
+  alerts: liveFeedReader(
+    () => ride.urls.alerts,
+    (snapshot) => void (snapshots.alerts = snapshot),
+  ),
 };
 
 const inputs = inputGraph(
@@ -983,26 +717,12 @@ export async function loadFeedBytes(
   ride.busy = true;
   ride.status = `Loading ${label}…`;
   try {
-    // This is the only time that the page assembles the network module.
-    if (!(await available("network"))) {
-      ride.status =
-        "The network capability is unavailable — a GTFS zip cannot be imported without it.";
+    const got = await importZip(bytes);
+    if (!got) {
+      ride.status = NO_NETWORK;
       return;
     }
-    const imported = await ask("network", "import", {
-      feed_hash: new Doc("feed", { bytes }),
-    });
-    setAgencyZone(imported.timezone);
-    byHand = {
-      network: produced(
-        "network",
-        imported.network,
-        "network",
-        imported.network_hash,
-      ),
-      boundary: new Doc<Boundary>("boundary", { value: imported.boundary }),
-      pin: `zip:${imported.network_hash}`,
-    };
+    byHand = got;
     ride.status = "";
     await inputs.read("network", "edits");
   } catch (e) {

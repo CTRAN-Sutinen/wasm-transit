@@ -30,6 +30,7 @@ Each row has:
 - `id`: the members joined with " + ", for example "1-WKDY + 1-WKDY/30".
 - `members`: the types in the combination, sorted. Only types that carry trips are members, because a type with no trips runs no service.
 - `dates`: every date the combination holds on.
+- `day`: the earliest of `dates`. Every date a combination holds runs exactly its members, so a date-scoped question about the combination asks on `day`.
 - `spans`: those dates folded into runs. A new span starts where the next date is more than seven days after the one before. Each span has start, end, and days.
 - the members' pooled numbers: trips, routes, stops, revenue hours, and revenue miles.
 
@@ -179,7 +180,7 @@ The op walks the combinations in this order: most in-period dates first, then fi
 
 A combination with no date in the period is left out.
 
-Each type has `weekdays` (Monday first) and `groups`. Each group has `id`, `members`, `dates` (in the period), `spans`, and `weekdays`.
+Each type has `weekdays` (Monday first) and `groups`. Each group has `id`, `members`, `day` (the earliest of `dates`, as in `service_groups`), `dates` (in the period), `spans`, and `weekdays`.
 
 ## plan_compare
 

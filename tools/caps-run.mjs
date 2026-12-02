@@ -33,6 +33,17 @@
 //   caps-run kind [<tag>|<store kind>]  a kind's path through the code
 //                                       (tools/kind-trace.mjs), or a line
 //                                       for each kind
+//   caps-run ui <id> [--input NAME=VALUE]... [--session NAME] [--upstream URL|DIR]
+//          [--tz ZONE] [--full] [--print REF]...
+//                                       run a UI's declared answers
+//                                       (web/src/uis/<id>/ui.json, "answers")
+//                                       as a session: one step for each node,
+//                                       named by the node's id, so
+//                                       `$groups.groups.0.id` reaches a node's
+//                                       answer. VALUE is JSON, a result
+//                                       reference (`$network`), or a string. A
+//                                       node whose input is not given is
+//                                       listed as skipped, with what it lacks
 //   caps-run <capability> [--session NAME] [--upstream URL|DIR] [--full] [--print REF]...
 //          [--tz ZONE] [--cap ID] [--as NAME] [--load [N:|KIND:]FILE]...
 //          [--op '<json>|@FILE']... [--ask URL]... [--post URL REF]...
@@ -121,10 +132,12 @@
 // An unresolvable reference fails the session.
 //
 // The host owns the clock and reads it in the agency's zone, never the
-// machine's. The zone is --tz ZONE, or else the zone of the last
+// machine's. CAPS_RUN_NOW (an ISO time) pins the instant. The zone is --tz ZONE, or else the zone of the last
 // network the session saw (its operators' zone, or an import's
 // `timezone`). With no zone, $TODAY and $NOW_SECS fail.
 //   $TODAY             the agency's service date, "YYYY-MM-DD"
+//   $PREVIOUS_DAY      {from_secs, length_secs} of the previous service date
+//                      at the same instant (a board's after-midnight trips)
 //   $NOW_SECS          seconds from noon minus 12 h on that date (a
 //                      number; the seconds fields are u32). This is
 //                      web/src/clock.ts, the browser's own clock.

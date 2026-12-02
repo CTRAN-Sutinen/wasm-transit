@@ -50,3 +50,19 @@ test("an ask that is not a string literal fails", () => {
   assert.equal(problems.length, 1);
   assert.match(problems[0], /line 2 .*not a string literal/);
 });
+
+test("an op that the declared answers name needs no listing, and a listing of it fails", () => {
+  const answers = {
+    inputs: ["network"],
+    nodes: [{ id: "routes", frame: "F", op: "directory.routes", args: { network_hash: "$network" } }],
+  };
+  const source = `await ask("directory", "routes", {});`;
+  assert.deepEqual(checkUi({ ...base, ops: ["board.stop_board"], source, answers }), []);
+  const problems = checkUi({ ...base, ops: ["directory.routes"], source: "", answers });
+  assert.match(problems.join(), /declares; the declaration links it/);
+});
+
+test("a declaration that names no input fails", () => {
+  const answers = { inputs: [], nodes: [{ id: "x", frame: "", op: "directory.routes", args: { v: "$nope" } }] };
+  assert.match(checkUi({ ...base, source: "", answers }).join(), /names no input/);
+});

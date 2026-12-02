@@ -225,3 +225,91 @@ pub fn walks(
 ) -> Vec<Walk> {
     WalkGraph::new(streets).walks(stops, speed_mps, max_walk_secs)
 }
+
+/// An end of a plan before its walks are known: a stop (no `point`) or a spot
+/// off the network.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PlaceRef {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub point: Option<StreetPoint>,
+}
+
+/// The router's end (`crates/cap-router/OPS.md` "plan"): a stop id, or a place
+/// with its walks.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+#[serde(untagged)]
+pub enum RouteEnd {
+    Stop(String),
+    Place {
+        id: String,
+        name: String,
+        walks: Vec<PointWalk>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct Ends {
+    pub from: RouteEnd,
+    pub to: RouteEnd,
+    pub direct: Option<DirectWalk>,
+}
+
+pub fn ends_over(
+    graph: Option<&WalkGraph>,
+    from: &PlaceRef,
+    to: &PlaceRef,
+    stops: &[(String, f64, f64)],
+    speed_mps: f64,
+    max_walk_secs: u32,
+) -> Result<Ends, String> {
+    let end = |p: &PlaceRef| -> Result<RouteEnd, String> {
+        let Some(at) = p.point else {
+            return Ok(RouteEnd::Stop(p.id.clone()));
+        };
+        let graph = graph.ok_or("planning from a point needs the published streets")?;
+        Ok(RouteEnd::Place {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            walks: graph.walks_from(at.lat, at.lon, stops, speed_mps, max_walk_secs),
+        })
+    };
+    let (from_end, to_end) = (end(from)?, end(to)?);
+    let direct = match (graph, from.point, to.point) {
+        (Some(graph), Some(a), Some(b)) => {
+            let target = [(String::new(), b.lat, b.lon)];
+            graph
+                .walks_from(a.lat, a.lon, &target, speed_mps, max_walk_secs)
+                .pop()
+                .map(|walk| DirectWalk {
+                    walk_secs: walk.walk_secs,
+                    path: walk.path,
+                })
+        }
+        _ => None,
+    };
+    Ok(Ends {
+        from: from_end,
+        to: to_end,
+        direct,
+    })
+}
+
+pub fn ends(
+    streets: Option<&Streets>,
+    from: &PlaceRef,
+    to: &PlaceRef,
+    stops: &[(String, f64, f64)],
+    speed_mps: f64,
+    max_walk_secs: u32,
+) -> Result<Ends, String> {
+    let graph = streets.map(WalkGraph::new);
+    ends_over(graph.as_ref(), from, to, stops, speed_mps, max_walk_secs)
+}

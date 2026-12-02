@@ -45,6 +45,15 @@ pub fn examples() -> Vec<Example> {
         Example {
             bytes: None,
             kinds: vec![],
+            op: "ends",
+            loads: walk_loads(),
+            request: json!({ "op": "ends", "streets_hash": walking_hash, "network_hash": net.network_hash,
+                             "from": { "id": "@pin-from", "name": "Dropped pin", "point": { "lat": 45.5152, "lon": -73.5165 } },
+                             "to": { "id": "@pin-to", "name": "Dropped pin", "point": { "lat": 45.5148, "lon": -73.5135 } } }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
             op: "snap",
             loads: street_loads(),
             request: json!({ "op": "snap", "streets_hash": ctx.streets_hash, "lat": 45.5040, "lon": -73.5030 }),

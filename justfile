@@ -263,6 +263,10 @@ _host-tests:
     # The answer graph (web/src/uis/answers.ts): each node's state, and
     # a failure belonging to its frame alone.
     node --test web/src/uis/answers.test.mjs
+    # The declared answers (web/src/uis/declared.ts): a node is an op with
+    # plain references, and a page and `caps-run ui` read one declaration
+    # the same way.
+    node --test web/src/uis/declared.test.mjs
     # The inputs (web/src/uis/inputs.ts): one poll, a time limit on
     # every read, three outcomes (a document, none kept, failed since),
     # what the page keeps, an input's age, and Retry-After with a

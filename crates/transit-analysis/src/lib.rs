@@ -291,6 +291,7 @@ pub struct ServiceGroup {
     #[serde(flatten)]
     #[cfg_attr(feature = "bindings", ts(flatten))]
     pub combination: transit_network::ServiceCombination,
+    pub day: String,
     pub trips: u32,
     pub active_routes: u32,
     pub active_stops: u32,
@@ -329,6 +330,7 @@ pub fn service_groups(net: &Network) -> Vec<ServiceGroup> {
                 }
             }
             ServiceGroup {
+                day: combination.dates.iter().min().cloned().unwrap_or_default(),
                 combination,
                 trips,
                 active_routes: routes.len() as u32,

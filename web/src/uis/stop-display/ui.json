@@ -11,16 +11,7 @@
     "Has a route stopped running here today?",
     "Is there an alert or a detour at this stop?"
   ],
-  "ops": [
-    "plans.in_force",
-    "network.import",
-    "directory.routes",
-    "directory.stops",
-    "directory.stops_by_ids",
-    "rt.decode",
-    "rt.live",
-    "board.grouped_board"
-  ],
+  "ops": ["plans.in_force", "network.import", "rt.decode"],
   "components": [
     "DisplaySetup",
     "PlaceSearch",
@@ -112,5 +103,93 @@
   "session": "2026-10-29 08:53 PDT on C-TRAN (feed sha256:aa8dbc62…, import 2beddcb3…) with the live trip updates (160 trips, live bfb2259d…): caps-run grouped_board at Fisher's Landing TC (106, 10 groups pooled over its bays), Andresen & Van Mall Dr (2676, one route) and Van Mall Dr & 94th Ave (701, five routes) equals the browser's display in the center, route, and routes layouts at the same clock and snapshot. 2026-11-06 13:38 PST in the browser on C-TRAN (network c6847464…) with the live trip updates and service alerts (https://gtfs-rt.c-tran.com/Alerts, 15 alerts): Saint Johns 7900 Block (2095) shows its no-service alert for routes 025 and 078, 99th Street TC (110) route 19's construction delays, Van Mall TC (6137) route 72's detour; at 99th Street TC the 105X to Portland, done for the day, reads \"Next: Monday 5:27 am\" (its afternoon trips end there) and a Fisher's Landing TC (106) group \"Next: Monday 7:16 am\".",
   "offline": true,
   "spec": "web/e2e/ui-stop-display.spec.mjs",
-  "generated": "2026-10-29"
+  "generated": "2026-10-29",
+  "answers": {
+    "inputs": [
+      "network",
+      "boundary",
+      "edits",
+      "live",
+      "query",
+      "queryText",
+      "setup",
+      "stop",
+      "clock",
+      "snapshot",
+      "snapshots",
+      "trips",
+      "vehicles",
+      "alerts",
+      "withDocument"
+    ],
+    "derive": {
+      "live": "$rt_live.live_hash"
+    },
+    "nodes": [
+      {
+        "id": "routes",
+        "frame": "DisplayAlerts",
+        "needs": ["network"],
+        "op": "directory.routes",
+        "args": {
+          "network_hash": "$network"
+        }
+      },
+      {
+        "id": "found",
+        "frame": "DisplaySetup",
+        "needs": ["query", "setup"],
+        "op": "directory.stops",
+        "args": {
+          "network_hash": "$network",
+          "limit": 25,
+          "query": "$queryText"
+        }
+      },
+      {
+        "id": "stop_name",
+        "frame": "DisplayHeader",
+        "op": "directory.stops_by_ids",
+        "args": {
+          "network_hash": "$network",
+          "ids": ["$stop"]
+        }
+      },
+      {
+        "id": "link",
+        "frame": "",
+        "needs": ["network"]
+      },
+      {
+        "id": "rt_live",
+        "frame": "Live",
+        "needs": ["snapshot", "withDocument"],
+        "op": "rt.live",
+        "requires": ["boundary", "snapshots"],
+        "args": {
+          "network_hash": "$network",
+          "boundary_hash": "$boundary",
+          "rt_hash?": "$trips",
+          "vp_hash?": "$vehicles",
+          "alerts_hash?": "$alerts",
+          "with_document?": "$withDocument"
+        }
+      },
+      {
+        "id": "board",
+        "frame": "DisplayGroup",
+        "needs": ["edits", "rt_live", "clock"],
+        "op": "board.grouped_board",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "stop_id": "$stop",
+          "date": "$TODAY",
+          "from_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY",
+          "live_hash?": "$live"
+        }
+      }
+    ]
+  }
 }

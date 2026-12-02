@@ -5,7 +5,9 @@
 // with no error. This gate finds that at test time. It checks that:
 //
 // - Every `ask("cap", "op", …)` in the host names an op that `ui.json`
-//   lists, unless the op is a kernel op (every module answers those).
+//   lists, or that its declared `answers` name (those link on their own,
+//   so `ops` never lists one, and the declaration must hold together:
+//   web/src/uis/declared.ts `problems`), unless the op is a kernel op (every module answers those).
 //   The list is `ops` (linked into the UI's assembly) and
 //   `fetched_ops`: the ops of a capability the page fetches alone, only
 //   when the deployment serves it. gen-assemblies does not link those.
@@ -20,16 +22,26 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { problems as declaredProblems } from "../web/src/uis/declared.ts";
 
 const ASK = /(?<![\w.$])ask\(/g;
 const LITERAL_ASK = /^ask\(\s*"([a-z_]+)"\s*,\s*"([a-z_]+)"/;
 const CAP_CALL = /(?<![\w.$])(available|load|together)\(([^)]*)\)/g;
 
-export function checkUi({ id, source, ops, fetchedOps = [], kernelOps }) {
-  const listed = new Set([...ops, ...fetchedOps]);
-  const linked = new Set([...ops, ...fetchedOps].map((o) => o.split(".")[0]));
+export function checkUi({ id, source, ops, fetchedOps = [], kernelOps, answers }) {
+  const declaredOps = (answers?.nodes ?? []).map((n) => n.op).filter(Boolean);
+  const listed = new Set([...ops, ...declaredOps, ...fetchedOps]);
+  const linked = new Set([...ops, ...declaredOps, ...fetchedOps].map((o) => o.split(".")[0]));
   const kernel = new Set(kernelOps);
   const problems = [];
+  if (answers) {
+    for (const p of declaredProblems(answers)) problems.push(`${id}: ${p}`);
+    for (const op of ops) {
+      if (declaredOps.includes(op)) {
+        problems.push(`${id}: ops lists ${op}, which answers declares; the declaration links it`);
+      }
+    }
+  }
   for (const match of source.matchAll(ASK)) {
     const call = source.slice(match.index, match.index + 200);
     const literal = LITERAL_ASK.exec(call);
@@ -77,8 +89,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const dir = join(uis, entry.name);
     const descriptor = join(dir, "ui.json");
     if (!existsSync(descriptor)) continue;
-    const { ops = [], fetched_ops: fetchedOps = [] } = JSON.parse(readFileSync(descriptor, "utf8"));
-    problems.push(...checkUi({ id: entry.name, source: hostSource(dir), ops, fetchedOps, kernelOps }));
+    const { ops = [], fetched_ops: fetchedOps = [], answers } = JSON.parse(readFileSync(descriptor, "utf8"));
+    problems.push(...checkUi({ id: entry.name, source: hostSource(dir), ops, fetchedOps, kernelOps, answers }));
   }
   if (problems.length) {
     for (const p of problems) console.error(`UI OPS FAIL: ${p}`);

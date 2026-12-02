@@ -12,7 +12,10 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use serde_json::json;
 use transit_streets::geojson::import;
-use transit_streets::walking::{walks, walks_from, Walk, MAX_WALK_SECS, WALK_SPEED_MPS};
+use transit_streets::walking::{
+    ends, walks, walks_from, PlaceRef, RouteEnd, Walk, MAX_WALK_SECS, WALK_SPEED_MPS,
+};
+use transit_streets::StreetPoint;
 use transit_streets::Streets;
 
 const LAT0: f64 = 45.6;
@@ -435,4 +438,59 @@ fn a_walk_past_the_limit_is_no_walk() {
     assert_eq!(walks(&long, &stops, WALK_SPEED_MPS, 1_200).len(), 2);
     assert_eq!(MAX_WALK_SECS, 600);
     assert_eq!(WALK_SPEED_MPS, 1.3);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(128))]
+
+    /// An end that is not a point is its stop id. An end that is a point
+    /// walks as `walks_from` says, and keeps its id and name. The direct walk
+    /// is the first point's walk to the second, and exists only when both are
+    /// points (`crates/cap-streets/OPS.md` "ends").
+    #[test]
+    fn ends_follow_their_places(
+        (doc, stops, speed, max) in case(),
+        a in proptest::option::of(point()),
+        b in proptest::option::of(point()),
+    ) {
+        let place = |id: &str, p: Option<(f64, f64)>| PlaceRef {
+            id: id.into(),
+            name: format!("name of {id}"),
+            point: p.map(|(lat, lon)| StreetPoint { lat, lon }),
+        };
+        let (from, to) = (place("from", a), place("to", b));
+        let got = ends(Some(&doc), &from, &to, &stops, speed, max).expect("streets given");
+        let end = |p: &PlaceRef| match p.point {
+            None => RouteEnd::Stop(p.id.clone()),
+            Some(q) => RouteEnd::Place {
+                id: p.id.clone(),
+                name: p.name.clone(),
+                walks: walks_from(&doc, q.lat, q.lon, &stops, speed, max),
+            },
+        };
+        prop_assert_eq!(&got.from, &end(&from));
+        prop_assert_eq!(&got.to, &end(&to));
+        let direct = match (a, b) {
+            (Some((alat, alon)), Some((blat, blon))) => {
+                walks_from(&doc, alat, alon, &[(String::new(), blat, blon)], speed, max)
+                    .pop()
+                    .map(|w| (w.walk_secs, w.path))
+            }
+            _ => None,
+        };
+        prop_assert_eq!(got.direct.map(|d| (d.walk_secs, d.path)), direct);
+    }
+
+    /// A point with no streets to walk on is refused, and a plan between
+    /// stops needs none.
+    #[test]
+    fn a_point_needs_the_streets(a in point(), (_, stops, speed, max) in case()) {
+        let point = PlaceRef { id: "p".into(), name: "p".into(), point: Some(StreetPoint { lat: a.0, lon: a.1 }) };
+        let stop = PlaceRef { id: "S".into(), name: "S".into(), point: None };
+        prop_assert!(ends(None, &point, &stop, &stops, speed, max).is_err());
+        prop_assert!(ends(None, &stop, &point, &stops, speed, max).is_err());
+        let got = ends(None, &stop, &stop, &stops, speed, max).expect("no point");
+        prop_assert_eq!(got.from, RouteEnd::Stop("S".into()));
+        prop_assert!(got.direct.is_none());
+    }
 }

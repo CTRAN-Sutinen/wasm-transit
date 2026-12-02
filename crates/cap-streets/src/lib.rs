@@ -9,7 +9,7 @@ use std::sync::Arc;
 use cap_abi::kernel::{kind, STREET_GRAPH, WALK_GRAPH};
 use serde::{Deserialize, Serialize};
 use transit_streets::walking::{
-    DirectWalk, PointWalk, WalkGraph, WalkTable, MAX_WALK_SECS, WALK_SPEED_MPS,
+    DirectWalk, PlaceRef, PointWalk, RouteEnd, WalkGraph, WalkTable, MAX_WALK_SECS, WALK_SPEED_MPS,
 };
 use transit_streets::{
     StreetClass, StreetNetwork, StreetPoint, StreetPosition, StreetUse, Streets,
@@ -42,6 +42,17 @@ pub enum Request {
         point: StreetPoint,
         #[serde(default)]
         to: Option<StreetPoint>,
+        #[serde(default)]
+        speed_mps: Option<f64>,
+        #[serde(default)]
+        max_walk_secs: Option<u32>,
+    },
+    Ends {
+        #[serde(default)]
+        streets_hash: Option<String>,
+        network_hash: String,
+        from: PlaceRef,
+        to: PlaceRef,
         #[serde(default)]
         speed_mps: Option<f64>,
         #[serde(default)]
@@ -83,6 +94,11 @@ pub enum Response {
     },
     Access {
         walks: Vec<PointWalk>,
+        direct: Option<DirectWalk>,
+    },
+    Ends {
+        from: RouteEnd,
+        to: RouteEnd,
         direct: Option<DirectWalk>,
     },
     Snap {
@@ -190,6 +206,42 @@ fn access(
     Ok(Response::Access { walks, direct })
 }
 
+fn ends(
+    streets_hash: Option<&str>,
+    network_hash: &str,
+    from: &PlaceRef,
+    to: &PlaceRef,
+    speed_mps: Option<f64>,
+    max_walk_secs: Option<u32>,
+) -> Result<Response, cap_abi::Refusal> {
+    let (speed_mps, max_walk_secs) = pace(speed_mps, max_walk_secs)?;
+    for p in [from, to].into_iter().filter_map(|p| p.point) {
+        if !(p.lat.is_finite() && p.lon.is_finite() && p.lat.abs() <= 90.0 && p.lon.abs() <= 180.0)
+        {
+            return Err(format!("point ({}, {}) is not on the globe", p.lat, p.lon).into());
+        }
+    }
+    let points = from.point.is_some() || to.point.is_some();
+    let walking = match streets_hash {
+        Some(hash) if points => Some(walking(hash)?),
+        _ => None,
+    };
+    let stops = if points { network_stops(network_hash)? } else { Vec::new() };
+    let ends = transit_streets::walking::ends_over(
+        walking.as_deref(),
+        from,
+        to,
+        &stops,
+        speed_mps,
+        max_walk_secs,
+    )?;
+    Ok(Response::Ends {
+        from: ends.from,
+        to: ends.to,
+        direct: ends.direct,
+    })
+}
+
 fn import(bytes: &[u8]) -> Result<Response, cap_abi::Refusal> {
     let streets =
         transit_streets::geojson::import(bytes).map_err(|e| format!("street layer: {}", e.0))?;
@@ -225,6 +277,21 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             &network_hash,
             point,
             to,
+            speed_mps,
+            max_walk_secs,
+        ),
+        Request::Ends {
+            streets_hash,
+            network_hash,
+            from,
+            to,
+            speed_mps,
+            max_walk_secs,
+        } => ends(
+            streets_hash.as_deref(),
+            &network_hash,
+            &from,
+            &to,
             speed_mps,
             max_walk_secs,
         ),

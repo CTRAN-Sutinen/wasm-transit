@@ -430,10 +430,11 @@ with the user, after you read **Because**.
 - **Because:** the rider pages run on riders' own phones, and many are old. A polyfill is one more dependency to keep, and a fallback is a second code path that no one tests on the device that needs it. The Popover API does the same three things natively. It is Baseline since 2025-01-27, so it is newly available until mid-2027.
 - **Rejected:** Popover with a small fallback; Popover with a polyfill (`@oddbird/popover-polyfill`); a named browser floor.
 
-### A UI's flows are code, run by the answer graph (`src/uis/answers.ts`, `answerGraph` in `src/uis/kit.ts`, each `host.svelte.ts`)
-- **Holds:** a host declares its flows as `AnswerNode`s in TypeScript. The answer graph schedules them, and knows nothing about transit. A UI's layout is its `Shell.svelte`. Both ship with the UI's build. There is no flow or layout document.
-- **Because:** a node's body builds op arguments from host state. As data, that needs an expression language that the host interprets, which moves the host's code into a JSON dialect and takes no logic out of the host. A layout document would put product code into the agency's record. It would then need versions, migrations, a write path, and a second rollback beside the UI's own.
-- **Rejected:** flow maps as data in a UI manifest, interpreted by the engine; layouts as documents over a component catalog.
+### A UI's questions are data, run by the answer graph (`src/uis/declared.ts`, `src/uis/answers.ts`, each `ui.json`'s `answers`)
+- **Holds:** a UI declares its questions in `ui.json`: for each node, its capability and op, and arguments that are plain references (`$name.path`) to the host's inputs and to earlier answers. The runner (`declared.ts`) orders the nodes, calls each op through `ask`, and keeps each answer. The scheduler (`answers.ts`) knows nothing about transit. `caps-run ui <id>` runs the same declaration for an agent, so a page and an agent ask the same question. The host keeps what the person sees: which state an answer fills (`apply`), what clears it, when a frame shows, and the defaults of the controls.
+- **Because:** an argument that a host builds in code is a rule that `caps-run` and the Go server do not know. A reference names a value and decides nothing, so two runners evaluate it the same way.
+- **Rejected:** conditions, loops, and expressions in the declaration. They make a second, weaker programming language. A rule that changes an answer is an op (for example `streets.ends`, `board.stop_boards`). Layouts as documents over a component catalog.
+- **Pinned:** `web/src/uis/declared.test.mjs`.
 
 ### A failure belongs to its frame (`FrameState`, each host's `frames`)
 - **Holds:** the answer graph keeps why each frame has no answer: unassembled, starved, unread (an input it requires fails, and the page holds nothing of it), or failed. A host declares a node's capabilities, its inputs, and what it clears, and keeps no failure state of its own. Every other frame answers.

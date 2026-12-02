@@ -13,26 +13,7 @@
     "Where is my bus now, and where is it going?",
     "What does a route serve, each way it runs?"
   ],
-  "ops": [
-    "plans.in_force",
-    "network.import",
-    "directory.stops",
-    "directory.routes",
-    "directory.stops_near",
-    "directory.focus",
-    "rt.decode",
-    "rt.live",
-    "board.stop_board",
-    "board.watchlist_board",
-    "router.plan_compare",
-    "router.plan_arrive_by",
-    "router.itinerary_paths",
-    "streets.access",
-    "directory.entities",
-    "directory.route_detail",
-    "directory.stops_by_ids",
-    "rt.trip_progress"
-  ],
+  "ops": ["plans.in_force", "network.import", "rt.decode"],
   "fetched_ops": ["migrate.version", "migrate.migrate"],
   "components": [
     "RideMap",
@@ -153,5 +134,292 @@
   "session": "2026-10-28 16:47 PDT in the browser on C-TRAN (feed sha256:aa8dbc62…) with the live trip updates and vehicle positions (68 buses): nearby boards, a pooled station board (Fisher's Landing), a two-ride trip, and the last bus answered. 2026-11-06 13:40:32 PST, one snapshot (trip updates 77f90f6d…, vehicle positions d5a480f7…, alerts 2498d547… from https://gtfs-rt.c-tran.com/Alerts; live 82273a7c…: 155 trips, 62 buses, 13 alerts) over the published network (c6847464…): caps-run asked all nine questions (stops / stops_near, stop_board at Van Mall TC 6137, plan_compare 99th Street TC → Fisher's Landing TC, plan_arrive_by back with no deadline, stop_board and its alert at Saint Johns 7900 Block 2095, watchlist_board, trip_progress 755525 + stops_by_ids, entities / route_detail / focus 050), and the browser at the same clock and snapshot shows the same answers: Van Mall's ten rows and statuses, leave in 1 min / 1 h 32 min on 071 then 030, the last bus at 10:50 pm on 034, Vine-Red and 071, bus CTRAN4024 14 min late over 28 stops, the saved stops' boards, and the no-service alert read on 2095's board.",
   "offline": true,
   "spec": "web/e2e/ui-ride-now.spec.mjs",
-  "generated": "2026-10-28"
+  "generated": "2026-10-28",
+  "answers": {
+    "inputs": [
+      "network",
+      "boundary",
+      "edits",
+      "live",
+      "watchlist",
+      "streets",
+      "walks",
+      "snapshot",
+      "snapshots",
+      "trips",
+      "vehicles",
+      "alerts",
+      "clock",
+      "view",
+      "query",
+      "queryText",
+      "near",
+      "nearPoint",
+      "stop",
+      "stopId",
+      "saved",
+      "savedAny",
+      "departure",
+      "vehicle",
+      "vehicleTrip",
+      "focusRoute",
+      "route",
+      "routeQuery",
+      "routeText",
+      "trip",
+      "fromPlace",
+      "toPlace",
+      "tripDate",
+      "departSecs",
+      "deadline",
+      "itinerary"
+    ],
+    "derive": {
+      "live": "$rt_live.live_hash",
+      "itinerary": "$plan_depart.active"
+    },
+    "nodes": [
+      {
+        "id": "stops",
+        "frame": "RideMap",
+        "needs": ["network"],
+        "op": "directory.stops",
+        "args": {
+          "network_hash": "$network",
+          "limit": null
+        }
+      },
+      {
+        "id": "routes",
+        "frame": "RideMap",
+        "needs": ["network"],
+        "op": "directory.routes",
+        "args": {
+          "network_hash": "$network"
+        }
+      },
+      {
+        "id": "found",
+        "frame": "PlaceSearch",
+        "needs": ["query"],
+        "op": "directory.stops",
+        "args": {
+          "network_hash": "$network",
+          "limit": 25,
+          "query": "$queryText"
+        }
+      },
+      {
+        "id": "near_access",
+        "frame": "",
+        "needs": ["near", "streets"],
+        "op": "streets.access",
+        "args": {
+          "network_hash": "$network",
+          "streets_hash": "$streets",
+          "point": "$nearPoint",
+          "speed_mps": null,
+          "max_walk_secs": null
+        }
+      },
+      {
+        "id": "nearby",
+        "frame": "NearbyList",
+        "needs": ["near"],
+        "op": "directory.stops_near",
+        "args": {
+          "network_hash": "$network",
+          "lat": "$near.lat",
+          "lon": "$near.lon",
+          "limit": 5,
+          "walks?": "$near_access.walks"
+        }
+      },
+      {
+        "id": "rt_live",
+        "frame": "LiveFeeds",
+        "needs": ["snapshot"],
+        "op": "rt.live",
+        "requires": ["boundary", "snapshots"],
+        "args": {
+          "network_hash": "$network",
+          "boundary_hash": "$boundary",
+          "rt_hash?": "$trips",
+          "vp_hash?": "$vehicles",
+          "alerts_hash?": "$alerts"
+        }
+      },
+      {
+        "id": "stop_board",
+        "frame": "RiderBoard",
+        "needs": ["edits", "rt_live", "clock", "view"],
+        "op": "board.stop_board",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "date": "$TODAY",
+          "from_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY",
+          "live_hash?": "$live",
+          "stop_id": "$stopId",
+          "limit": 10
+        }
+      },
+      {
+        "id": "nearby_boards",
+        "frame": "NearbyBoards",
+        "needs": ["edits", "rt_live", "clock", "view"],
+        "op": "board.stop_boards",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "date": "$TODAY",
+          "from_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY",
+          "live_hash?": "$live",
+          "stop_ids": "$nearby.stops.*.stop_id",
+          "limit": 3
+        }
+      },
+      {
+        "id": "saved_boards",
+        "frame": "SavedList",
+        "needs": ["edits", "rt_live", "saved", "clock", "view"],
+        "op": "board.watchlist_board",
+        "requires": ["savedAny"],
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "date": "$TODAY",
+          "from_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY",
+          "live_hash?": "$live",
+          "watchlist_hash": "$watchlist",
+          "limit": 3
+        }
+      },
+      {
+        "id": "focus_route",
+        "frame": "",
+        "needs": ["departure", "route", "vehicle", "view"]
+      },
+      {
+        "id": "route_focus",
+        "frame": "RideMap",
+        "needs": ["focus_route"],
+        "op": "directory.focus",
+        "args": {
+          "network_hash": "$network",
+          "kind": "route",
+          "id": "$focusRoute"
+        }
+      },
+      {
+        "id": "route_rows",
+        "frame": "RouteList",
+        "needs": ["routeQuery", "view"],
+        "op": "directory.entities",
+        "args": {
+          "network_hash": "$network",
+          "kind": "route",
+          "query?": "$routeText"
+        }
+      },
+      {
+        "id": "route_info",
+        "frame": "RouteView",
+        "needs": ["view"],
+        "op": "directory.route_detail",
+        "args": {
+          "network_hash": "$network",
+          "route_id": "$route"
+        }
+      },
+      {
+        "id": "trip_progress",
+        "frame": "BusView",
+        "needs": ["snapshot", "vehicle", "view"],
+        "op": "rt.trip_progress",
+        "requires": ["boundary"],
+        "args": {
+          "network_hash": "$network",
+          "boundary_hash": "$boundary",
+          "rt_hash": "$trips",
+          "trip_id": "$vehicleTrip"
+        }
+      },
+      {
+        "id": "trip_names",
+        "frame": "BusView",
+        "op": "directory.stops_by_ids",
+        "args": {
+          "network_hash": "$network",
+          "ids": "$trip_progress.progress.stops.*.stop_id"
+        }
+      },
+      {
+        "id": "ends",
+        "frame": "TripPlan",
+        "needs": ["trip", "streets"],
+        "op": "streets.ends",
+        "args": {
+          "network_hash": "$network",
+          "streets_hash?": "$streets",
+          "from": "$fromPlace",
+          "to": "$toPlace"
+        }
+      },
+      {
+        "id": "plan_depart",
+        "frame": "TripPlan",
+        "needs": ["edits", "rt_live", "walks"],
+        "op": "router.plan_compare",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "from": "$ends.from",
+          "to": "$ends.to",
+          "date": "$tripDate",
+          "max_legs": 4,
+          "live_hash?": "$live",
+          "walks_hash?": "$walks",
+          "direct?": "$ends.direct",
+          "depart_secs": "$departSecs"
+        }
+      },
+      {
+        "id": "plan_arrive",
+        "frame": "TripPlan",
+        "needs": ["edits", "rt_live", "walks"],
+        "op": "router.plan_arrive_by",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "from": "$ends.from",
+          "to": "$ends.to",
+          "date": "$tripDate",
+          "max_legs": 4,
+          "live_hash?": "$live",
+          "walks_hash?": "$walks",
+          "direct?": "$ends.direct",
+          "arrive_by_secs?": "$deadline"
+        }
+      },
+      {
+        "id": "paths",
+        "frame": "RideMap",
+        "needs": ["plan_depart", "plan_arrive"],
+        "op": "router.itinerary_paths",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "date": "$tripDate",
+          "itinerary": "$itinerary",
+          "from?": "$ends.from",
+          "to?": "$ends.to",
+          "direct?": "$ends.direct"
+        }
+      }
+    ]
+  }
 }

@@ -111,18 +111,32 @@ replays them.
   `--full` prints each request whole. To replace a module, replay the journals that use it against
   the candidate.
 
+**A UI's questions.** `caps-run ui <id> --input NAME=VALUE…` runs the
+answers that a UI declares (`web/src/uis/<id>/ui.json`, `answers`;
+`docs/architecture/generated-uis.md`, "The answers") as a session. Each
+node is a step named by its id, so a later node's `$groups.groups.0.id`
+reads an earlier answer, in the syntax above. A name in `--input` is an
+input of the declaration, and its value is JSON, a result reference
+(`$network`), or a string. A node whose input is not given is listed as
+skipped, with what it lacks, and so are the nodes that reference it.
+The page's runner (`web/src/uis/declared.ts`) and this command read the
+same declaration, so the page and the agent ask the same question.
+
 **The clock.** The runner reads the clock in the agency's zone, never
 the machine's: a machine set to Tokyo read C-TRAN's Wednesday services on a Tuesday. `$TODAY` is the agency's service date, and
-`$NOW_SECS` counts seconds from noon minus 12 hours on that date. Both
-come from `web/src/clock.ts`, the browser's own service clock, so the
-runner and the pages give the same date at the same instant.
+`$NOW_SECS` counts seconds from noon minus 12 hours on that date.
+`$PREVIOUS_DAY` is `{from_secs, length_secs}` of the previous service
+date at the same instant. All three come from `web/src/clock.ts`, the
+browser's own service clock, so the runner and the pages give the same
+date at the same instant. `CAPS_RUN_NOW` (an ISO time) pins the instant
+for a gate.
 
 - `--tz ZONE` names the zone.
 - Without `--tz`, the zone is that of the last network the session saw:
   its operators' zone in a document an op loads, or the `timezone` that
   an import or a document answer states. A saved session keeps the
   zone.
-- With no zone known, `$TODAY` and `$NOW_SECS` fail and name `--tz`.
+- With no zone known, `$TODAY`, `$NOW_SECS`, and `$PREVIOUS_DAY` fail and name `--tz`.
 
 **The output is shaped for an agent's context.** caps-run is the host
 for agents, so an answer prints small unless the agent asks for more.

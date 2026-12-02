@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Instance, OP_EVICT, OP_HELD, pinned } from "../../web/src/core/module.ts";
 import { context as kindContext, findKind, trace as traceKind } from "../kind-trace.mjs";
+import { steps as declaredSteps, type Declared } from "../../web/src/uis/declared.ts";
 import { unknownFields } from "./fields.ts";
 import { calls as journalCalls, readJournal, replay, unpackJournal, type Replayable } from "./journal.ts";
 import {
@@ -25,7 +26,7 @@ import { isDocument, readSessionIndex, sessionDir, sessionsRoot } from "./store.
 
 function usage(): never {
   console.error(
-    "usage: caps-run list | caps-run search <word>... | caps-run tools <capability> [<op> [<kind>]] | caps-run kind [<tag>] | caps-run session [NAME] | " +
+    "usage: caps-run list | caps-run search <word>... | caps-run ui <id> [--input NAME=VALUE]... | caps-run tools <capability> [<op> [<kind>]] | caps-run kind [<tag>] | caps-run session [NAME] | " +
       "caps-run replay NAME|FILE.json [--single] [--module CAP=FILE]... [--show] | " +
       "caps-run <capability> [--session NAME] [--upstream URL|DIR] [--journal FILE.json|NAME]... [--full] [--print REF]... [--tz ZONE] [--cap ID] [--as NAME] [--load FILE]... [--op JSON|@FILE]... [--ask URL]... [--post URL REF]... [--timeout MS]",
   );
@@ -355,6 +356,8 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
+  if (argv[0] === "ui") return ui(argv.slice(1));
+
   const { capability: _first, ...args } = parseArgs(argv);
   await warnIfStale(args.session);
   for (const capability of new Set(args.steps.map((s) => s.capability))) capabilityRecord(capability);
@@ -362,5 +365,51 @@ export async function main(argv: string[]): Promise<number> {
   const outcome = await runSession(args);
   for (const line of outcome.lines) console.log(line);
   // A step that answered an error fails the command, after every line.
+  return outcome.failed ? 1 : 0;
+}
+
+// `caps-run ui <id> [--input NAME=VALUE]... [session flags]` runs a UI's
+// declared answers (web/src/uis/<id>/ui.json, "answers") as a session, one
+// step for each node, named by the node's id. A page's reference reads the
+// same here. VALUE is JSON, a result reference (`$network`), or a string.
+// A node whose input was not given is listed as skipped, with what it
+// lacks.
+async function ui(argv: string[]): Promise<number> {
+  const id = argv[0] && !argv[0].startsWith("--") ? argv[0] : usage();
+  const file = join(ROOT, "web", "src", "uis", id, "ui.json");
+  if (!existsSync(file)) refuse(`caps-run ui: no UI ${id} (web/src/uis/<id>/ui.json); its UIs: ${readdirSync(join(ROOT, "web", "src", "uis"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).join(", ")}`);
+  const declared = JSON.parse(readFileSync(file, "utf8")).answers as Declared | undefined;
+  if (!declared) refuse(`caps-run ui: ${id} declares no answers`);
+  const given: Record<string, unknown> = {};
+  const rest: string[] = [];
+  for (let i = 1; i < argv.length; i++) {
+    if (argv[i] !== "--input") {
+      rest.push(argv[i]);
+      continue;
+    }
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(argv[++i] ?? "");
+    if (!m) refuse("caps-run ui: --input needs NAME=VALUE");
+    if (!declared.inputs.includes(m[1])) refuse(`caps-run ui: ${id} has no input ${m[1]}; its inputs: ${declared.inputs.join(", ")}`);
+    try {
+      given[m[1]] = JSON.parse(m[2]);
+    } catch {
+      given[m[1]] = m[2];
+    }
+  }
+  const plan = declaredSteps(declared, given);
+  // The session flags parse as they do for a capability's session.
+  const { capability: _unused, ...args } = parseArgs(["ui", ...rest]);
+  // The loads and ops that the command names come first (a snapshot, for one,
+  // loads in the command that uses it), then the declared nodes.
+  args.steps = [
+    ...args.steps,
+    ...plan.steps.map((s) => ({ kind: "op", value: JSON.stringify(s.request), capability: s.capability, name: s.id }) as Step),
+  ];
+  await warnIfStale(args.session);
+  for (const capability of new Set(args.steps.map((s) => s.capability))) capabilityRecord(capability);
+  checkFields(args.steps);
+  for (const s of plan.skipped) console.log(JSON.stringify({ skipped: s.id, lacks: s.missing }));
+  const outcome = await runSession(args);
+  for (const line of outcome.lines) console.log(line);
   return outcome.failed ? 1 : 0;
 }

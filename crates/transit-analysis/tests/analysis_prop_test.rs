@@ -745,6 +745,7 @@ proptest! {
             prop_assert!(!t.groups.is_empty(), "no empty day type");
             for g in &t.groups {
                 prop_assert!(seen.insert(g.id.clone(), g.dates.clone()).is_none(), "{} appears once", g.id);
+                prop_assert_eq!(Some(&g.day), g.dates.iter().min(), "{} day is its earliest in-period date", g.id);
                 prop_assert_eq!(&g.weekdays, &weekdays_of(&g.dates), "{} weekdays", g.id);
                 prop_assert_eq!(g.spans.iter().map(|s| s.days).sum::<u32>() as usize, g.dates.len(), "{} spans hold its dates", g.id);
             }
@@ -1321,6 +1322,7 @@ proptest! {
                 }
             }
             let id = &group.combination.id;
+            prop_assert_eq!(Some(&group.day), group.combination.dates.iter().min(), "{} day is its earliest date", id);
             prop_assert_eq!(group.trips, trips_n, "{} trips", id);
             prop_assert_eq!(group.active_routes, routes.len() as u32, "{} routes", id);
             prop_assert_eq!(group.active_stops, stops.len() as u32, "{} stops", id);

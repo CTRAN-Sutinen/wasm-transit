@@ -15,6 +15,7 @@ use ts_rs::TS;
 pub struct DayTypeGroup {
     pub id: String,
     pub members: Vec<String>,
+    pub day: String,
     pub dates: Vec<String>,
     pub spans: Vec<transit_network::DateSpan>,
     pub weekdays: Vec<bool>,
@@ -53,6 +54,7 @@ pub fn day_types(net: &Network, from: Option<Date>, through: Option<Date>) -> Ve
             Some(DayTypeGroup {
                 id: c.id,
                 members: c.members,
+                day: dates[0].to_string(),
                 spans: transit_network::date_spans(&dates),
                 dates: dates.iter().map(|d| d.to_string()).collect(),
                 weekdays,

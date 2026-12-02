@@ -14,29 +14,10 @@
     "How do I tell riders about this, and what will they see?"
   ],
   "ops": [
-    "rt.live",
-    "rt.late_trips",
-    "disruptions.today",
-    "notes.on",
-    "notes.between",
-    "directory.entities",
-    "directory.stops",
-    "runcut.trip_stops",
-    "runcut.trip_path",
     "network.validate",
-    "disruptions.gaps",
     "disruptions.start_alert",
-    "alerts.list",
-    "alerts.put",
     "alerts.end",
-    "alerts.flags",
-    "alerts.templates",
-    "alerts.fill",
-    "rt.encode_alerts",
-    "board.stop_board",
-    "directory.routes",
-    "directory.stops_by_ids",
-    "board.alert_reach"
+    "alerts.fill"
   ],
   "components": [
     "DisruptionsMap",
@@ -179,5 +160,352 @@
   "offline": true,
   "precache_assembly": false,
   "spec": "web/e2e/ui-disruptions.spec.mjs",
-  "generated": "2026-11-19"
+  "generated": "2026-11-19",
+  "answers": {
+    "inputs": [
+      "network",
+      "boundary",
+      "edits",
+      "stops",
+      "alerts",
+      "notes",
+      "templates",
+      "live",
+      "trips",
+      "vehicles",
+      "feedAlerts",
+      "tripsOrVehicles",
+      "docs",
+      "snapshot",
+      "clock",
+      "view",
+      "query",
+      "queryText",
+      "pick",
+      "pickRoute",
+      "pickStop",
+      "open",
+      "openTrip",
+      "date",
+      "now",
+      "dayFrom",
+      "dayTo",
+      "form",
+      "formId",
+      "formAlert",
+      "formStopIds",
+      "previewAlert",
+      "previewStop",
+      "previewText",
+      "preview-stop",
+      "preview-query",
+      "preview-open",
+      "allStopsMissing"
+    ],
+    "derive": {
+      "live": "$rt_live.live_hash"
+    },
+    "nodes": [
+      {
+        "id": "rt_live",
+        "frame": "Map",
+        "needs": ["snapshot"],
+        "op": "rt.live",
+        "requires": ["boundary", "tripsOrVehicles"],
+        "args": {
+          "network_hash": "$network",
+          "boundary_hash": "$boundary",
+          "rt_hash?": "$trips",
+          "vp_hash?": "$vehicles",
+          "alerts_hash?": "$feedAlerts"
+        }
+      },
+      {
+        "id": "today",
+        "frame": "Day",
+        "needs": ["docs", "rt_live", "clock"],
+        "op": "disruptions.today",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "live_hash?": "$live",
+          "stops_hash?": "$stops",
+          "alerts_hash?": "$alerts",
+          "notes_hash?": "$notes",
+          "date": "$date",
+          "now": "$now"
+        }
+      },
+      {
+        "id": "selection_open",
+        "frame": "",
+        "needs": ["open"]
+      },
+      {
+        "id": "status_today",
+        "frame": "Status",
+        "needs": ["docs", "rt_live", "clock", "pick", "view"],
+        "op": "disruptions.today",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "live_hash?": "$live",
+          "stops_hash?": "$stops",
+          "alerts_hash?": "$alerts",
+          "notes_hash?": "$notes",
+          "date": "$date",
+          "now": "$now",
+          "route?": "$pickRoute",
+          "stop?": "$pickStop"
+        }
+      },
+      {
+        "id": "late",
+        "frame": "Late",
+        "needs": ["snapshot", "rt_live", "view"],
+        "op": "rt.late_trips",
+        "args": {
+          "network_hash": "$network",
+          "rt_hash": "$trips",
+          "vp_hash?": "$vehicles",
+          "min_delay_secs": "$rt_live.live.window.late_secs"
+        }
+      },
+      {
+        "id": "notes_between",
+        "frame": "Notes",
+        "needs": ["docs", "clock", "view"],
+        "op": "notes.between",
+        "args": {
+          "notes_hash": "$notes",
+          "from": "$dayFrom",
+          "to": "$dayTo"
+        }
+      },
+      {
+        "id": "found_routes",
+        "frame": "Search",
+        "needs": ["query"],
+        "op": "directory.entities",
+        "args": {
+          "network_hash": "$network",
+          "kind": "route",
+          "query": "$queryText"
+        }
+      },
+      {
+        "id": "found_stops",
+        "frame": "Search",
+        "needs": ["query"],
+        "op": "directory.stops",
+        "args": {
+          "network_hash": "$network",
+          "query": "$queryText",
+          "limit": 8
+        }
+      },
+      {
+        "id": "open_notes",
+        "frame": "OpenNotes",
+        "needs": ["docs", "open"],
+        "op": "notes.on",
+        "args": {
+          "notes_hash": "$notes",
+          "target": "$open"
+        }
+      },
+      {
+        "id": "open_stops",
+        "frame": "OpenTrip",
+        "needs": ["today", "open"],
+        "op": "runcut.trip_stops",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash": null,
+          "trip": "$openTrip.trip",
+          "date": "$date",
+          "start_secs": "$openTrip.start_secs"
+        }
+      },
+      {
+        "id": "open_path",
+        "frame": "OpenTrip",
+        "needs": ["today", "open"],
+        "op": "runcut.trip_path",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash": null,
+          "trip": "$openTrip.trip",
+          "date": "$date",
+          "start_secs": "$openTrip.start_secs"
+        }
+      },
+      {
+        "id": "preview_found",
+        "frame": "",
+        "needs": ["preview-query"],
+        "op": "directory.stops",
+        "args": {
+          "network_hash": "$network",
+          "query": "$previewText",
+          "limit": 8
+        }
+      },
+      {
+        "id": "routes",
+        "frame": "",
+        "op": "directory.routes",
+        "args": {
+          "network_hash": "$network"
+        }
+      },
+      {
+        "id": "alerts_list",
+        "frame": "Alerts",
+        "needs": ["docs", "clock", "view"],
+        "op": "alerts.list",
+        "args": {
+          "alerts_hash?": "$alerts",
+          "now": "$now"
+        }
+      },
+      {
+        "id": "gaps",
+        "frame": "Gaps",
+        "needs": ["docs", "rt_live", "clock", "view"],
+        "op": "disruptions.gaps",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "live_hash?": "$live",
+          "stops_hash?": "$stops",
+          "alerts_hash?": "$alerts",
+          "notes_hash?": "$notes",
+          "date": "$date",
+          "now": "$now"
+        }
+      },
+      {
+        "id": "alert_templates",
+        "frame": "Templates",
+        "needs": ["docs"],
+        "op": "alerts.templates",
+        "args": {
+          "templates_hash?": "$templates"
+        }
+      },
+      {
+        "id": "form_stops",
+        "frame": "",
+        "needs": ["form"],
+        "op": "directory.stops_by_ids",
+        "args": {
+          "network_hash": "$network",
+          "ids": "$formStopIds"
+        }
+      },
+      {
+        "id": "form_put",
+        "frame": "Form",
+        "needs": ["docs", "form"],
+        "op": "alerts.put",
+        "requires": ["network"],
+        "args": {
+          "alerts_hash?": "$alerts",
+          "id": "$formId",
+          "alert": "$formAlert"
+        }
+      },
+      {
+        "id": "form_flags",
+        "frame": "Form",
+        "op": "alerts.flags",
+        "args": {
+          "alerts_hash": "$form_put.alerts_hash",
+          "network_hash": "$network",
+          "alert": "$formId"
+        }
+      },
+      {
+        "id": "all_stops",
+        "frame": "",
+        "needs": ["form"],
+        "op": "directory.stops",
+        "requires": ["allStopsMissing"],
+        "args": {
+          "network_hash": "$network",
+          "limit": null
+        }
+      },
+      {
+        "id": "reach",
+        "frame": "Reach",
+        "needs": ["docs", "form", "clock"],
+        "op": "board.alert_reach",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "date": "$date",
+          "alert": "$formAlert"
+        }
+      },
+      {
+        "id": "preview_put",
+        "frame": "Preview",
+        "needs": [
+          "docs",
+          "snapshot",
+          "form",
+          "preview-stop",
+          "clock",
+          "preview-open"
+        ],
+        "op": "alerts.put",
+        "requires": ["boundary"],
+        "args": {
+          "alerts_hash?": "$alerts",
+          "id": "$formId",
+          "alert": "$previewAlert"
+        }
+      },
+      {
+        "id": "preview_feed",
+        "frame": "Preview",
+        "op": "rt.encode_alerts",
+        "args": {
+          "network_hash": "$network",
+          "alerts_hash": "$preview_put.alerts_hash",
+          "timestamp": "$now"
+        }
+      },
+      {
+        "id": "preview_live",
+        "frame": "Preview",
+        "op": "rt.live",
+        "requires": ["previewStop"],
+        "args": {
+          "network_hash": "$network",
+          "boundary_hash": "$boundary",
+          "rt_hash?": "$trips",
+          "vp_hash?": "$vehicles",
+          "alerts_hash": "$preview_feed.rt_hash"
+        }
+      },
+      {
+        "id": "preview_board",
+        "frame": "Preview",
+        "op": "board.stop_board",
+        "args": {
+          "network_hash": "$network",
+          "edits_hash?": "$edits",
+          "stop_id": "$previewStop.id",
+          "date": "$date",
+          "from_secs": "$NOW_SECS",
+          "previous": "$PREVIOUS_DAY",
+          "limit": 6,
+          "live_hash": "$preview_live.live_hash"
+        }
+      }
+    ]
+  }
 }

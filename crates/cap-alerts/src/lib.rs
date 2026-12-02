@@ -46,6 +46,9 @@ pub enum Request {
         #[serde(default)]
         #[cfg_attr(feature = "bindings", ts(optional))]
         languages: Option<Vec<String>>,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        alert: Option<String>,
     },
     ValidateTemplates {
         #[cfg_attr(feature = "bindings", ts(as = "AlertTemplates"))]
@@ -452,12 +455,15 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             alerts_hash,
             network_hash,
             languages,
+            alert,
         } => {
             let alerts = kind::<transit_alerts::ServiceAlerts>().require(&alerts_hash)?;
             let network = kind::<transit_network::Network>().require(&network_hash)?;
-            Ok(Response::Flags {
-                flags: alerts.flags(&network, languages.as_deref().unwrap_or_default()),
-            })
+            let mut flags = alerts.flags(&network, languages.as_deref().unwrap_or_default());
+            if let Some(id) = alert {
+                flags.retain(|f| f.alert == id);
+            }
+            Ok(Response::Flags { flags })
         }
         Request::ValidateTemplates { templates } => Ok(match templates.0.checked() {
             Ok(templates) => {

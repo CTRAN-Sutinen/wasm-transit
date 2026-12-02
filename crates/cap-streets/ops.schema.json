@@ -47,6 +47,36 @@
         ],
         "type": "object"
       },
+      "RouteEnd": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "walks": {
+                "items": {
+                  "$ref": "#/$defs/PointWalk"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "walks"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "The router's end (`crates/cap-router/OPS.md` \"plan\"): a stop id, or a place\nwith its walks."
+      },
       "SchemaVersion": {
         "minimum": 1,
         "type": "integer"
@@ -364,6 +394,37 @@
       },
       {
         "properties": {
+          "direct": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DirectWalk"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/$defs/RouteEnd"
+          },
+          "op": {
+            "const": "ends",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/$defs/RouteEnd"
+          }
+        },
+        "required": [
+          "op",
+          "from",
+          "to",
+          "direct"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
           "op": {
             "const": "snap",
             "type": "string"
@@ -432,6 +493,33 @@
   "capability": "streets",
   "requests": {
     "$defs": {
+      "PlaceRef": {
+        "description": "An end of a plan before its walks are known: a stop (no `point`) or a spot\noff the network.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "point": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StreetPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "StreetClass": {
         "description": "A mode profile decides what each mode may use. The import does\nnot (D-30).",
         "enum": [
@@ -610,6 +698,54 @@
           "streets_hash",
           "network_hash",
           "point"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/PlaceRef"
+          },
+          "max_walk_secs": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "network_hash": {
+            "type": "string"
+          },
+          "op": {
+            "const": "ends",
+            "type": "string"
+          },
+          "speed_mps": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "streets_hash": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "$ref": "#/$defs/PlaceRef"
+          }
+        },
+        "required": [
+          "op",
+          "network_hash",
+          "from",
+          "to"
         ],
         "type": "object"
       },

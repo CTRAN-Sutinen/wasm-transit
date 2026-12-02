@@ -15,9 +15,12 @@ for.
 ```
 web/<id>.html                  the page (copy service-design.html; change the script src)
 web/src/uis/<id>/ui.json       the descriptor the picker renders: id (= the directory),
-                               title, summary, questions, ops ("<cap>.<op>"; the
-                               capabilities they name are what its linked assembly
-                               links; the kernel's loads are not ops), components,
+                               title, summary, questions, answers (the declared
+                               questions: "The answers" below), ops ("<cap>.<op>"
+                               the host asks outside its answers; those and the
+                               ops of `answers` name the capabilities that its
+                               linked assembly links; the kernel's loads are
+                               not ops), components,
                                session (the dogfood session: date, feed, open
                                findings), spec, generated, `offline: true`
                                for a page that installs and works offline
@@ -103,10 +106,30 @@ Shared by every generated UI:
     `stop()` ends the reads. A page that applies a new build stops them,
     because the old build's worker hands over only when no request is in
     flight. The property tests are `src/uis/inputs.test.mjs`.
+  - The answers are data (`ui.json`, `answers`; `src/uis/declared.ts`,
+    through kit's `declaredGraph`). `answers.inputs` names the host's
+    inputs, `answers.nodes` lists the questions in order, and
+    `answers.derive` names the answer that an input's document comes
+    from when a session gives none. A node has an `id`, the `frame` it
+    fills, an `op` (`capability.op`), `args`, and `needs` (names that
+    start it besides the ones its arguments reference). An argument that
+    starts with `$` is a reference, `$name.path`, to an input or an
+    earlier node, in caps-run's syntax (`$TODAY`, `$NOW_SECS`, and
+    `$PREVIOUS_DAY` are the host's clock). Any other value is a literal.
+    A key that ends in `?` is left out when its reference is missing. A
+    required reference that is missing, or a name in `requires`, starves
+    the node: it asks nothing, and its host binding clears. A node with
+    no `op` is the host's: it reads or holds a document. The declaration
+    holds no condition, loop, or expression. A rule that changes an
+    answer is an op. The host binds each node: `apply` puts the answer
+    in the page's state, `clear` and `starved` empty it, `visible` says
+    when the frame shows, and `failed` sees a failure. The host's input
+    getters read its state. `caps-run ui <id> --input name=value`
+    (`tools/caps-run.mjs`) runs the same declaration as a session. The
+    ops that a declaration names link into the UI's assembly.
   - The answer graph (`src/uis/answers.ts`, through kit's
-    `answerGraph`) runs each host's flows. A UI's flows are code, not
-    data. A host declares its answers as `AnswerNode`s: the
-    inputs each reads, the frame that renders it, when that frame is on
+    `answerGraph`) schedules the nodes. A node declares the
+    inputs it reads, the frame that renders it, when that frame is on
     screen, the capabilities its ops ask (`caps`), a document it cannot
     answer without (`requires`), the inputs it cannot answer without
     (`inputs`), and what it clears (`clear`). `answerGraph` answers the
@@ -280,9 +303,11 @@ any code, and delete it when the UI lands.
    (`tools/failure-tables.mjs`) fails when an input names a row that the
    table does not have.
 6. **Write the host from the table.** `host.svelte.ts` declares the
-   table's nodes as `AnswerNode`s. It requests inputs from event
-   handlers. The host `ask`s the engine for every op that a node runs,
-   over the `Doc`s the host holds. A host may do only these things:
+   table's nodes as `answers` in `ui.json`, and binds each node
+   (`declaredGraph`). It requests inputs from event handlers. The
+   runner asks the engine for every op that a node runs, over the
+   `Doc`s that the host's input getters return. A host may do only
+   these things:
    - read its declared inputs, through a reader for each, and write
      I/O (files, IndexedDB, the outbox). A gate in `just test` finds
      no `fetch(` and no hand-made poll in a host.
@@ -330,9 +355,11 @@ Gates (`just test`, generated UIs and the web gates):
   refuses a UI directory without its page (`vite.config.js`).
 - No `.svelte` file imports the bus. No UI imports another UI's files.
   No component imports a UI's host layer.
-- Every op that a host asks is in its `ui.json` `ops` list, unless it is
-  a kernel op, and every capability a host names has an op there
-  (`tools/ui-ops.mjs`). An op missing from the list would turn its frame
+- Every op that a host asks is in its `ui.json` `ops` list or named by
+  its `answers`, unless it is a kernel op. `ops` never lists an op that
+  `answers` names, a declaration names only inputs and earlier nodes,
+  and no node takes an input's name. Every capability a host names has
+  an op there (`tools/ui-ops.mjs`). An op missing from the list would turn its frame
   off at runtime with no error.
 - An op of a capability that the page fetches alone, only when the
   deployment serves it, is in `fetched_ops` instead, and `just caps`

@@ -40,9 +40,21 @@ fn ui_assemblies(root: &Path, known: &[String]) -> Vec<Assembly> {
                 serde_json::from_slice(&fs::read(&path).expect("ui.json reads"))
                     .expect("ui.json parses");
             let id = ui["id"].as_str().expect("ui.json names its id").to_string();
-            let caps: BTreeSet<String> = ui["ops"]
+            // The ops the host asks outside its answers (`ops`), and the ops
+            // its declared answers name (`answers.nodes[].op`).
+            let declared = ui["answers"]["nodes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|node| node["op"].as_str().map(|op| serde_json::json!(op)));
+            let listed: Vec<serde_json::Value> = ui["ops"]
                 .as_array()
                 .unwrap_or_else(|| panic!("{} lists no ops", path.display()))
+                .iter()
+                .cloned()
+                .chain(declared)
+                .collect();
+            let caps: BTreeSet<String> = listed
                 .iter()
                 .map(|op| {
                     let op = op.as_str().expect("an op is a string");

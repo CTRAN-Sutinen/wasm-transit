@@ -2261,6 +2261,13 @@
       },
       {
         "properties": {
+          "alert": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "alerts_hash": {
             "type": "string"
           },

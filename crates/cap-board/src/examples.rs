@@ -39,6 +39,14 @@ pub fn examples() -> Vec<Example> {
         Example {
             bytes: None,
             kinds: vec![],
+            op: "stop_boards",
+            loads: vec![network()],
+            request: json!({ "op": "stop_boards", "network_hash": net.network_hash, "stop_ids": ["A", "B"],
+                             "date": "2026-10-23", "from_secs": 25200, "limit": 3 }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
             op: "watchlist_board",
             loads: vec![
                 network(),

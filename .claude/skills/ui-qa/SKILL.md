@@ -102,6 +102,20 @@ same documents.
   and the runner registers each document the request names from the
   page's own loads. Name the network by the hash the request names,
   not `$manifest.network_hash`.
+- To check a whole page at once, run its declared answers with the
+  page's inputs:
+
+  ```
+  node tools/caps-run.mjs ui stop-display --upstream http://127.0.0.1:8091 \
+    --input network='$manifest.network_hash' --input stop=8111 --tz America/Los_Angeles
+  ```
+
+  Each node prints under its id, so `--print '$board.board.groups.*.route'`
+  reads one answer. A node whose input was not given prints as skipped,
+  with what it lacks. The page's answers are the same nodes
+  (`ui.json`, `answers`), so a screen that differs from a node's answer
+  on the same inputs is a UI defect. Pass the page's inputs as
+  `--input` (`caps-run ui` lists a UI's inputs when one is unknown).
 - At the end of the walk, save the journal again, and run
   `node tools/caps-run.mjs replay FILE.json --single`. Every call must
   answer the same bytes on caps-run's own modules. A call that differs

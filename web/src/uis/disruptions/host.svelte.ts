@@ -4,9 +4,7 @@
 import {
   ask,
   assemble,
-  available,
   keep,
-  load,
   produced,
   readManifest,
   served,
@@ -16,7 +14,7 @@ import {
   type DeploymentManifest,
 } from "../../engine";
 import {
-  answerGraph,
+  declaredGraph,
   applyBuild,
   buildWaiting,
   onBuildReady,
@@ -24,16 +22,15 @@ import {
   clockLabel,
   clockLabelAt,
   inputGraph,
+  liveFeedReader,
   inputLabel,
   installApp,
-  nowSecs,
-  previousDay,
-  readFeed,
   readHeadKept,
   readLiveFeeds,
   reason,
   setAgencyZone,
   today,
+  type Declared,
   type FrameState,
   type InputDeclaration,
   type InputState,
@@ -207,407 +204,185 @@ function documents() {
 // The graph's inputs are "network", "docs" (the edit document, the stops,
 // the alerts, the notes), "snapshot" (the decoded live feeds), "clock",
 // "view", "query", "pick", and "open".
-const request = answerGraph(
-  [
-    {
-      // The map draws its buses, and the day reads its cancels and lateness
-      // by hash.
-      id: "rt.live",
-      frame: "Map",
-      needs: ["network", "snapshot"],
-      caps: ["rt"],
+let foundRoutes: EntityRow[] = [];
+
+const request = declaredGraph(
+  descriptor.answers as Declared,
+  {
+    rt_live: {
       clear: () => ((live = null), (dz.live = null)),
-      run: async () => {
-        const { trips, vehicles, alerts: rtAlerts } = snapshots;
-        if (!network || !boundary || (!trips && !vehicles))
-          return void ((live = null), (dz.live = null));
-        const answer = await ask("rt", "live", {
-          network_hash: network,
-          boundary_hash: boundary,
-          rt_hash: trips ?? undefined,
-          vp_hash: vehicles ?? undefined,
-          alerts_hash: rtAlerts ?? undefined,
-        });
-        if (!answer.live)
-          throw new Error("the live answer carries no document");
-        live = produced("live", answer.live, "rt", answer.live_hash);
-        dz.live = answer.live;
+      apply: (a) => {
+        if (!a.live) throw new Error("the live answer carries no document");
+        live = produced("live", a.live, "rt", a.live_hash);
+        dz.live = a.live;
       },
     },
-    {
-      id: "disruptions.today",
-      frame: "Day",
-      needs: ["network", "docs", "rt.live", "clock"],
-      caps: ["disruptions"],
+    today: {
       clear: () => (dz.day = null),
-      run: async () => {
-        if (!network) return void (dz.day = null);
-        const { op: _, ...today } = await ask(
-          "disruptions",
-          "today",
-          documents(),
-        );
+      apply: (a) => {
+        const { op: _, ...today } = a;
         dz.day = today;
         hold();
       },
     },
-    {
-      // The day may no longer hold the open disruption.
-      id: "selection.open",
-      frame: "",
-      needs: ["open"],
-      run: async () => hold(),
-    },
-    {
-      id: "disruptions.today?pick",
-      frame: "Status",
-      needs: ["network", "docs", "rt.live", "clock", "pick", "view"],
+    selection_open: { run: async () => hold() },
+    status_today: {
       visible: () => dz.view === "status",
-      caps: ["disruptions"],
       clear: () => (dz.status_ = null),
-      run: async () => {
-        if (!network) return void (dz.status_ = null);
-        const pick = dz.pick;
-        const { op: _, ...today } = await ask("disruptions", "today", {
-          ...documents(),
-          ...(pick?.kind === "route" ? { route: pick.id } : {}),
-          ...(pick?.kind === "stop" ? { stop: pick.id } : {}),
-        });
+      apply: (a) => {
+        const { op: _, ...today } = a;
         dz.status_ = today;
       },
     },
-    {
-      id: "rt.late_trips",
-      frame: "Late",
-      needs: ["network", "snapshot", "rt.live", "view"],
+    late: {
       visible: () => dz.view === "dispatch",
-      caps: ["rt"],
       clear: () => (dz.late = []),
-      run: async () => {
-        if (!network || !snapshots.trips || !dz.live)
-          return void (dz.late = []);
-        dz.late = (
-          await ask("rt", "late_trips", {
-            network_hash: network,
-            rt_hash: snapshots.trips,
-            vp_hash: snapshots.vehicles,
-            min_delay_secs: dz.live.window.late_secs,
-          })
-        ).trips;
-      },
+      apply: (a) => void (dz.late = a.trips),
     },
-    {
-      id: "notes.between",
-      frame: "Notes",
-      needs: ["docs", "clock", "view"],
+    notes_between: {
       visible: () => dz.view === "dispatch",
-      caps: ["notes"],
       clear: () => (dz.notes = []),
-      run: async () => {
-        if (!notes) return void (dz.notes = []);
-        const [from, to] = dayBounds(dz.date);
-        dz.notes = (
-          await ask("notes", "between", { notes_hash: notes, from, to })
-        ).notes;
-      },
+      apply: (a) => void (dz.notes = a.notes),
     },
-    {
-      id: "directory.entities+stops?query",
-      frame: "Search",
-      needs: ["network", "query"],
-      caps: ["directory"],
+    // The two answers land together, so the list never shows one query's routes with another's stops.
+    found_routes: {
       clear: () => (dz.found = null),
-      run: async () => {
-        const text = dz.query.trim();
-        if (!network || !text) return void (dz.found = null);
-        const routes = (
-          await ask("directory", "entities", {
-            network_hash: network,
-            kind: "route",
-            query: text,
-          })
-        ).rows.slice(0, FOUND);
-        const found = (
-          await ask("directory", "stops", {
-            network_hash: network,
-            query: text,
-            limit: FOUND,
-          })
-        ).stops;
-        dz.found = { routes, stops: found };
-      },
+      apply: (a) => void (foundRoutes = a.rows.slice(0, FOUND)),
     },
-    {
-      // A disruption's source has the same shape as a note's target (D-217).
-      id: "notes.on",
-      frame: "OpenNotes",
-      needs: ["docs", "open"],
-      caps: ["notes"],
+    found_stops: {
+      clear: () => (dz.found = null),
+      apply: (a) => void (dz.found = { routes: foundRoutes, stops: a.stops }),
+    },
+    open_notes: {
       clear: () => (dz.openNotes = []),
-      run: async () => {
-        if (!notes || !dz.open) return void (dz.openNotes = []);
-        dz.openNotes = (
-          await ask("notes", "on", { notes_hash: notes, target: dz.open })
-        ).notes;
-      },
+      apply: (a) => void (dz.openNotes = a.notes),
     },
-    {
-      // The edit document's cancel takes the trip out of the patched day, so
-      // `edits_hash: null` asks for the schedule that the cancel takes away.
-      id: "runcut.trip_stops+trip_path",
-      frame: "OpenTrip",
-      needs: ["network", "disruptions.today", "open"],
-      caps: ["runcut"],
-      clear: () => ((dz.openStops = []), (dz.openPath = [])),
-      run: async () => {
-        const d = dz.openItem;
-        const trip =
-          d?.trip && d.start_secs != null
-            ? { trip: d.trip, date: dz.date, start_secs: d.start_secs }
-            : null;
-        if (!network || !trip)
-          return void ((dz.openStops = []), (dz.openPath = []));
-        const args = { network_hash: network, edits_hash: null, ...trip };
-        dz.openStops = (await ask("runcut", "trip_stops", args)).stops;
-        dz.openPath = (await ask("runcut", "trip_path", args)).path;
-      },
+    open_stops: {
+      clear: () => (dz.openStops = []),
+      apply: (a) => void (dz.openStops = a.stops),
     },
-    {
-      id: "directory.stops?preview",
-      frame: "",
-      needs: ["network", "preview-query"],
-      run: async () => {
-        const text = dz.previewQuery.trim();
-        dz.previewFound =
-          network && text
-            ? {
-                routes: [],
-                stops: (
-                  await ask("directory", "stops", {
-                    network_hash: network,
-                    query: text,
-                    limit: FOUND,
-                  })
-                ).stops,
-              }
-            : null;
-      },
+    open_path: {
+      clear: () => (dz.openPath = []),
+      apply: (a) => void (dz.openPath = a.path),
     },
-    {
-      id: "directory.routes",
-      frame: "",
-      needs: ["network"],
-      run: async () => {
-        dz.routes =
-          network && (await available("directory"))
-            ? (await ask("directory", "routes", { network_hash: network }))
-                .routes
-            : [];
-      },
+    preview_found: {
+      clear: () => (dz.previewFound = null),
+      apply: (a) => void (dz.previewFound = { routes: [], stops: a.stops }),
     },
-    {
-      id: "alerts.list",
-      frame: "Alerts",
-      needs: ["docs", "clock", "view"],
+    routes: {
+      clear: () => (dz.routes = []),
+      apply: (a) => void (dz.routes = a.routes),
+    },
+    alerts_list: {
       visible: () => dz.view === "alerts",
-      caps: ["alerts"],
       clear: () => (dz.alerts = null),
-      run: async () => {
-        const { op: _, ...list } = await ask("alerts", "list", {
-          alerts_hash: alerts ?? undefined,
-          now: dz.now,
-        });
+      apply: (a) => {
+        const { op: _, ...list } = a;
         dz.alerts = list;
       },
     },
-    {
-      id: "disruptions.gaps",
-      frame: "Gaps",
-      needs: ["network", "docs", "rt.live", "clock", "view"],
+    gaps: {
       visible: () => dz.view === "alerts",
-      caps: ["disruptions"],
       clear: () => (dz.gaps = []),
-      run: async () => {
-        dz.gaps = network
-          ? (await ask("disruptions", "gaps", documents())).gaps
-          : [];
-      },
+      apply: (a) => void (dz.gaps = a.gaps),
     },
-    {
-      id: "alerts.templates",
-      frame: "Templates",
-      needs: ["docs"],
-      caps: ["alerts"],
+    alert_templates: {
       clear: () => (dz.templates = []),
-      run: async () => {
-        dz.templates = (
-          await ask("alerts", "templates", {
-            templates_hash: templates ?? undefined,
-          })
-        ).templates;
-      },
+      apply: (a) => void (dz.templates = a.templates),
     },
-    {
-      id: "directory.stops_by_ids",
-      frame: "",
-      needs: ["network", "form"],
-      run: async () => {
-        const ids = [
-          ...new Set(
-            (dz.form?.alert.informed ?? [])
-              .map((e) => e.stop)
-              .filter((x): x is string => !!x),
-          ),
-        ];
-        dz.formStops =
-          network && ids.length
-            ? (
-                await ask("directory", "stops_by_ids", {
-                  network_hash: network,
-                  ids,
-                })
-              ).stops
-            : [];
-      },
+    form_stops: {
+      clear: () => (dz.formStops = []),
+      apply: (a) => void (dz.formStops = a.stops),
     },
-    {
-      id: "alerts.put+flags",
-      frame: "Form",
-      needs: ["network", "docs", "form"],
-      caps: ["alerts"],
+    form_put: {
       clear: () => ((dz.refusals = []), (dz.flags = [])),
-      run: async () => {
-        const form = dz.form;
-        if (!form || !network)
-          return void ((dz.refusals = []), (dz.flags = []));
-        const put = await ask("alerts", "put", {
-          alerts_hash: alerts ?? undefined,
-          id: form.id,
-          alert: stamped(form),
-        });
-        dz.refusals = put.refusals;
-        if (!put.alerts || !put.alerts_hash) return void (dz.flags = []);
-        const next = produced(
-          "service_alerts",
-          put.alerts,
-          "alerts",
-          put.alerts_hash,
-        );
-        dz.flags = (
-          await ask("alerts", "flags", {
-            alerts_hash: next,
-            network_hash: network,
-          })
-        ).flags.filter((f) => f.alert === form.id);
-      },
+      apply: (a) => void (dz.refusals = a.refusals),
     },
-    {
-      id: "directory.stops[all]",
-      frame: "",
-      needs: ["network", "form"],
+    form_flags: {
+      starved: () => (dz.flags = []),
+      apply: (a) => void (dz.flags = a.flags),
+    },
+    all_stops: {
       visible: () => !!dz.form,
       clear: () => (dz.allStops = []),
-      run: async () => {
-        if (!network || dz.allStops.length) return;
-        dz.allStops = (
-          await ask("directory", "stops", {
-            network_hash: network,
-            limit: null,
-          })
-        ).stops;
-      },
+      apply: (a) => void (dz.allStops = a.stops),
     },
-    {
-      id: "board.alert_reach",
-      frame: "Reach",
-      needs: ["network", "docs", "form", "clock"],
-      caps: ["board"],
+    reach: {
       clear: () => (dz.reach = null),
-      run: async () => {
-        const form = dz.form;
-        if (!form || !network) return void (dz.reach = null);
-        const { op: _, ...reach } = await ask("board", "alert_reach", {
-          network_hash: network,
-          edits_hash: edits ?? undefined,
-          date: dz.date,
-          alert: stamped(form),
-        });
+      apply: (a) => {
+        const { op: _, ...reach } = a;
         dz.reach = reach;
       },
     },
-    {
-      // The board over a live document whose alerts are the agency's feed
-      // encoded with this alert published.
-      id: "preview",
-      frame: "Preview",
-      needs: [
-        "network",
-        "docs",
-        "snapshot",
-        "form",
-        "preview-stop",
-        "clock",
-        "preview-open",
-      ],
+    preview_put: {
       visible: () => dz.previewOpen,
-      caps: ["alerts", "rt", "board"],
       clear: () => ((dz.preview = null), (dz.previewFeed = "")),
-      run: async () => {
-        const form = dz.form;
-        if (!form || !network || !boundary)
-          return void ((dz.preview = null), (dz.previewFeed = ""));
-        const put = await ask("alerts", "put", {
-          alerts_hash: alerts ?? undefined,
-          id: form.id,
-          alert: { ...stamped(form), status: "published" },
-        });
-        dz.previewWaits = !put.alerts;
-        if (!put.alerts || !put.alerts_hash)
-          return void ((dz.preview = null), (dz.previewFeed = ""));
-        const doc = produced(
-          "service_alerts",
-          put.alerts,
-          "alerts",
-          put.alerts_hash,
-        );
-        const encoded = await ask("rt", "encode_alerts", {
-          network_hash: network,
-          alerts_hash: doc,
-          timestamp: dz.now,
-        });
-        dz.previewFeed = encoded.feed_b64;
-        const stop = dz.previewStop;
-        if (!stop) return void (dz.preview = null);
-        const previewLive = await ask("rt", "live", {
-          network_hash: network,
-          boundary_hash: boundary,
-          rt_hash: snapshots.trips ?? undefined,
-          vp_hash: snapshots.vehicles ?? undefined,
-          alerts_hash: produced("rt", undefined, "rt", encoded.rt_hash),
-        });
-        if (!previewLive.live)
-          throw new Error("the live answer carries no document");
-        const liveDoc = produced(
-          "live",
-          previewLive.live,
-          "rt",
-          previewLive.live_hash,
-        );
-        dz.preview = (
-          await ask("board", "stop_board", {
-            network_hash: network,
-            edits_hash: edits ?? undefined,
-            stop_id: stop.id,
-            date: dz.date,
-            from_secs: nowSecs(),
-            previous: previousDay(),
-            limit: 6,
-            live_hash: liveDoc,
-          })
-        ).board;
+      apply: (a) => void (dz.previewWaits = !a.alerts),
+    },
+    preview_feed: {
+      visible: () => dz.previewOpen,
+      starved: () => ((dz.preview = null), (dz.previewFeed = "")),
+      apply: (a) => void (dz.previewFeed = a.feed_b64),
+    },
+    preview_live: {
+      visible: () => dz.previewOpen,
+      starved: () => (dz.preview = null),
+      apply: (a) => {
+        if (!a.live) throw new Error("the live answer carries no document");
       },
     },
-  ],
+    preview_board: {
+      visible: () => dz.previewOpen,
+      starved: () => (dz.preview = null),
+      apply: (a) => void (dz.preview = a.board),
+    },
+  },
+  {
+    network: () => network,
+    boundary: () => boundary,
+    edits: () => edits,
+    stops: () => stops,
+    alerts: () => alerts,
+    notes: () => notes,
+    templates: () => templates,
+    live: () => live,
+    trips: () => snapshots.trips,
+    vehicles: () => snapshots.vehicles,
+    feedAlerts: () => snapshots.alerts,
+    tripsOrVehicles: () =>
+      snapshots.trips || snapshots.vehicles ? true : null,
+    date: () => dz.date,
+    now: () => dz.now,
+    dayFrom: () => (dz.date ? dayBounds(dz.date)[0] : null),
+    dayTo: () => (dz.date ? dayBounds(dz.date)[1] : null),
+    queryText: () => dz.query.trim() || null,
+    pickRoute: () => (dz.pick?.kind === "route" ? dz.pick.id : null),
+    pickStop: () => (dz.pick?.kind === "stop" ? dz.pick.id : null),
+    open: () => dz.open,
+    openTrip: () => {
+      const d = dz.openItem;
+      return d?.trip && d.start_secs != null
+        ? { trip: d.trip, start_secs: d.start_secs }
+        : null;
+    },
+    previewText: () => dz.previewQuery.trim() || null,
+    formId: () => dz.form?.id ?? null,
+    formAlert: () => (dz.form ? stamped(dz.form) : null),
+    formStopIds: () => {
+      const ids = [
+        ...new Set(
+          (dz.form?.alert.informed ?? [])
+            .map((e) => e.stop)
+            .filter((x): x is string => !!x),
+        ),
+      ];
+      return ids.length ? ids : null;
+    },
+    previewAlert: () =>
+      dz.form ? { ...stamped(dz.form), status: "published" } : null,
+    previewStop: () => dz.previewStop,
+    allStopsMissing: () => (dz.allStops.length ? null : true),
+  },
   dz.frames,
   (e) => say(`Error: ${message(e)}`, true),
   dz.inputs,
@@ -756,18 +531,6 @@ function logged(kind: string, adopt: (doc: Doc | null) => void): Reader<Doc> {
 
 // A feed that does not answer drops its snapshot, so the page shows the
 // schedule's day and never a stale bus as live.
-function liveFeed(kind: keyof typeof snapshots): Reader<Doc> {
-  return {
-    read: async ({ signal }) => {
-      const url = urls[kind];
-      if (!url || !(await available("rt"))) return null;
-      const snapshot = new Doc("rt", { bytes: await readFeed(url, signal) });
-      const { hash } = await load("rt", snapshot);
-      return { value: snapshot, key: hash };
-    },
-    adopt: (snapshot) => void (snapshots[kind] = snapshot),
-  };
-}
 
 const readers: Record<string, Reader<any>> = {
   manifest: {
@@ -858,9 +621,18 @@ const readers: Record<string, Reader<any>> = {
   service_alerts: logged("service_alerts", (doc) => (alerts = doc)),
   notes: logged("notes", (doc) => (notes = doc)),
   alert_templates: logged("alert_templates", (doc) => (templates = doc)),
-  trips: liveFeed("trips"),
-  vehicles: liveFeed("vehicles"),
-  alerts: liveFeed("alerts"),
+  trips: liveFeedReader(
+    () => urls.trips,
+    (snapshot) => void (snapshots.trips = snapshot),
+  ),
+  vehicles: liveFeedReader(
+    () => urls.vehicles,
+    (snapshot) => void (snapshots.vehicles = snapshot),
+  ),
+  alerts: liveFeedReader(
+    () => urls.alerts,
+    (snapshot) => void (snapshots.alerts = snapshot),
+  ),
 };
 
 const inputs = inputGraph(

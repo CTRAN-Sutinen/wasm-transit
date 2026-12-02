@@ -8,7 +8,6 @@ import {
   assemble,
   available,
   keep,
-  load,
   produced,
   readManifest,
   servedNetwork,
@@ -18,20 +17,22 @@ import {
   type DeploymentManifest,
 } from "../../engine";
 import {
-  answerGraph,
+  declaredGraph,
   applyBuild,
   buildWaiting,
   clockEvery,
   inputGraph,
+  importZip,
+  liveFeedReader,
+  NO_NETWORK,
   inputLabel,
   installApp,
   nowSecs,
-  previousDay,
-  readFeed,
   readHead,
   readLiveFeeds,
   setAgencyZone,
   today,
+  type Declared,
   type FrameState,
   type InputDeclaration,
   type InputState,
@@ -44,6 +45,7 @@ import descriptor from "./ui.json";
 assemble("stop-display");
 import type { Boundary } from "../../types/Boundary";
 import type { DirectoryRoute } from "../../types/cap_directory/DirectoryRoute";
+import type { DirectoryStop } from "../../types/cap_directory/DirectoryStop";
 import type { EditDocument } from "../../types/EditDocument";
 import type { GroupedBoard } from "../../types/GroupedBoard";
 import type { LiveDay } from "../../types/LiveDay";
@@ -55,7 +57,6 @@ export type Place = { id: string; name: string };
 const LAYOUTS: Layout[] = ["center", "route", "routes"];
 const BOARD_MS = 20_000;
 const FACE_MS = 5_000;
-const FOUND = 25;
 /// A board whose op threw stays on screen, marked, for this long. Its waits were counted from when it was answered, so it is right only briefly.
 const STALE_BOARD_MS = 2 * BOARD_MS;
 /// The first module that assembles checks the network's pin.
@@ -131,134 +132,79 @@ function fail(e: unknown): void {
   console.error(e);
 }
 
-const request = answerGraph(
-  [
-    {
-      id: "directory.routes",
-      frame: "DisplayAlerts",
-      needs: ["network"],
-      caps: ["directory"],
-      run: async () => {
-        if (!network) return;
-        display.routes = (
-          await ask("directory", "routes", { network_hash: network })
-        ).routes;
-      },
+let withDocument: boolean | null = null;
+
+const request = declaredGraph(
+  descriptor.answers as Declared,
+  {
+    routes: {
+      apply: (a) => void (display.routes = a.routes),
     },
-    {
-      id: "directory.stops?query",
-      frame: "DisplaySetup",
-      needs: ["network", "query", "setup"],
+    found: {
       visible: () => display.setup,
-      caps: ["directory"],
       clear: () => (display.found = null),
-      run: async () => {
-        const text = query.trim();
-        if (!network || !text) {
-          display.found = null;
-          return;
-        }
-        const { stops } = await ask("directory", "stops", {
-          network_hash: network,
-          limit: FOUND,
-          query: text,
-        });
+      apply: (a, _, args) => {
         display.found = {
-          text,
-          places: stops.map((s) => ({ id: s.stop_id, name: s.name })),
+          text: args.query as string,
+          places: a.stops.map((s: DirectoryStop) => ({
+            id: s.stop_id,
+            name: s.name,
+          })),
         };
       },
     },
-    {
-      id: "directory.stops_by_ids",
-      frame: "DisplayHeader",
-      needs: ["network", "stop"],
-      caps: ["directory"],
+    stop_name: {
       clear: () => (display.stop = null),
-      run: async () => {
-        if (!network || !stopId) {
-          display.stop = null;
-          return;
-        }
-        const id = stopId;
-        const [stop] = (
-          await ask("directory", "stops_by_ids", {
-            network_hash: network,
-            ids: [id],
-          })
-        ).stops;
+      apply: (a, _, args) => {
+        const id = (args.ids as string[])[0];
+        const [stop] = a.stops as DirectoryStop[];
         display.stop = stop
           ? { id: stop.stop_id, name: stop.name }
           : { id, name: id };
       },
     },
-    {
-      id: "rt.live",
-      frame: "Live",
-      needs: ["network", "snapshot"],
-      caps: ["rt"],
-      clear: () => (live = null),
+    link: {
       run: async () => {
-        const { trips, vehicles, alerts } = snapshots;
-        if (!network || !boundary || (!trips && !vehicles && !alerts)) {
-          live = null;
-          return;
-        }
-        // The display never reads the live document. The board reads it by hash because rt created it in the linked module, so it never crosses to the page (QAF-49).
-        const args = {
-          network_hash: network,
-          boundary_hash: boundary,
-          rt_hash: trips ?? undefined,
-          vp_hash: vehicles ?? undefined,
-          alerts_hash: alerts ?? undefined,
-          with_document: !(await together("rt", "board")),
-        };
-        const answer = await ask("rt", "live", args);
-        live = produced(
-          "live",
-          answer.live ?? undefined,
-          "rt",
-          answer.live_hash,
-          { remint: { op: "live", args } },
-        );
+        withDocument = (await together("rt", "board")) ? false : null;
       },
     },
-    {
-      id: "board.grouped_board",
-      frame: "DisplayGroup",
-      needs: ["network", "edits", "rt.live", "stop", "clock"],
-      caps: ["board"],
+    rt_live: {
+      clear: () => (live = null),
+      // The display never reads the live document. The board reads it by hash because rt created it in the linked module, so it never crosses to the page (QAF-49).
+      apply: (a, _, args) => {
+        live = produced("live", a.live ?? undefined, "rt", a.live_hash, {
+          remint: { op: "live", args },
+        });
+      },
+    },
+    board: {
       clear: () => (display.board = null),
       // The last board stays, marked, while its waits are still near right.
       keepOnFailure: true,
-      run: async () => {
-        if (!network || !stopId) {
-          display.board = null;
-          return;
-        }
-        try {
-          const board = (
-            await ask("board", "grouped_board", {
-              network_hash: network,
-              edits_hash: edits ?? undefined,
-              stop_id: stopId,
-              date: today(),
-              from_secs: nowSecs(),
-              // The previous date's after-midnight trips still leaving.
-              previous: previousDay(),
-              live_hash: live ?? undefined,
-            })
-          ).board;
-          display.board = board;
-          display.problem = "";
-          boardAt = Date.now();
-        } catch (e) {
-          if (Date.now() - boardAt > STALE_BOARD_MS) display.board = null;
-          throw e;
-        }
+      failed: () => {
+        if (Date.now() - boardAt > STALE_BOARD_MS) display.board = null;
+      },
+      apply: (a) => {
+        display.board = a.board;
+        display.problem = "";
+        boardAt = Date.now();
       },
     },
-  ],
+  },
+  {
+    network: () => network,
+    boundary: () => boundary,
+    edits: () => edits,
+    live: () => live,
+    stop: () => stopId,
+    queryText: () => query.trim(),
+    snapshots: () =>
+      snapshots.trips || snapshots.vehicles || snapshots.alerts ? true : null,
+    trips: () => snapshots.trips,
+    vehicles: () => snapshots.vehicles,
+    alerts: () => snapshots.alerts,
+    withDocument: () => withDocument,
+  },
   display.frames,
   fail,
   display.inputs,
@@ -275,19 +221,6 @@ function release(): Promise<void> {
     snapshots.vehicles,
     snapshots.alerts,
   ]);
-}
-
-function liveFeed(kind: keyof typeof snapshots): Reader<Doc> {
-  return {
-    read: async ({ signal }) => {
-      const url = urls[kind];
-      if (!url || !(await available("rt"))) return null;
-      const snapshot = new Doc("rt", { bytes: await readFeed(url, signal) });
-      const { hash } = await load("rt", snapshot);
-      return { value: snapshot, key: hash };
-    },
-    adopt: (snapshot) => void (snapshots[kind] = snapshot),
-  };
 }
 
 const readers: Record<string, Reader<any>> = {
@@ -387,9 +320,18 @@ const readers: Record<string, Reader<any>> = {
       await release();
     },
   },
-  trips: liveFeed("trips"),
-  vehicles: liveFeed("vehicles"),
-  alerts: liveFeed("alerts"),
+  trips: liveFeedReader(
+    () => urls.trips,
+    (snapshot) => void (snapshots.trips = snapshot),
+  ),
+  vehicles: liveFeedReader(
+    () => urls.vehicles,
+    (snapshot) => void (snapshots.vehicles = snapshot),
+  ),
+  alerts: liveFeedReader(
+    () => urls.alerts,
+    (snapshot) => void (snapshots.alerts = snapshot),
+  ),
 };
 
 const inputs = inputGraph(
@@ -426,25 +368,12 @@ export async function loadFeedBytes(
   display.busy = true;
   display.status = `Loading ${label}…`;
   try {
-    // This is the only time that the page assembles the network module.
-    if (!(await available("network"))) {
-      display.status =
-        "The network capability is unavailable — a GTFS zip cannot be imported without it.";
+    const got = await importZip(bytes);
+    if (!got) {
+      display.status = NO_NETWORK;
       return;
     }
-    const feed = new Doc("feed", { bytes });
-    const imported = await ask("network", "import", { feed_hash: feed });
-    setAgencyZone(imported.timezone);
-    byHand = {
-      network: produced(
-        "network",
-        imported.network,
-        "network",
-        imported.network_hash,
-      ),
-      boundary: new Doc<Boundary>("boundary", { value: imported.boundary }),
-      pin: `zip:${imported.network_hash}`,
-    };
+    byHand = got;
     display.status = "";
     await inputs.read("network", "edits");
   } catch (e) {

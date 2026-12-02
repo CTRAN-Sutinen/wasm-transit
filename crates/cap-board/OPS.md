@@ -45,6 +45,10 @@ The answer also has these parts:
 
 A stop with nothing of its own, that belongs to a walking group (a station pin), answers the group's board. Nothing of its own means nothing leaving and nothing skipped. The answer has `pooled: true`, and each row names its bay. A plain stop never pools.
 
+## stop_boards
+
+The board of each stop in `stop_ids`, on one service date and for one moment. Each row's `board` is what `stop_board` answers for that `id`, with the same `edits_hash`, `live_hash`, `previous`, and `limit`. The rows follow the order of `stop_ids`, and a stop that is asked twice answers twice.
+
 ## grouped_board
 
 The board grouped for the display at a stop. It has one group for each route and destination that serves the stop on the date.

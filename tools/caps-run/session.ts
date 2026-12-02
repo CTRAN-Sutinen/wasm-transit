@@ -23,7 +23,7 @@ import {
 } from "../../web/src/core/engine.ts";
 import { readHead, readHeadKept } from "../../web/src/uis/heads.ts";
 import { moduleError } from "../../web/src/refusals.ts";
-import { serviceClock, zoneOf } from "../../web/src/clock.ts";
+import { previousClock, serviceClock, zoneOf } from "../../web/src/clock.ts";
 import { nodeBus } from "./bus.ts";
 import { readJournal, requestBytes, unpackJournal, writeJournal } from "./journal.ts";
 import { capabilityRecord, kernelOps, kindLoads, opCode, signature } from "./registry.ts";
@@ -230,7 +230,7 @@ export async function runSession(args: SessionArgs): Promise<{ lines: string[]; 
     // Without --tz, the zone comes from the last network that the session
     // has seen: one that an op loads, one that an import or a document
     // answer names, or one that an earlier command saved.
-    const nowMs = Date.now();
+    const nowMs = process.env.CAPS_RUN_NOW ? Date.parse(process.env.CAPS_RUN_NOW) : Date.now();
     let zone: string | null =
       tz ?? [...results].reverse().find((r) => r.zone)?.zone ?? zoneOf(heads.manifest?.value) ?? null;
     const learnZone = (value: unknown, result: Result) => {
@@ -244,6 +244,10 @@ export async function runSession(args: SessionArgs): Promise<{ lines: string[]; 
     const clockRef = (name: string) => {
       if (!zone) {
         throw new Error(`${name} needs the agency's time zone: pass --tz ZONE, or load or import a network in the session first`);
+      }
+      if (name === "$PREVIOUS_DAY") {
+        const { from_secs, length_secs } = previousClock(nowMs, zone);
+        return { from_secs, length_secs };
       }
       const clock = serviceClock(nowMs, zone);
       return name === "$TODAY" ? clock.date : clock.secs;
@@ -290,7 +294,7 @@ export async function runSession(args: SessionArgs): Promise<{ lines: string[]; 
     };
     const resolveRefs = (value: unknown): unknown => {
       if (typeof value === "string") {
-        if (value === "$TODAY" || value === "$NOW_SECS") return clockRef(value);
+        if (value === "$TODAY" || value === "$NOW_SECS" || value === "$PREVIOUS_DAY") return clockRef(value);
         if (value.startsWith("$")) return resolveRef(value);
         return value;
       }

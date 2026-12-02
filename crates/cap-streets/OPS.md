@@ -61,6 +61,14 @@ The answer relates to other ops in these ways:
 
 A point with no walkable street nearby walks nowhere, and `walks` is empty.
 
+## ends
+
+Answer the two ends of a plan from two places, as the router's `plan` reads them (`crates/cap-router/OPS.md`). A place is `{id, name, point}`, and `point` is `{lat, lon}`. A place with no `point` is a stop, and its end is its id. A place with a `point` is a spot off the network, and its end is `{id, name, walks}`, where `walks` are the walks that `access` answers from that point.
+
+`direct` is the walk from the first place to the second, as `access` answers it with `to`. It is null unless both places have a point, and null when no walk is within the limit.
+
+`streets_hash` is needed only when a place has a point. Without it, a point is refused: "planning from a point needs the published streets". The pace is `access`'s: `speed_mps` and `max_walk_secs`.
+
 ## snap
 
 Find the nearest street position to `(lat, lon)`. The answer holds these fields:

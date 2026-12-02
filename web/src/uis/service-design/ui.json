@@ -25,32 +25,9 @@
     "migrate.version",
     "migrate.migrate",
     "network.import",
-    "network.validate",
     "network.export",
     "network.stored_plans",
-    "analysis.service_groups",
-    "analysis.route_frequency",
-    "analysis.hourly_trips",
-    "analysis.network_stats",
-    "analysis.service_type_compare",
-    "runcut.suggest_blocks",
-    "analysis.type_coverage",
-    "analysis.unserved_points",
-    "analysis.route_overlap",
-    "analysis.hub_connections",
-    "analysis.stop_gaps",
-    "analysis.missed_connections",
-    "analysis.longest_waits",
-    "directory.routes",
-    "directory.stops",
-    "directory.route_detail",
-    "directory.timetable",
-    "directory.focus",
     "author.apply",
-    "plans.resolve",
-    "plans.periods",
-    "plans.validate",
-    "stops.read_pick",
     "stops.export_pick"
   ],
   "components": [
@@ -133,5 +110,317 @@
   "offline": true,
   "precache_assembly": false,
   "spec": "web/e2e/ui-service-design.spec.mjs",
-  "generated": "2026-10-30"
+  "generated": "2026-10-30",
+  "answers": {
+    "inputs": [
+      "active",
+      "base",
+      "compare",
+      "published",
+      "stops-doc",
+      "plans",
+      "group",
+      "route",
+      "direction",
+      "stop",
+      "view",
+      "layer",
+      "layerDoc",
+      "layerInfo",
+      "coverage-params",
+      "coverageParams",
+      "window",
+      "windowSecs",
+      "planInfos",
+      "unhealthy",
+      "heldStops",
+      "heldPlans"
+    ],
+    "nodes": [
+      {
+        "id": "document_active",
+        "frame": "",
+        "needs": ["active"]
+      },
+      {
+        "id": "document_compare",
+        "frame": "",
+        "needs": ["compare"]
+      },
+      {
+        "id": "groups",
+        "frame": "Groups",
+        "needs": ["document_active"],
+        "op": "analysis.service_groups",
+        "args": {
+          "network_hash": "$active"
+        }
+      },
+      {
+        "id": "routes",
+        "frame": "ContextBar",
+        "needs": ["document_active"],
+        "op": "directory.routes",
+        "args": {
+          "network_hash": "$active"
+        }
+      },
+      {
+        "id": "frequency",
+        "frame": "FrequencyGrid",
+        "needs": ["document_active", "group", "view"],
+        "op": "analysis.route_frequency",
+        "args": {
+          "network_hash": "$active",
+          "members": "$group.members"
+        }
+      },
+      {
+        "id": "hourly",
+        "frame": "DayProfile",
+        "needs": ["document_active", "group", "view"],
+        "op": "analysis.hourly_trips",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day"
+        }
+      },
+      {
+        "id": "stats",
+        "frame": "DayProfile",
+        "needs": ["document_active", "group", "view"],
+        "op": "analysis.network_stats",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day",
+          "include_routes": false,
+          "include_stops": false,
+          "include_service_types": false
+        }
+      },
+      {
+        "id": "type_compare",
+        "frame": "Comparison",
+        "needs": ["document_active", "document_compare", "group"],
+        "op": "analysis.service_type_compare",
+        "args": {
+          "base_hash": "$base",
+          "network_hash": "$active",
+          "members": "$group.members"
+        }
+      },
+      {
+        "id": "vehicles",
+        "frame": "Vehicles",
+        "needs": ["document_active", "group"],
+        "op": "runcut.suggest_blocks",
+        "args": {
+          "network_hash": "$active",
+          "edits_hash": null,
+          "date": "$group.day"
+        }
+      },
+      {
+        "id": "route_detail",
+        "frame": "RouteHeader",
+        "needs": ["document_active", "route", "view"],
+        "op": "directory.route_detail",
+        "args": {
+          "network_hash": "$active",
+          "route_id": "$route"
+        }
+      },
+      {
+        "id": "timetable",
+        "frame": "StringLine",
+        "needs": [
+          "document_active",
+          "document_compare",
+          "route",
+          "direction",
+          "group",
+          "view"
+        ],
+        "op": "directory.timetable",
+        "args": {
+          "network_hash": "$active",
+          "route_id": "$route",
+          "direction?": "$direction",
+          "members": "$group.members",
+          "compare_hash?": "$base"
+        }
+      },
+      {
+        "id": "focus",
+        "frame": "RouteMap",
+        "needs": ["document_active", "route", "view"],
+        "op": "directory.focus",
+        "args": {
+          "network_hash": "$active",
+          "kind": "route",
+          "id": "$route"
+        }
+      },
+      {
+        "id": "coverage",
+        "frame": "Coverage",
+        "needs": [
+          "document_active",
+          "group",
+          "layer",
+          "coverage-params",
+          "window",
+          "view"
+        ],
+        "op": "analysis.type_coverage",
+        "requires": ["layerDoc"],
+        "args": {
+          "network_hash": "$active",
+          "layer_hash": "$layerDoc",
+          "members": "$group.members",
+          "field": "$layerInfo.field",
+          "label": "$layerInfo.label",
+          "radius_m": "$coverageParams.radius_m",
+          "frequent_secs": "$coverageParams.frequent_secs",
+          "min_departures": "$coverageParams.min_departures",
+          "window?": "$windowSecs"
+        }
+      },
+      {
+        "id": "unserved",
+        "frame": "Unserved",
+        "needs": [
+          "document_active",
+          "group",
+          "layer",
+          "coverage-params",
+          "view"
+        ],
+        "op": "analysis.unserved_points",
+        "args": {
+          "network_hash": "$active",
+          "layer_hash": "$layerDoc",
+          "field": "$layerInfo.field",
+          "label": "$layerInfo.label",
+          "radius_m": "$coverageParams.radius_m",
+          "members": "$group.members"
+        }
+      },
+      {
+        "id": "stops",
+        "frame": "HubPicker",
+        "needs": ["document_active", "view"],
+        "op": "directory.stops",
+        "args": {
+          "network_hash": "$active",
+          "limit": null
+        }
+      },
+      {
+        "id": "overlap",
+        "frame": "Corridors",
+        "needs": ["document_active", "group", "view"],
+        "op": "analysis.route_overlap",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day"
+        }
+      },
+      {
+        "id": "connections",
+        "frame": "HubMatrix",
+        "needs": ["document_active", "group", "stop", "view"],
+        "op": "analysis.hub_connections",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day",
+          "stop_id": "$stop"
+        }
+      },
+      {
+        "id": "gaps",
+        "frame": "StopWaits",
+        "needs": ["document_active", "group", "stop", "view"],
+        "op": "analysis.stop_gaps",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day",
+          "stop_id": "$stop"
+        }
+      },
+      {
+        "id": "missed",
+        "frame": "NearMisses",
+        "needs": ["document_active", "group", "stop", "view"],
+        "op": "analysis.missed_connections",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day",
+          "stop_id": "$stop"
+        }
+      },
+      {
+        "id": "waits",
+        "frame": "LongestWaits",
+        "needs": ["document_active", "group", "window", "view"],
+        "op": "analysis.longest_waits",
+        "args": {
+          "network_hash": "$active",
+          "date": "$group.day",
+          "window?": "$windowSecs",
+          "limit": 25
+        }
+      },
+      {
+        "id": "plan_in_force",
+        "frame": "PickTimeline",
+        "needs": ["plans"],
+        "op": "plans.resolve",
+        "args": {
+          "plans": "$planInfos",
+          "date": "$TODAY"
+        }
+      },
+      {
+        "id": "plan_periods",
+        "frame": "PickTimeline",
+        "op": "plans.periods",
+        "args": {
+          "plans": "$planInfos"
+        },
+        "needs": ["plan_in_force"]
+      },
+      {
+        "id": "plan_issues",
+        "frame": "PickTimeline",
+        "needs": ["plan_periods"],
+        "op": "plans.validate",
+        "args": {
+          "plans": "$planInfos"
+        }
+      },
+      {
+        "id": "health",
+        "frame": "Readiness",
+        "needs": ["document_active", "published", "stops-doc"],
+        "op": "network.validate",
+        "requires": ["unhealthy"],
+        "args": {
+          "network_hash": "$active"
+        }
+      },
+      {
+        "id": "pick_warnings",
+        "frame": "",
+        "needs": ["health"],
+        "op": "stops.read_pick",
+        "requires": ["heldStops"],
+        "args": {
+          "network_hash": "$active",
+          "stops_hash": "$heldStops",
+          "published?": "$heldPlans"
+        }
+      }
+    ]
+  }
 }

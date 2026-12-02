@@ -29,7 +29,7 @@ import {
   type DeploymentManifest,
 } from "../../engine";
 import {
-  answerGraph,
+  declaredGraph,
   applyBuild,
   buildWaiting,
   onBuildReady,
@@ -41,6 +41,7 @@ import {
   reason,
   setAgencyZone,
   today,
+  type Declared,
   type FrameState,
   type InputDeclaration,
   type InputState,
@@ -187,211 +188,119 @@ async function act(
   }
 }
 
-const request = answerGraph(
-  [
-    {
-      id: "document.stops",
-      frame: "",
-      needs: ["stops-doc", "seed-network"],
+let recordedEvents: { stop: string; event: Event }[] = [];
+
+const request = declaredGraph(
+  descriptor.answers as Declared,
+  {
+    document_stops: {
       run: async () => {
         if (!(await available("stops"))) return void (stopsDoc = null);
         st.held = !!heldStops;
-        if (heldStops) return void (stopsDoc = heldStops);
-        // No stops document yet (the deployment keeps none, not a read that failed): the stops of the network running today, not saved until the first change.
-        if (st.inputs.stops?.kind !== "none" || !seedNetwork)
-          return void (stopsDoc = null);
-        const seeded = await ask("stops", "seed", {
-          network_hash: seedNetwork,
-        });
-        stopsDoc = produced("stops", seeded.stops, "stops", seeded.stops_hash);
+        stopsDoc = heldStops;
       },
     },
-    {
-      id: "document.requests",
-      frame: "",
-      needs: ["requests-doc"],
+    seed_stops: {
+      // No stops document yet (the deployment keeps none, not a read that failed): the stops of the network running today, not saved until the first change.
+      apply: (a) => {
+        stopsDoc = produced("stops", a.stops, "stops", a.stops_hash);
+      },
+    },
+    document_requests: {
       run: async () => {
         requestsDoc = (await available("requests")) ? heldRequests : null;
       },
     },
-    {
-      id: "requests.requests_for",
-      frame: "Requests",
-      needs: ["document.requests", "open"],
-      caps: ["requests"],
+    requests_for: {
       clear: () => (st.requests = []),
-      run: async () => {
-        if (!requestsDoc || !st.open) return void (st.requests = []);
-        st.requests = (
-          await ask("requests", "requests_for", {
-            requests_hash: requestsDoc,
-            stop: st.open,
-          })
-        ).requests;
-      },
+      apply: (a) => void (st.requests = a.requests),
     },
-    {
-      id: "requests.list",
-      frame: "Work",
-      needs: ["document.requests", "document.stops", "date", "work"],
-      caps: ["requests", "stops"],
+    work_list: {
       clear: () => ((st.work = []), (st.workCounts = []), (st.workStops = [])),
-      run: async () => {
-        if (!requestsDoc)
-          return void (
-            (st.work = []),
-            (st.workCounts = []),
-            (st.workStops = [])
-          );
-        const listed = await ask("requests", "list", {
-          requests_hash: requestsDoc,
-          ...(st.workStatuses.length ? { statuses: [...st.workStatuses] } : {}),
-          ...(st.workJobs.length ? { jobs: [...st.workJobs] } : {}),
-        });
-        st.work = listed.requests;
-        st.workCounts = listed.counts;
-        st.workStops = stopsDoc
-          ? (
-              await ask("stops", "stops_on", {
-                stops_hash: stopsDoc,
-                date: readDate(),
-                stop_ids: listed.requests.map((r) => r.request.stop),
-              })
-            ).stops
-          : [];
+      apply: (a) => {
+        st.work = a.requests;
+        st.workCounts = a.counts;
       },
     },
-    {
-      id: "stops.feed_events",
-      frame: "Feed",
-      needs: ["document.stops", "feed"],
-      caps: ["stops"],
+    work_stops: {
+      starved: () => (st.workStops = []),
+      apply: (a) => void (st.workStops = a.stops),
+    },
+    feed_events: {
       clear: () => (st.feed = null),
-      run: async () => {
-        st.feed = null;
-        if (!stopsDoc || !st.held || !feed) return;
-        const recorded = (
-          await ask("stops", "feed_events", {
-            stops_hash: stopsDoc,
-            feed: feed.id,
-          })
-        ).events;
-        const now = await ask("stops", "import_events", {
-          stops_hash: stopsDoc,
-          network_hash: feed.network,
-        });
-        if (!recorded.length && !now.unlisted.length && !now.unapplied.length)
-          return;
-        st.feed = {
-          on: now.on,
-          recorded,
-          unlisted: now.unlisted,
-          unapplied: now.unapplied,
-        };
+      starved: () => (st.feed = null),
+      apply: (a) => void (recordedEvents = a.events),
+    },
+    feed_imports: {
+      starved: () => (st.feed = null),
+      apply: (a) => {
+        st.feed =
+          recordedEvents.length || a.unlisted.length || a.unapplied.length
+            ? {
+                on: a.on,
+                recorded: recordedEvents,
+                unlisted: a.unlisted,
+                unapplied: a.unapplied,
+              }
+            : null;
       },
     },
-    {
-      id: "stops.stops_on",
-      frame: "Stops",
-      needs: ["document.stops", "date", "show"],
-      caps: ["stops"],
+    stops_all: {
       clear: () => ((st.all = []), (st.shown = []), (st.counts = [])),
-      run: async () => {
-        if (!stopsDoc)
-          return void ((st.all = []), (st.shown = []), (st.counts = []));
-        const all = await ask("stops", "stops_on", {
-          stops_hash: stopsDoc,
-          date: readDate(),
-        });
-        st.all = all.stops;
-        st.counts = all.counts;
-        st.shown = (
-          await ask("stops", "stops_on", {
-            stops_hash: stopsDoc,
-            date: readDate(),
-            statuses: [...st.show],
-          })
-        ).stops;
+      apply: (a) => {
+        st.all = a.stops;
+        st.counts = a.counts;
       },
     },
-    {
-      id: "stops.stops_near",
-      frame: "Near",
-      needs: ["document.stops", "date", "show", "near"],
-      caps: ["stops"],
+    stops_shown: {
+      apply: (a) => void (st.shown = a.stops),
+    },
+    stops_near: {
       clear: () => (st.nearby = null),
-      run: async () => {
-        if (!stopsDoc || !st.near) return void (st.nearby = null);
-        st.nearby = (
-          await ask("stops", "stops_near", {
-            stops_hash: stopsDoc,
-            date: readDate(),
-            lat: st.near.lat,
-            lon: st.near.lon,
-            limit: 12,
-            statuses: [...st.show],
-          })
-        ).stops;
-      },
+      apply: (a) => void (st.nearby = a.stops),
     },
-    {
-      // The rule is judged on the agency's today, the day a write would be judged on, not the date read.
-      id: "stops.request_warnings",
-      frame: "Requests",
-      needs: ["document.stops", "document.requests", "open"],
-      caps: ["stops"],
+    request_warnings: {
       clear: () => (st.requestWarnings = {}),
-      run: async () => {
-        if (!stopsDoc || !requestsDoc || !st.open)
-          return void (st.requestWarnings = {});
-        const got = await ask("stops", "request_warnings", {
-          stops_hash: stopsDoc,
-          requests_hash: requestsDoc,
-          date: today(),
-          stop: st.open,
-        });
+      apply: (a) => {
         st.requestWarnings = Object.fromEntries(
-          got.warnings.map((w) => [
+          a.warnings.map((w: { request: string; stop: string; reason: string }) => [
             w.request,
             `This request names stop ${w.stop}, which ${w.reason}.`,
           ]),
         );
       },
     },
-    {
-      id: "stops.stop",
-      frame: "Card",
-      needs: ["document.stops", "date", "open"],
-      caps: ["stops"],
+    stop_card: {
       clear: () => (st.card = null),
-      run: async () => {
-        if (!stopsDoc || !st.open) return void (st.card = null);
-        st.card = await ask("stops", "stop", {
-          stops_hash: stopsDoc,
-          stop_id: st.open,
-          date: readDate(),
-        });
-      },
+      apply: (a) => void (st.card = a),
     },
-    {
-      id: "directory.stop_detail",
-      frame: "Served",
-      needs: ["network", "open"],
-      caps: ["directory"],
+    served_day: {
       // A network that could not be read is said, never "no route stops here".
       inputs: ["network"],
       clear: () => (st.served = null),
-      run: async () => {
-        if (!st.open || !datedNetwork) return void (st.served = null);
-        st.served = (
-          await ask("directory", "stop_detail", {
-            network_hash: datedNetwork.network,
-            stop_id: st.open,
-          })
-        ).detail;
-      },
     },
-  ],
+    served: {
+      inputs: ["network"],
+      clear: () => (st.served = null),
+      apply: (a) => void (st.served = a.detail),
+    },
+  },
+  {
+    stopsDoc: () => stopsDoc,
+    seedNetwork: () =>
+      !heldStops && st.inputs.stops?.kind === "none" ? seedNetwork : null,
+    requestsDoc: () => requestsDoc,
+    held: () => (st.held ? true : null),
+    open: () => st.open,
+    date: () => readDate(),
+    show: () => [...st.show],
+    near: () => st.near,
+    workStatuses: () => (st.workStatuses.length ? [...st.workStatuses] : null),
+    workJobs: () => (st.workJobs.length ? [...st.workJobs] : null),
+    feedId: () => feed?.id ?? null,
+    feedNetwork: () => feed?.network ?? null,
+    datedNetwork: () => datedNetwork?.network ?? null,
+  },
   st.frames,
   (e) => say(`Error: ${message(e)}`, true),
   st.inputs,

@@ -1,9 +1,21 @@
 // Only the host layer imports this file. Shells and components never do.
 
 import { idbGet, idbSet } from "../idb";
+import { nodes as declare, type Binding, type Declared } from "./declared";
 import { onNewerBuild } from "../versions";
 import { previousClock, serviceClock } from "../clock";
-import { available, readJournal, startJournal, type CapId } from "../engine";
+import {
+  ask,
+  available,
+  Doc,
+  load,
+  produced,
+  readJournal,
+  startJournal,
+  type CapId,
+} from "../engine";
+import type { Boundary } from "../types/Boundary";
+import type { Network } from "../types/Network";
 import {
   answers,
   type AnswerNode,
@@ -113,6 +125,54 @@ export function answerGraph(
     inputs,
   });
 }
+
+// The answers that a UI's `ui.json` declares (docs/architecture/generated-uis.md,
+// "The answers"). `binds` says where each answer goes. `values` reads the
+// host's inputs when a node asks. `?answers` in the address keeps every
+// node's last answer in `transitAnswers` for the parity gate.
+export function declaredGraph(
+  declared: Declared,
+  binds: Record<string, Binding>,
+  values: Record<string, () => unknown>,
+  frames: Record<string, FrameState>,
+  onerror: (e: unknown) => void,
+  inputs?: Record<string, InputState>,
+): Request {
+  const seen =
+    typeof location !== "undefined" &&
+    new URLSearchParams(location.search).has("answers")
+      ? ((globalThis as { transitAnswers?: Record<string, unknown> })
+          .transitAnswers ??= {})
+      : null;
+  return answerGraph(
+    declare(
+      declared,
+      binds,
+      {
+        inputs: values,
+        ask: (cap, op, args) =>
+          (ask as (c: string, o: string, a: unknown) => Promise<unknown>)(
+            cap,
+            op,
+            args,
+          ),
+        available: (cap) => available(cap as CapId),
+        clock: (name) =>
+          name === "TODAY"
+            ? today()
+            : name === "NOW_SECS"
+              ? nowSecs()
+              : previousDay(),
+        record: seen ? (id, answer) => void (seen[id] = answer) : undefined,
+      },
+    ),
+    frames,
+    onerror,
+    inputs,
+  );
+}
+
+export type { Binding, Declared } from "./declared";
 
 export { ReadFailed } from "./inputs";
 export type {
@@ -336,6 +396,47 @@ export async function readFeed(
   }
   if (!resp.ok) throw failedOf(resp);
   return new Uint8Array(await resp.arrayBuffer());
+}
+
+/// A feed that does not answer drops its snapshot, so answers read the schedule and say so. A stale prediction never shows as live.
+export function liveFeedReader(
+  urlOf: () => string | undefined,
+  hold: (snapshot: Doc | null) => void,
+): Reader<Doc> {
+  return {
+    read: async ({ signal }) => {
+      const url = urlOf();
+      if (!url || !(await available("rt"))) return null;
+      const snapshot = new Doc("rt", { bytes: await readFeed(url, signal) });
+      const { hash } = await load("rt", snapshot);
+      return { value: snapshot, key: hash };
+    },
+    adopt: hold,
+  };
+}
+
+export const NO_NETWORK =
+  "The network capability is unavailable — a GTFS zip cannot be imported without it.";
+
+/// A GTFS zip that a person loads by hand. This is the only time that the page assembles the network module. Null when it did not assemble.
+export async function importZip(
+  bytes: Uint8Array,
+): Promise<{ network: Doc<Network>; boundary: Doc<Boundary>; pin: string } | null> {
+  if (!(await available("network"))) return null;
+  const imported = await ask("network", "import", {
+    feed_hash: new Doc("feed", { bytes }),
+  });
+  setAgencyZone(imported.timezone);
+  return {
+    network: produced(
+      "network",
+      imported.network,
+      "network",
+      imported.network_hash,
+    ),
+    boundary: new Doc<Boundary>("boundary", { value: imported.boundary }),
+    pin: `zip:${imported.network_hash}`,
+  };
 }
 
 // A host's reads are its declared inputs, so this only ticks.

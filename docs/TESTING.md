@@ -446,6 +446,13 @@ page, control by control, and checks each answer against `caps-run`.
   "Parity"). A question that caps-run answers and the UI does not show
   is a finding only when the UI's workflow needs it. Many ops serve
   agents or another UI.
+- **A UI's declared answers are held equal in the page and in
+  `caps-run ui`.** `web/e2e/answers-parity.spec.mjs` opens a page with
+  `?answers` at a fixed instant, reads each node's answer from
+  `transitAnswers`, runs the same declaration through
+  `caps-run ui <id>` over the same fixture (`CAPS_RUN_NOW` pins the
+  instant), and compares every node that both ran. It covers
+  stop-display, ride-now, and service-design.
 - **Pin each control that you fix** in the UI's spec.
 - **The standing end-to-end test** is `qa/route-99/`
   (`qa/route-99/run.sh`; its README has the steps). It runs one new

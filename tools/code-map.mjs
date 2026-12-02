@@ -87,7 +87,7 @@ for (const id of uiIds) {
   const j = JSON.parse(fs.readFileSync(path.join(repo, "web/src/uis", id, "ui.json"), "utf8"));
   uiMeta[id] = j;
   const node = ensure(`ui:${id}`);
-  for (const op of [...(j.ops || []), ...(j.fetched_ops || [])]) {
+  for (const op of [...(j.ops || []), ...(j.answers?.nodes || []).map((n) => n.op).filter(Boolean), ...(j.fetched_ops || [])]) {
     const [cap, name] = op.split(".");
     if (!nodes[`cap-${cap}`]) continue;
     (node.asks[`cap-${cap}`] ??= []).push(name);

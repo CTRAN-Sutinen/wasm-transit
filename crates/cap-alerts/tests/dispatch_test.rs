@@ -347,3 +347,19 @@ fn receive_answers_a_refused_template_with_no_entry() {
     assert_eq!(got["refused"]["op"], 0, "{got}");
     assert!(got.get("entry").is_none());
 }
+
+/// `flags` with an `alert` is the flags of that alert alone, in the order of
+/// all the flags (`OPS.md` "flags").
+#[test]
+fn flags_of_one_alert_are_that_alerts_flags() {
+    let alerts_hash =
+        ok(json!({ "op": "load_service_alerts", "alerts": sample() }))["alerts_hash"].clone();
+    let all = ok(json!({ "op": "flags", "alerts_hash": alerts_hash, "network_hash": network_hash(), "languages": ["en", "es"] }));
+    let all = all["flags"].as_array().expect("flags");
+    assert!(all.iter().any(|f| f["alert"] == "a1"), "the sample flags a1");
+    for id in ["a1", "a2", "nope"] {
+        let one = ok(json!({ "op": "flags", "alerts_hash": alerts_hash, "network_hash": network_hash(), "languages": ["en", "es"], "alert": id }));
+        let want: Vec<_> = all.iter().filter(|f| f["alert"] == id).cloned().collect();
+        assert_eq!(one["flags"].as_array().expect("flags"), &want, "{id}");
+    }
+}

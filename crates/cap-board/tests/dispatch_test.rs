@@ -640,3 +640,53 @@ fn an_alert_reaches_each_entitys_departures_as_published() {
     assert!(e[2]["not_published"].is_string(), "{}", e[2]);
     assert_eq!(out["ok"]["reach"]["departures"], 2);
 }
+
+/// `stop_boards` is `stop_board` for each stop asked, in the order asked,
+/// with and without the edits in force (`OPS.md` "stop_boards").
+#[test]
+fn stop_boards_are_each_stops_board_in_order() {
+    let network_hash = load_network();
+    let edits_hash = load_edits(&network_hash, vec![record(EditStatus::Accepted, 60)]);
+    let ids = ["B", "A", "nowhere", "A"];
+    for edits in [None, Some(edits_hash)] {
+        let rows = match dispatch(Request::StopBoards {
+            network_hash: network_hash.clone(),
+            edits_hash: edits.clone(),
+            stop_ids: ids.iter().map(|s| s.to_string()).collect(),
+            date: DATE.into(),
+            from_secs: 28_000,
+            limit: 3,
+            live_hash: None,
+            previous: None,
+        })
+        .unwrap()
+        {
+            Response::StopBoards { stops } => stops,
+            _ => panic!("stop_boards"),
+        };
+        assert_eq!(rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ids);
+        for row in &rows {
+            let one = match dispatch(Request::StopBoard {
+                network_hash: network_hash.clone(),
+                edits_hash: edits.clone(),
+                stop_id: row.id.clone(),
+                date: DATE.into(),
+                from_secs: 28_000,
+                limit: 3,
+                live_hash: None,
+                previous: None,
+            })
+            .unwrap()
+            {
+                Response::StopBoard { board } => board,
+                _ => panic!("stop_board"),
+            };
+            assert_eq!(
+                serde_json::to_value(&row.board).unwrap(),
+                serde_json::to_value(&one).unwrap(),
+                "{}",
+                row.id
+            );
+        }
+    }
+}

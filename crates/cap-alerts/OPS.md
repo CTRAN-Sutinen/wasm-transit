@@ -72,6 +72,8 @@ What a person is told about the alerts that are not withdrawn. Nothing here refu
 - an informed route, direction, stop, or trip that the network does not have (`unknown_route`, `unknown_direction`, `unknown_stop`, `unknown_trip`);
 - a text with no translation for a language of `languages`, the deployment's languages (`missing_translation`, naming the field and the language).
 
+With `alert`, the op answers the flags of that alert alone, in the order of all the flags.
+
 ## validate_templates
 
 What a template write must pass. The op lists every refusal, and each refusal names its template and its problem:

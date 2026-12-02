@@ -26,6 +26,14 @@ pub struct WatchBoardStop {
     pub board: StopBoard,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export, export_to = "cap_board/"))]
+pub struct StopBoardRow {
+    pub id: String,
+    pub board: StopBoard,
+}
+
 /// `from_secs` is the board's moment on the previous date's clock, past
 /// 86400 after midnight. `length_secs` is that date's length from anchor to
 /// anchor: 86400, or 82800 or 90000 across a clock change. GTFS times past
@@ -86,6 +94,22 @@ pub enum Request {
         date: String,
         alert: transit_alerts::ServiceAlert,
     },
+    StopBoards {
+        network_hash: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        edits_hash: Option<String>,
+        stop_ids: Vec<String>,
+        date: String,
+        from_secs: u32,
+        limit: u32,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        live_hash: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        previous: Option<Previous>,
+    },
     WatchlistBoard {
         watchlist_hash: String,
         network_hash: String,
@@ -114,6 +138,9 @@ pub enum Response {
     },
     GroupedBoard {
         board: GroupedBoard,
+    },
+    StopBoards {
+        stops: Vec<StopBoardRow>,
     },
     WatchlistBoard {
         stops: Vec<WatchBoardStop>,
@@ -252,6 +279,38 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 )?;
             }
             Ok(Response::GroupedBoard { board })
+        }
+        Request::StopBoards {
+            network_hash,
+            edits_hash,
+            stop_ids,
+            date,
+            from_secs,
+            limit,
+            live_hash,
+            previous,
+        } => {
+            let days = Days::read(&network_hash, edits_hash.as_deref(), &date, previous)?;
+            let at = days.at(&date, from_secs);
+            let network = kind::<transit_network::Network>().require(&network_hash)?;
+            let live = live_hash
+                .as_deref()
+                .map(|h| kind::<transit_live::LiveDay>().require(h))
+                .transpose()?;
+            let stops = stop_ids
+                .into_iter()
+                .map(|id| StopBoardRow {
+                    board: transit_dispatch::stop_board_at(
+                        &network,
+                        &at,
+                        &id,
+                        limit as usize,
+                        live.as_deref(),
+                    ),
+                    id,
+                })
+                .collect();
+            Ok(Response::StopBoards { stops })
         }
         Request::WatchlistBoard {
             watchlist_hash,

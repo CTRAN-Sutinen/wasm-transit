@@ -30,7 +30,7 @@ import {
 } from "../../engine";
 import { stopWarnings, withStopVersions } from "../picks";
 import {
-  answerGraph,
+  declaredGraph,
   applyBuild,
   buildWaiting,
   onBuildReady,
@@ -42,6 +42,7 @@ import {
   reason,
   setAgencyZone,
   today,
+  type Declared,
   type FrameState,
   type InputDeclaration,
   type InputState,
@@ -197,9 +198,8 @@ function groupMembers(): string[] {
   return selectedGroup()?.members ?? [];
 }
 
-/// Every date that a combination holds runs exactly its members, so its first date works as an address.
 function groupDay(): string {
-  return selectedGroup()?.dates[0] ?? "";
+  return selectedGroup()?.day ?? "";
 }
 
 function syncEditType(): void {
@@ -319,28 +319,26 @@ const on =
   () =>
     views.includes(sd.view);
 
-const request = answerGraph(
-  [
-    {
-      id: "document.active",
-      frame: "",
-      needs: ["active"],
+let chainParts: { inForce: unknown; periods: unknown } | null = null;
+let healthWarnings: NetworkWarning[] = [];
+
+const request = declaredGraph(
+  descriptor.answers as Declared,
+  {
+    document_active: {
       run: async () => {
         await readPlan(sd.activeKey, readStoredNetwork);
       },
     },
-    {
-      id: "analysis.service_groups",
-      frame: "Groups",
-      needs: ["document.active"],
-      caps: ["analysis"],
+    document_compare: {
+      run: async () => {
+        if (sd.compareKey) await readPlan(sd.compareKey, readStoredNetwork);
+      },
+    },
+    groups: {
       clear: () => (sd.groups = []),
-      run: async (touch) => {
-        const doc = active();
-        if (!doc) return;
-        sd.groups = (
-          await ask("analysis", "service_groups", { network_hash: docOf(doc) })
-        ).groups;
+      apply: (a, touch) => {
+        sd.groups = a.groups;
         if (!sd.groups.some((g) => g.id === sd.group)) {
           sd.group = sd.groups[0]?.id ?? "";
           touch("group");
@@ -348,141 +346,38 @@ const request = answerGraph(
         syncEditType();
       },
     },
-    {
-      id: "directory.routes",
-      frame: "ContextBar",
-      needs: ["document.active"],
-      caps: ["directory"],
+    routes: {
       clear: () => (sd.routes = []),
-      run: async () => {
-        const doc = active();
-        if (!doc) return;
-        sd.routes = (
-          await ask("directory", "routes", { network_hash: docOf(doc) })
-        ).routes;
-      },
+      apply: (a) => void (sd.routes = a.routes),
     },
-    {
-      id: "analysis.route_frequency",
-      frame: "FrequencyGrid",
-      needs: ["document.active", "group", "view"],
-      caps: ["analysis"],
+    frequency: {
       visible: on("network", "route"),
       clear: () => (sd.frequency = null),
-      run: async () => {
-        const doc = active();
-        if (!doc || !sd.group) return void (sd.frequency = null);
-        sd.frequency = (
-          await ask("analysis", "route_frequency", {
-            network_hash: docOf(doc),
-            members: groupMembers(),
-          })
-        ).frequency;
-      },
+      apply: (a) => void (sd.frequency = a.frequency),
     },
-    {
-      id: "analysis.hourly_trips",
-      frame: "DayProfile",
-      needs: ["document.active", "group", "view"],
-      caps: ["analysis"],
+    hourly: {
       visible: on("network"),
       clear: () => (sd.hourly = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date) return void (sd.hourly = null);
-        sd.hourly = (
-          await ask("analysis", "hourly_trips", {
-            network_hash: docOf(doc),
-            date,
-          })
-        ).hours;
-      },
+      apply: (a) => void (sd.hourly = a.hours),
     },
-    {
-      id: "analysis.network_stats",
-      frame: "DayProfile",
-      needs: ["document.active", "group", "view"],
-      caps: ["analysis"],
+    stats: {
       visible: on("network"),
       clear: () => (sd.dayStats = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date) return void (sd.dayStats = null);
-        sd.dayStats = (
-          await ask("analysis", "network_stats", {
-            network_hash: docOf(doc),
-            date,
-            include_routes: false,
-            include_stops: false,
-            include_service_types: false,
-          })
-        ).stats;
-      },
+      apply: (a) => void (sd.dayStats = a.stats),
     },
-    {
-      id: "document.compare",
-      frame: "",
-      needs: ["compare"],
-      run: async () => {
-        if (sd.compareKey) await readPlan(sd.compareKey, readStoredNetwork);
-      },
-    },
-    {
-      id: "analysis.service_type_compare",
-      frame: "Comparison",
-      needs: ["document.active", "document.compare", "group"],
-      caps: ["analysis"],
+    type_compare: {
       clear: () => (sd.comparison = null),
-      run: async () => {
-        const [doc, base] = [active(), baseline()];
-        if (!doc || !base || !sd.group) return void (sd.comparison = null);
-        sd.comparison = (
-          await ask("analysis", "service_type_compare", {
-            base_hash: docOf(base),
-            network_hash: docOf(doc),
-            members: groupMembers(),
-          })
-        ).comparison;
-      },
+      apply: (a) => void (sd.comparison = a.comparison),
     },
-    {
-      // Runs under the terminals' recovery floors, since this UI loads no work rules.
-      id: "runcut.suggest_blocks",
-      frame: "Vehicles",
-      needs: ["document.active", "group"],
-      caps: ["runcut"],
+    vehicles: {
       clear: () => (sd.vehicles = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date) return void (sd.vehicles = null);
-        sd.vehicles = (
-          await ask("runcut", "suggest_blocks", {
-            network_hash: docOf(doc),
-            edits_hash: null,
-            date,
-          })
-        ).suggestion;
-      },
+      apply: (a) => void (sd.vehicles = a.suggestion),
     },
-    {
-      id: "directory.route_detail",
-      frame: "RouteHeader",
-      needs: ["document.active", "route", "view"],
-      caps: ["directory"],
+    route_detail: {
       visible: on("route"),
       clear: () => (sd.routeDetail = null),
-      run: async (touch) => {
-        const doc = active();
-        if (!doc || !sd.route) return void (sd.routeDetail = null);
-        sd.routeDetail = (
-          await ask("directory", "route_detail", {
-            network_hash: docOf(doc),
-            route_id: sd.route,
-          })
-        ).detail;
+      apply: (a, touch) => {
+        sd.routeDetail = a.detail;
         const directions = sd.routeDetail?.directions ?? [];
         if (!directions.some((d) => d.direction === sd.direction)) {
           sd.direction = directions[0]?.direction ?? null;
@@ -490,279 +385,132 @@ const request = answerGraph(
         }
       },
     },
-    {
-      id: "directory.timetable",
-      frame: "StringLine",
-      needs: [
-        "document.active",
-        "document.compare",
-        "route",
-        "direction",
-        "group",
-        "view",
-      ],
-      caps: ["directory"],
+    timetable: {
       visible: on("route"),
       clear: () => (sd.timetable = null),
-      run: async () => {
-        const [doc, base] = [active(), baseline()];
-        if (!doc || !sd.route || !sd.group) return void (sd.timetable = null);
-        sd.timetable = (
-          await ask("directory", "timetable", {
-            network_hash: docOf(doc),
-            route_id: sd.route,
-            direction: sd.direction ?? undefined,
-            members: groupMembers(),
-            compare_hash: base ? docOf(base) : undefined,
-          })
-        ).timetable;
-      },
+      apply: (a) => void (sd.timetable = a.timetable),
     },
-    {
-      id: "directory.focus",
-      frame: "RouteMap",
-      needs: ["document.active", "route", "view"],
-      caps: ["directory"],
+    focus: {
       visible: on("route"),
       clear: () => (sd.focus = null),
-      run: async () => {
-        const doc = active();
-        if (!doc || !sd.route) return void (sd.focus = null);
-        sd.focus = (
-          await ask("directory", "focus", {
-            network_hash: docOf(doc),
-            kind: "route",
-            id: sd.route,
-          })
-        ).focus;
-      },
+      apply: (a) => void (sd.focus = a.focus),
     },
-    {
-      id: "analysis.type_coverage",
-      frame: "Coverage",
-      needs: [
-        "document.active",
-        "group",
-        "layer",
-        "coverage-params",
-        "window",
-        "view",
-      ],
-      caps: ["analysis"],
+    coverage: {
       visible: on("coverage"),
       clear: () => (sd.coverage = null),
-      run: async () => {
-        const doc = active();
-        if (!doc || !layer || !sd.layer || !sd.group)
-          return void ((sd.coverage = null), (sd.coverageReading = null));
-        const p = sd.coverageParams;
-        const window = sd.window
-          ? { start_secs: sd.window.from * 3600, end_secs: sd.window.to * 3600 }
-          : undefined;
-        const answer = await ask("analysis", "type_coverage", {
-          network_hash: docOf(doc),
-          layer_hash: layer,
-          members: groupMembers(),
-          field: sd.layer.field,
-          label: sd.layer.label,
-          radius_m: p.radius_m,
-          frequent_secs: p.frequent_secs,
-          min_departures: p.min_departures,
-          window,
-        });
-        sd.coverage = answer.coverage;
-        sd.coverageReading = answer.layer;
+      starved: () => ((sd.coverage = null), (sd.coverageReading = null)),
+      apply: (a) => {
+        sd.coverage = a.coverage;
+        sd.coverageReading = a.layer;
       },
     },
-    {
-      id: "analysis.unserved_points",
-      frame: "Unserved",
-      needs: ["document.active", "group", "layer", "coverage-params", "view"],
-      caps: ["analysis"],
+    unserved: {
       visible: on("coverage"),
       clear: () => (sd.unserved = null),
-      run: async () => {
-        const doc = active();
-        if (!doc || !layer || !sd.layer || !sd.group)
-          return void (sd.unserved = null);
-        sd.unserved =
-          (
-            await ask("analysis", "unserved_points", {
-              network_hash: docOf(doc),
-              layer_hash: layer,
-              field: sd.layer.field,
-              label: sd.layer.label,
-              radius_m: sd.coverageParams.radius_m,
-              members: groupMembers(),
-            })
-          ).unserved?.points ?? null;
-      },
+      apply: (a) => void (sd.unserved = a.unserved?.points ?? null),
     },
-    {
-      id: "directory.stops",
-      frame: "HubPicker",
-      needs: ["document.active", "view"],
-      caps: ["directory"],
+    stops: {
       visible: on("hubs", "route"),
       clear: () => (sd.stops = []),
-      run: async () => {
-        const doc = active();
-        if (!doc) return;
-        sd.stops = (
-          await ask("directory", "stops", {
-            network_hash: docOf(doc),
-            limit: null,
-          })
-        ).stops;
-      },
+      apply: (a) => void (sd.stops = a.stops),
     },
-    {
-      id: "analysis.route_overlap",
-      frame: "Corridors",
-      needs: ["document.active", "group", "view"],
-      caps: ["analysis"],
+    overlap: {
       visible: on("hubs"),
       clear: () => (sd.overlaps = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date) return void (sd.overlaps = null);
-        sd.overlaps = (
-          await ask("analysis", "route_overlap", {
-            network_hash: docOf(doc),
-            date,
-          })
-        ).overlaps;
-      },
+      apply: (a) => void (sd.overlaps = a.overlaps),
     },
-    {
-      id: "analysis.hub_connections",
-      frame: "HubMatrix",
-      needs: ["document.active", "group", "stop", "view"],
-      caps: ["analysis"],
+    connections: {
       visible: on("hubs"),
       clear: () => (sd.connections = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date || !sd.stop) return void (sd.connections = null);
-        sd.connections = (
-          await ask("analysis", "hub_connections", {
-            network_hash: docOf(doc),
-            date,
-            stop_id: sd.stop,
-          })
-        ).connections;
-      },
+      apply: (a) => void (sd.connections = a.connections),
     },
-    {
-      id: "analysis.stop_gaps",
-      frame: "StopWaits",
-      needs: ["document.active", "group", "stop", "view"],
-      caps: ["analysis"],
+    gaps: {
       visible: on("hubs"),
       clear: () => (sd.gaps = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date || !sd.stop) return void (sd.gaps = null);
-        sd.gaps = (
-          await ask("analysis", "stop_gaps", {
-            network_hash: docOf(doc),
-            date,
-            stop_id: sd.stop,
-          })
-        ).gaps;
-      },
+      apply: (a) => void (sd.gaps = a.gaps),
     },
-    {
-      id: "analysis.missed_connections",
-      frame: "NearMisses",
-      needs: ["document.active", "group", "stop", "view"],
-      caps: ["analysis"],
+    missed: {
       visible: on("hubs"),
       clear: () => (sd.missed = null),
-      run: async () => {
-        const doc = active();
-        const date = groupDay();
-        if (!doc || !date || !sd.stop) return void (sd.missed = null);
-        sd.missed = (
-          await ask("analysis", "missed_connections", {
-            network_hash: docOf(doc),
-            date,
-            stop_id: sd.stop,
-          })
-        ).missed;
-      },
+      apply: (a) => void (sd.missed = a.missed),
     },
-    {
-      id: "analysis.longest_waits",
-      frame: "LongestWaits",
-      needs: ["document.active", "group", "window", "view"],
-      caps: ["analysis"],
+    waits: {
       visible: on("hubs"),
       clear: () => (sd.waits = null),
-      run: async () => {
+      apply: (a) => void (sd.waits = a.waits),
+    },
+    plan_in_force: {
+      clear: () => ((sd.chain = null), (chainParts = null)),
+      apply: (a) => void (chainParts = { inForce: a.plan, periods: [] }),
+    },
+    plan_periods: {
+      apply: (a) => {
+        if (chainParts) chainParts.periods = a.periods;
+      },
+    },
+    plan_issues: {
+      starved: () => (sd.chain = null),
+      apply: (a) => {
+        sd.chain = chainParts && { ...chainParts, issues: a.issues } as never;
+      },
+    },
+    health: {
+      clear: () => ((sd.issues = []), (sd.warnings = []), (healthWarnings = [])),
+      // The authoring capability already answered a document that it authored, so the page does not register it in the network capability again.
+      starved: () => {
         const doc = active();
-        const date = groupDay();
-        if (!doc || !date) return void (sd.waits = null);
-        const window = sd.window
-          ? { start_secs: sd.window.from * 3600, end_secs: sd.window.to * 3600 }
-          : undefined;
-        sd.waits = (
-          await ask("analysis", "longest_waits", {
-            network_hash: docOf(doc),
-            date,
-            window,
-            limit: 25,
-          })
-        ).waits;
+        const authored = doc && authoredHealth.get(doc);
+        sd.issues = authored?.issues ?? [];
+        healthWarnings = authored?.warnings ?? [];
+        sd.warnings = healthWarnings;
+      },
+      apply: (a) => {
+        sd.issues = a.issues;
+        healthWarnings = a.warnings;
+        sd.warnings = healthWarnings;
       },
     },
-    {
-      id: "plans.chain",
-      frame: "PickTimeline",
-      needs: ["plans"],
-      caps: ["plans"],
-      clear: () => (sd.chain = null),
-      run: async () => {
-        const infos = sd.plans
-          .filter((p) => p.id)
-          .map((p) => ({
-            id: p.id,
-            name: p.name,
-            effective_from: p.effectiveFrom,
-          }));
-        const date = today();
-        sd.chain = {
-          inForce: (await ask("plans", "resolve", { plans: infos, date })).plan,
-          periods: (await ask("plans", "periods", { plans: infos })).periods,
-          issues: (await ask("plans", "validate", { plans: infos })).issues,
-        };
-      },
+    pick_warnings: {
+      // Stops that the plan visits and that are not in service over its period also warn, as the stops document records them.
+      starved: () => (sd.warnings = healthWarnings),
+      apply: (a) => void (sd.warnings = [...healthWarnings, ...a.warnings]),
     },
-    {
-      // Last, because registering the document in cap-network is the cost, and cap-author already answered it for a document it authored.
-      id: "network.validate",
-      frame: "Readiness",
-      needs: ["document.active", "published", "stops-doc"],
-      caps: ["network"],
-      clear: () => ((sd.issues = []), (sd.warnings = [])),
-      run: async () => {
-        const doc = active();
-        if (!doc) return;
-        const { issues, warnings } =
-          authoredHealth.get(doc) ??
-          (await ask("network", "validate", { network_hash: docOf(doc) }));
-        sd.issues = issues;
-        // Stops that the plan visits and that are not in service over its period also warn, as the stops document records them.
-        sd.warnings = [
-          ...warnings,
-          ...(await stopWarnings(docOf(doc), heldPlans, heldStops)),
-        ];
-      },
+  },
+  {
+    active: () => {
+      const doc = active();
+      return doc ? docOf(doc) : null;
     },
-  ],
+    base: () => {
+      const doc = baseline();
+      return doc ? docOf(doc) : null;
+    },
+    group: () => selectedGroup(),
+    route: () => sd.route,
+    direction: () => sd.direction,
+    stop: () => sd.stop,
+    layerDoc: () => layer,
+    layerInfo: () => sd.layer,
+    coverageParams: () => sd.coverageParams,
+    windowSecs: () =>
+      sd.window
+        ? { start_secs: sd.window.from * 3600, end_secs: sd.window.to * 3600 }
+        : null,
+    planInfos: () =>
+      sd.plans
+        .filter((p) => p.id)
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          effective_from: p.effectiveFrom,
+        })),
+    unhealthy: () => {
+      const doc = active();
+      return doc && !authoredHealth.has(doc) ? true : null;
+    },
+    heldStops: () => heldStops,
+    heldPlans: () => heldPlans,
+  },
   sd.frames,
   (e) => {
     say(`Error: ${message(e)}`, true);
@@ -770,6 +518,7 @@ const request = answerGraph(
   },
   sd.inputs,
 );
+
 
 /// Ops run on this thread, so the status paints a frame before a real-size feed's work starts.
 async function step<T>(
