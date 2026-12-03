@@ -121,3 +121,9 @@ export function weekdaysText(days: boolean[]): string {
   }
   return parts.join(", ") || "no day";
 }
+
+/// The shade of a longest wait in seconds, from 0 to 1. It is 1 at a wait of
+/// 10 minutes or less and 0 at 75 minutes or more. The page chose these
+/// bounds, and no standard sets them.
+export const waitStrength = (secs: number) =>
+  Math.max(0, Math.min(1, (75 * 60 - secs) / (65 * 60)));

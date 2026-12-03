@@ -14,25 +14,32 @@
     onselect: (key: string) => void;
     onblock?: (block: string) => void;
   } = $props();
+  const names = $derived(
+    new Map(timetable.patterns.map((p) => [p.pattern, p.name])),
+  );
 </script>
 
 <section class="panel" aria-label="Trips" data-testid="trip-list">
   <header>
     <h2>Trips</h2>
     <span class="muted">
-      {timetable.trips.length} by start · the key each runs under
+      {timetable.trips.length} by start · the pattern and the key each runs under
     </span>
   </header>
   <Table>
     <table>
       <thead>
-        <tr><th>Start</th><th>Key</th><th>Runs</th><th>Block</th><th></th></tr>
+        <tr>
+          <th>Start</th><th>Pattern</th><th>Key</th><th>Runs</th><th>Block</th
+          ><th></th>
+        </tr>
       </thead>
       <tbody>
         {#each timetable.trips as t (`${t.trip}@${t.start_secs}`)}
           {@const k = `${t.trip}@${t.start_secs}`}
           <tr class:on={selected === k} onclick={() => onselect(k)}>
             <td>{clock(t.start_secs)}</td>
+            <td>{names.get(t.pattern) ?? t.pattern}</td>
             <td>{t.service_type}</td>
             <td>{Math.round(t.run_secs / 60)} min</td>
             <td class="muted">

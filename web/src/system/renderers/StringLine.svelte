@@ -12,6 +12,7 @@
     onnudge,
     selectedStop = "",
     onstop,
+    pattern = "",
   }: {
     timetable: Timetable;
     window: { from: number; to: number } | null;
@@ -21,6 +22,8 @@
     onnudge: (trip: string, toSecs: number) => void;
     selectedStop?: string;
     onstop?: (stopId: string) => void;
+    /// The pattern drawn in front; the others dim. "" draws every pattern alike.
+    pattern?: string;
   } = $props();
 
   let allStops = $state(false);
@@ -186,7 +189,11 @@
           {/if}
         {/each}
         {#each timetable.trips as t (key(t))}
-          <g class="trip {kind(t)}" class:sel={selected === key(t)}>
+          <g
+            class="trip {kind(t)}"
+            class:sel={selected === key(t)}
+            class:dim={!!pattern && t.pattern !== pattern}
+          >
             <polyline points={points(t, drag?.key === key(t) ? drag.delta : 0)}
             ></polyline>
             <polyline
@@ -355,6 +362,9 @@
   .trip.sel polyline:first-child {
     stroke-width: 3.2;
     opacity: 1;
+  }
+  .trip.dim polyline:first-child {
+    opacity: 0.15;
   }
   .ghost {
     stroke: var(--muted);

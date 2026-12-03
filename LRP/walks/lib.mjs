@@ -55,10 +55,11 @@ export function helpers(page, settle) {
       }
     },
     route: async (id) => {
-      const box = page.getByPlaceholder("Open a route…");
-      await box.fill(id);
-      await page.waitForTimeout(600);
-      await box.press("Enter");
+      await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+      const rail = T("route-rail");
+      await rail.getByTestId("route-filter").fill(id);
+      await rail.getByRole("radio").first().click();
+      await rail.getByTestId("route-filter").fill("");
       await settle();
     },
     direction: async (name) => {

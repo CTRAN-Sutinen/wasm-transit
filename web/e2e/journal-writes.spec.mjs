@@ -461,13 +461,8 @@ test("service change's writes: a fork, a new route, a retime, and an export repl
 
   // A gesture on route 10: its first trip leaves at 7:55.
   await page
-    .getByRole("navigation", { name: "Stages" })
-    .getByRole("button", { name: /Scan/ })
-    .click();
-  await page
-    .getByTestId("frequency-grid")
-    .locator("tbody tr", { hasText: "10" })
-    .first()
+    .getByTestId("route-rail")
+    .getByRole("radio", { name: /^10/ })
     .click();
   await expect(page.getByTestId("stage-route")).toBeVisible();
   await page.getByTestId("edit-toggle").click();

@@ -30,16 +30,14 @@ async function startPlan(page) {
   await page.getByTestId("fork-date").fill("2026-11-02");
   await page.getByRole("button", { name: "Fork" }).click();
   await expect(page.getByTestId("status")).toContainText('Started "Spring"');
-  // Nothing is compared until the planner chooses a plan on the Proposal.
+  // A fork compares with the plan that it came from.
   await expect(
     page.locator("header.bar").getByTestId("base-select"),
   ).toHaveCount(0);
   await page.getByRole("button", { name: /Proposal/ }).click();
-  await expect(page.getByTestId("base-select")).toHaveValue("");
-  await expect(page.getByTestId("stage-proposal")).toContainText(
-    "Choose a plan above",
-  );
-  await page.getByTestId("base-select").selectOption({ label: "sample-gtfs" });
+  await expect(
+    page.getByTestId("base-select").locator("option:checked"),
+  ).toHaveText(/sample-gtfs/);
   await expect(page.getByTestId("plan-score")).toBeVisible();
   await page.getByRole("button", { name: /Plan & calendar/ }).click();
 }
@@ -63,7 +61,56 @@ test("a fork reopened after a reload is listed and still changes", async ({
   ).toBeEnabled();
 });
 
-test("the stages: calendar, scan, route, vehicles, proposal", async ({
+test("the routes: the rail finds one, walks them, and starts a new one", async ({
+  page,
+}) => {
+  await startPlan(page);
+  await expect(page.locator("nav.stages")).not.toContainText("Scan");
+  await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+  const rail = page.getByTestId("route-rail");
+  const rows = rail.getByRole("radio");
+  expect(await rows.count()).toBeGreaterThan(1);
+  const route = () =>
+    page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get("route"));
+
+  await rows.first().click();
+  await expect(page.getByTestId("string-line")).toBeVisible();
+  const first = await route();
+  await rows.first().press("ArrowDown");
+  await expect(rows.nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect.poll(route).not.toBe(first);
+  await expect(page.getByTestId("string-line")).toBeVisible();
+
+  const filter = rail.getByTestId("route-filter");
+  await filter.fill("no such route");
+  await expect(rows).toHaveCount(0);
+  await filter.fill("");
+
+  await rail.getByTestId("new-route-start").click();
+  await expect(page.getByTestId("new-route-id")).toBeVisible();
+  await expect(rail).toBeVisible();
+});
+
+test("a trip added to the pattern that the list names", async ({ page }) => {
+  await startPlan(page);
+  await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+  await page.getByTestId("route-rail").getByRole("radio", { name: /^10/ }).click();
+  const row = page.getByTestId("pattern-list").getByTestId("pattern-row").first();
+  const name = await row.locator("b").innerText();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("edit-toggle").click();
+  const add = page.getByTestId("add-trip");
+  await expect(add).toContainText(name);
+  await add.getByLabel("new trip leaves at").fill("12:00");
+  await add.getByRole("button", { name: "Add trip" }).click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  const added = page.getByTestId("trip-list").locator("tr", { hasText: "12:00" });
+  await expect(added).toContainText(name);
+  await expect(added).toContainText("added");
+});
+
+test("the stages: calendar, routes, vehicles, proposal", async ({
   page,
 }) => {
   await startPlan(page);
@@ -87,14 +134,16 @@ test("the stages: calendar, scan, route, vehicles, proposal", async ({
     "true",
   );
 
-  await page.getByRole("button", { name: /Scan/ }).click();
+  // With no route open, the Routes stage shows the whole network.
+  await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
   const grid = page.getByTestId("frequency-grid");
   await expect(grid).toBeVisible();
   await page.getByRole("button", { name: "Map" }).click();
   await expect(page.getByTestId("network-map")).toBeVisible();
   await page.getByRole("button", { name: "Frequency grid" }).click();
 
-  await grid.locator("tbody tr", { hasText: "10" }).first().click();
+  const rail = page.getByTestId("route-rail");
+  await rail.getByRole("radio", { name: /^10/ }).click();
   await expect(page.getByTestId("stage-route")).toBeVisible();
   const line = page.getByTestId("string-line");
   await expect(line).toContainText("2 trips");
@@ -118,6 +167,9 @@ test("the stages: calendar, scan, route, vehicles, proposal", async ({
   await trip.getByRole("button", { name: "Move" }).click();
   await expect(page.getByTestId("status")).toContainText("Changed.");
   await expect(trips).toContainText("moved from 8:00");
+  await expect(rail.getByRole("radio", { name: /^10/ })).toContainText(
+    "changed",
+  );
   await expect(
     page.getByTestId("change-ledger").getByRole("button", { name: "10" }),
   ).toBeVisible();
@@ -340,14 +392,9 @@ test("plans, keys, routes and blocks: each control lands somewhere", async ({
 
   await page.evaluate(() => {
     location.hash =
-      location.hash.replace(/stage=[a-z]+/, "stage=scan") + "&route=40";
+      location.hash.replace(/stage=[a-z]+/, "stage=route") + "&route=40";
   });
-  await expect(page.getByTestId("stage-scan")).toBeVisible();
-  await page
-    .locator("nav.stages")
-    .getByRole("button", { name: /Route/ })
-    .first()
-    .click();
+  await expect(page.getByTestId("string-line")).toBeVisible();
   const dirs = page.getByTestId("direction-toggle").getByRole("button");
   await expect(dirs.first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("string-line")).toContainText("trips");
@@ -400,7 +447,9 @@ test("plans, keys, routes and blocks: each control lands somewhere", async ({
     .first()
     .click();
   await page.getByTestId("close-route").click();
-  await expect(page.getByTestId("stage-route")).toContainText("No route open");
+  await expect(
+    page.getByTestId("stage-route").getByTestId("frequency-grid"),
+  ).toBeVisible();
   expect(await page.evaluate(() => location.hash)).not.toContain("route=");
 
   await page
@@ -414,7 +463,9 @@ test("plans, keys, routes and blocks: each control lands somewhere", async ({
     .getByRole("button")
     .first()
     .click();
-  await expect(page.getByTestId("stage-scan")).toBeVisible();
+  await expect(
+    page.getByTestId("stage-route").getByTestId("frequency-grid"),
+  ).toBeVisible();
 
   await page
     .locator("nav.stages")

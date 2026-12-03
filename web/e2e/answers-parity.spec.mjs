@@ -417,7 +417,7 @@ test.describe("service-change", () => {
         }),
       ],
       {
-        // scan-view is no argument, and caps-run names must be identifiers, so it is not given.
+        // overview is no argument, so it is not given.
         active: "$fork.network_hash",
         base: "$imp.network_hash",
         periodFrom: '"2026-11-02"',
@@ -436,13 +436,13 @@ test.describe("service-change", () => {
     });
   });
 
-  test("the scan's frequency and comparison", async ({ page }) => {
+  test("the routes' frequency and comparison", async ({ page }) => {
     await page.clock.setFixedTime(new Date(INSTANT));
     await startPlan(page);
     await page.getByTestId("service-keys").getByRole("button", { name: /^WK/ }).click();
-    await page.getByRole("button", { name: /Scan/ }).click();
-    await expect(page.getByTestId("stage-scan")).toBeVisible();
-    await compare(page, ranChange("scan"), {
+    await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+    await expect(page.getByTestId("frequency-grid")).toBeVisible();
+    await compare(page, ranChange("route"), {
       expectNodes: ["day_types", "routes", "stops", "frequency", "type_compare"],
     });
   });

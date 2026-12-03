@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { RouteFrequency } from "../../types/RouteFrequency";
   import type { RouteHourGaps } from "../../types/RouteHourGaps";
-  import { clock, count, fixed } from "./designFormat";
+  import { clock, count, fixed, waitStrength as strength } from "./designFormat";
   import Table from "../primitives/Table.svelte";
 
   let {
@@ -25,10 +25,6 @@
     return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   });
   const inWindow = (h: number) => !!window && h >= window.from && h < window.to;
-  /// Strength runs from 0 to 1. It is full at a longest wait of 10 minutes or
-  /// less and none at 75 or more. This is drawing, not a standard.
-  const strength = (secs: number) =>
-    Math.max(0, Math.min(1, (75 * 60 - secs) / (65 * 60)));
   function cell(h: RouteHourGaps | undefined) {
     if (!h)
       return {

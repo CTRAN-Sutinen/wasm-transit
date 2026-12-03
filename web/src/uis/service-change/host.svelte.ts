@@ -88,16 +88,16 @@ import type { PlanPeriod } from "../../types/cap_plans/PlanPeriod";
 import type { PublishedPlans } from "../../types/cap_plans/PublishedPlans";
 
 export type Stage =
-  "calendar" | "scan" | "stops" | "route" | "resources" | "proposal";
+  "calendar" | "stops" | "route" | "resources" | "proposal";
 export const STAGES: { id: Stage; label: string }[] = [
   { id: "calendar", label: "Plan & calendar" },
-  { id: "scan", label: "Scan" },
   { id: "stops", label: "Stops" },
-  { id: "route", label: "Route" },
+  { id: "route", label: "Routes" },
   { id: "resources", label: "Vehicles & hours" },
   { id: "proposal", label: "Proposal" },
 ];
-export type ScanView = "grid" | "map";
+/// With no route open, the Routes stage shows the whole network as a grid or a map.
+export type Overview = "grid" | "map";
 /// `loaded` is false for a published pick until it first opens. A published pick is read-only.
 export type PlanRow = {
   key: string;
@@ -106,6 +106,8 @@ export type PlanRow = {
   effectiveFrom: string | null;
   published: boolean;
   loaded: boolean;
+  /// The key of the pick before it on the timeline, or "".
+  follows: string;
 };
 /// Service-day hours, [from, to).
 export type HourWindow = { from: number; to: number };
@@ -132,8 +134,8 @@ export const sc = $state({
   group: "",
   /// The member of the group that the changes act on.
   editType: "",
-  stage: "scan" as Stage,
-  scanView: "grid" as ScanView,
+  stage: "route" as Stage,
+  overview: "grid" as Overview,
   window: null as HourWindow | null,
   routes: [] as DirectoryRoute[],
   lines: [] as RouteLines[],
@@ -153,6 +155,7 @@ export const sc = $state({
   timetable: null as Timetable | null,
   editing: false,
   selectedTrip: "",
+  pattern: "",
   selectedStop: "",
   stop: "",
   stops: [] as DirectoryStop[],
@@ -295,7 +298,11 @@ function readTimeline() {
 }
 
 async function syncPlanRows(): Promise<void> {
-  const { rows } = await readTimeline();
+  const { rows, periods } = await readTimeline();
+  const keyOf = new Map(rows.map((r) => [r.id, r.key ?? pickKey(r.id)]));
+  const follows = new Map(
+    periods.slice(1).map((p, i) => [p.id, keyOf.get(periods[i].id) ?? ""]),
+  );
   sc.plans = rows.map((r) => ({
     key: r.key ?? pickKey(r.id),
     id: r.id,
@@ -303,6 +310,7 @@ async function syncPlanRows(): Promise<void> {
     effectiveFrom: r.effective_from,
     published: r.published,
     loaded: r.loaded,
+    follows: follows.get(r.id) ?? "",
   }));
 }
 
@@ -399,12 +407,13 @@ const request = declaredGraph(
     },
     route_lines: {
       visible: () =>
-        (sc.stage === "scan" && sc.scanView === "map") || sc.stage === "stops",
+        (sc.stage === "route" && !sc.route && sc.overview === "map") ||
+        sc.stage === "stops",
     },
     type_compare: {
       // Read only where it marks the change. The comparison is the proposal's, so elsewhere it stays quiet.
       visible: () =>
-        !!sc.compareKey && (sc.stage === "scan" || sc.stage === "route"),
+        !!sc.compareKey && sc.stage === "route",
     },
     keys: {
       visible: () => sc.stage === "calendar",
@@ -425,8 +434,8 @@ const request = declaredGraph(
       visible: () => sc.stage === "proposal",
     },
     frequency: {
-      visible: () =>
-        (sc.stage === "scan" && sc.scanView === "grid") || sc.stage === "route",
+      // The route rail reads it too, so it runs with a route open.
+      visible: () => sc.stage === "route",
     },
     route_detail: {
       visible: () => sc.stage === "route" && !!sc.route,
@@ -544,8 +553,9 @@ function writeHash(): void {
   if (sc.compareKey) q.set("base", sc.compareKey);
   if (sc.group) q.set("group", sc.group);
   q.set("stage", sc.stage);
-  if (sc.scanView !== "grid") q.set("view", sc.scanView);
+  if (sc.overview !== "grid") q.set("view", sc.overview);
   if (sc.route) q.set("route", sc.route);
+  if (sc.pattern) q.set("pattern", sc.pattern);
   if (sc.direction != null) q.set("dir", sc.direction);
   if (sc.stop) q.set("stop", sc.stop);
   if (sc.stopOpen) q.set("open", sc.stopOpen);
@@ -580,11 +590,12 @@ function readHash(): string[] {
   const stage = q.get("stage") as Stage | null;
   set(
     "stage",
-    stage && STAGES.some((x) => x.id === stage) ? stage : "scan",
+    stage && STAGES.some((x) => x.id === stage) ? stage : "route",
     "stage",
   );
-  set("scanView", q.get("view") === "map" ? "map" : "grid", "scan-view");
+  set("overview", q.get("view") === "map" ? "map" : "grid", "overview");
   set("route", q.get("route") ?? "", "route");
+  sc.pattern = q.get("pattern") ?? "";
   set("direction", q.get("dir"), "direction");
   set("stop", q.get("stop") ?? "", "stop");
   set("stopOpen", q.get("open") ?? "", "stop-open");
@@ -718,9 +729,13 @@ async function open(key: string, byBoot: boolean): Promise<void> {
   if (!(await ensureLoaded(key))) return;
   // A plan that the person opened while the boot loaded this one stays open.
   if (byBoot && sc.activeKey) return;
+  const switched = sc.activeKey !== key;
   sc.activeKey = key;
   setActivePlan(key);
   if (sc.compareKey === key) sc.compareKey = "";
+  if (switched && !sc.compareKey) {
+    sc.compareKey = sc.plans.find((p) => p.key === key)?.follows ?? "";
+  }
   syncHistory();
   await step("Reading the plan…", () =>
     select("active", "compare", "plans", "stage"),
@@ -846,6 +861,7 @@ export async function fork(
   putPlan(key, applied.network);
   await syncPlanRows();
   sc.stage = "calendar";
+  sc.compareKey = from;
   await openPlan(key);
   say(
     `Started "${name.trim()}" from ${planName(from)}. Changes go into it; ${planName(from)} stays as it is.`,
@@ -861,13 +877,19 @@ export function setStage(stage: Stage): Promise<void> {
   return select("stage");
 }
 
-export function setScanView(view: ScanView): Promise<void> {
-  sc.scanView = view;
-  return select("scan-view");
+export function selectPattern(pattern: string): Promise<void> {
+  sc.pattern = pattern;
+  return select();
+}
+
+export function setOverview(view: Overview): Promise<void> {
+  sc.overview = view;
+  return select("overview");
 }
 
 export function openRoute(route: string): Promise<void> {
   if (sc.route !== route) {
+    sc.pattern = "";
     sc.selectedStop = "";
     sc.selectedTrip = "";
     sc.stop = "";
@@ -900,6 +922,7 @@ export function openVisit(
 
 export function closeRoute(): Promise<void> {
   sc.route = "";
+  sc.pattern = "";
   sc.direction = null;
   sc.routeDetail = null;
   sc.timetable = null;
@@ -1047,10 +1070,11 @@ export function showBlock(block: string): Promise<void> {
   return select("block", "stage");
 }
 
-export function scanGroup(group: string): Promise<void> {
+export async function showGroup(group: string): Promise<void> {
   sc.group = group;
   syncEditType();
-  sc.stage = "scan";
+  sc.stage = "route";
+  await closeRoute();
   return select("group", "stage");
 }
 

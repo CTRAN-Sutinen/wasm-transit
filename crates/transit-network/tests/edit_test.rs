@@ -211,7 +211,7 @@ fn trips_are_added_and_removed_by_id() {
     )
     .unwrap();
     let (_, _, added) = next.trip("10-weekday@43200").expect("the minted id");
-    assert_eq!(added.times.len(), 3, "timed at every stop by the profile");
+    assert_eq!(added.times.len(), 3, "timed at every stop like its nearest trip");
     assert_eq!(added.run_secs(), Some(600));
     assert!(validation_issues(&next).is_empty());
     let refused = apply_edits(

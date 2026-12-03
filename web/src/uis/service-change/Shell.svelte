@@ -12,7 +12,8 @@
     fork,
     loadFeedBytes,
     setStage,
-    setScanView,
+    setOverview,
+    selectPattern,
     selectGroup,
     setEditType,
     setWindow,
@@ -22,7 +23,7 @@
     closeRoute,
     openBlock,
     showBlock,
-    scanGroup,
+    showGroup,
     renamePlan,
     setPickDates,
     runsToday,
@@ -80,6 +81,8 @@
   import StopWaits from "../../system/renderers/StopWaits.svelte";
   import Readiness from "../../system/renderers/Readiness.svelte";
   import PickList from "./PickList.svelte";
+  import RouteRail from "./RouteRail.svelte";
+  import PatternList from "./PatternList.svelte";
   import PickTimeline from "../../system/renderers/PickTimeline.svelte";
   import Combobox from "../../system/primitives/Combobox.svelte";
   import Button from "../../system/primitives/Button.svelte";
@@ -95,15 +98,13 @@
       : `${openRow?.name ?? "This plan"} has no pick date: set one (Plan & calendar) to change it.`,
   );
   const changed = $derived(sc.comparison?.routes.map((r) => r.route_id) ?? []);
+  const shownPattern = $derived(
+    sc.timetable?.patterns.some((p) => p.pattern === sc.pattern)
+      ? sc.pattern
+      : "",
+  );
   const routeRow = $derived(
     sc.routes.find((r) => r.route_id === sc.route) ?? null,
-  );
-  const routeOptions = $derived(
-    sc.routes.map((r) => ({
-      value: r.route_id,
-      label: r.name,
-      sub: r.long_name ?? undefined,
-    })),
   );
   const stopOptions = $derived(
     sc.stops.map((s) => ({ value: s.stop_id, label: s.name, sub: s.stop_id })),
@@ -122,7 +123,6 @@
       .map((g) => g.id),
   );
   const stopNames = $derived(new Map(sc.stops.map((s) => [s.stop_id, s.name])));
-  let jump = $state("");
   let hub = $state("");
   let stopFind = $state("");
   const openStation = $derived(
@@ -177,18 +177,6 @@
       >
         {sc.issues.length} issues · {sc.warnings.length} warnings
       </button>
-      <div class="jump">
-        <Combobox
-          label="Open a route"
-          bind:value={jump}
-          options={routeOptions}
-          placeholder="Open a route…"
-          onchange={(v) => {
-            if (v) openRoute(v);
-            jump = "";
-          }}
-        />
-      </div>
     </div>
     <div class="sync-slot">
       <SyncStatus
@@ -302,46 +290,6 @@
           {/if}
         </div>
       </div>
-    {:else if sc.stage === "scan"}
-      <div class="seg" role="group" aria-label="Show">
-        <button
-          type="button"
-          class:on={sc.scanView === "grid"}
-          aria-pressed={sc.scanView === "grid"}
-          onclick={() => setScanView("grid")}
-        >
-          Frequency grid
-        </button>
-        <button
-          type="button"
-          class:on={sc.scanView === "map"}
-          aria-pressed={sc.scanView === "map"}
-          onclick={() => setScanView("map")}
-        >
-          Map
-        </button>
-      </div>
-      {#if sc.scanView === "grid"}
-        {#if sc.frames.Grid}{@render failure("Grid", "Frequency by hour")}
-        {:else if sc.frequency}<FrequencyGrid
-            frequency={sc.frequency}
-            window={sc.window}
-            {changed}
-            selected={sc.route}
-            onroute={openRoute}
-          />{/if}
-      {:else}
-        {#if sc.frames.Map}{@render failure("Map", "The network")}{:else}
-          <div class="map">
-            <NetworkMap
-              routes={sc.lines}
-              {changed}
-              selected={sc.route}
-              onroute={openRoute}
-            />
-          </div>
-        {/if}
-      {/if}
     {:else if sc.stage === "stops"}
       <div class="stops">
         <div class="stack">
@@ -395,6 +343,17 @@
         </aside>
       </div>
     {:else if sc.stage === "route"}
+      <div class="routes">
+      <RouteRail
+        routes={sc.routes}
+        frequency={sc.frequency}
+        {changed}
+        selected={sc.route}
+        canAdd={editable()}
+        onroute={openRoute}
+        onnew={startNewRoute}
+      />
+      <div class="routework">
       {#if sc.creating}
         {#if sc.newRoute}
           <NewRouteFlow
@@ -410,28 +369,49 @@
           <p class="muted">Reading the stops and service keys…</p>
         {/if}
       {:else if !sc.route}
-        <Unavailable
-          title="No route open"
-          reason="Open a route: a row of the frequency grid, a line on the map, a route a service key carries, or the route box at the top right."
-        />
-        <div class="start">
-          <Button
-            variant="primary"
-            size="sm"
-            onclick={startNewRoute}
-            disabled={!editable()}
-            title={editable()
-              ? ""
-              : "A published plan does not change: fork it first"}
-            data-testid="new-route-start"
-          >
-            New route
-          </Button>
-        </div>
+      <div class="seg" role="group" aria-label="Show">
+        <button
+          type="button"
+          class:on={sc.overview === "grid"}
+          aria-pressed={sc.overview === "grid"}
+          onclick={() => setOverview("grid")}
+        >
+          Frequency grid
+        </button>
+        <button
+          type="button"
+          class:on={sc.overview === "map"}
+          aria-pressed={sc.overview === "map"}
+          onclick={() => setOverview("map")}
+        >
+          Map
+        </button>
+      </div>
+      {#if sc.overview === "grid"}
+        {#if sc.frames.Grid}{@render failure("Grid", "Frequency by hour")}
+        {:else if sc.frequency}<FrequencyGrid
+            frequency={sc.frequency}
+            window={sc.window}
+            {changed}
+            selected={sc.route}
+            onroute={openRoute}
+          />{/if}
+      {:else}
+        {#if sc.frames.Map}{@render failure("Map", "The network")}{:else}
+          <div class="map">
+            <NetworkMap
+              routes={sc.lines}
+              {changed}
+              selected={sc.route}
+              onroute={openRoute}
+            />
+          </div>
+        {/if}
+      {/if}
       {:else if sc.routes.length && !routeRow}
         <Unavailable
           title="No such route"
-          reason={`${planName(sc.activeKey)} has no route ${sc.route}. Open one from the frequency grid, the map, or the route box at the top right.`}
+          reason={`${planName(sc.activeKey)} has no route ${sc.route}. Open one from the list.`}
         />
         <Button size="sm" onclick={closeRoute}>Close route</Button>
       {:else}
@@ -465,6 +445,14 @@
                 "Timetable",
               )}
             {:else if sc.timetable}
+              <PatternList
+                timetable={sc.timetable}
+                selected={shownPattern}
+                editKey={sc.editType}
+                canAdd={sc.editing && framed}
+                onselect={selectPattern}
+                onadd={gestures.addTrip}
+              />
               {#if tableMode}
                 <TimetableGrid
                   timetable={sc.timetable}
@@ -482,6 +470,7 @@
                   onnudge={gestures.retime}
                   selectedStop={sc.selectedStop}
                   onstop={sc.editing ? selectTimetableStop : undefined}
+                  pattern={shownPattern}
                 />
               {/if}
               {#if sc.editing}
@@ -591,6 +580,8 @@
           </aside>
         </div>
       {/if}
+      </div>
+      </div>
     {:else if sc.stage === "resources"}
       {#if sc.frames.Fleet}{@render failure(
           "Fleet",
@@ -642,7 +633,7 @@
             <PlanScore
               dayTypes={sc.planCompare}
               selected={sc.group}
-              onselect={scanGroup}
+              onselect={showGroup}
               onroute={openRoute}
             />
           {/if}
@@ -739,9 +730,6 @@
     border-color: var(--warn);
     color: var(--warn);
   }
-  .jump {
-    width: 14rem;
-  }
   .stages {
     display: flex;
     flex-wrap: wrap;
@@ -806,9 +794,6 @@
   .routebar .mode {
     margin-left: auto;
   }
-  .start {
-    align-self: flex-start;
-  }
   .status {
     margin: 0 0 0 auto;
     font-size: var(--type-sm);
@@ -865,6 +850,23 @@
   .seg button.on {
     background: var(--accent);
     color: var(--surface);
+  }
+  .routes {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+  }
+  .routes > :global(.rail) {
+    position: sticky;
+    top: 0.5rem;
+    max-height: calc(100vh - 8rem);
+  }
+  .routework {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
   }
   .map {
     flex: 1;

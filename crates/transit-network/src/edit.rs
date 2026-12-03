@@ -859,14 +859,29 @@ fn add_trip(
         .patterns
         .get(&pt.pattern)
         .ok_or_else(|| format!("unknown pattern {}", pt.pattern))?;
-    let times = produce_times(pattern, start).ok_or_else(|| {
-        format!(
-            "pattern {} has no timing profile to time a trip at {:02}:{:02} — extend its timing first",
-            pt.pattern,
-            start / 3600,
-            start % 3600 / 60
-        )
-    })?;
+    // The nearest trip comes before any profile. Every profile today is the
+    // import's, and it times an evening trip like the earliest one (D-3).
+    let nearest = net
+        .pattern_trips
+        .values()
+        .filter(|p| p.pattern == pt.pattern)
+        .flat_map(|p| p.trips.iter())
+        .filter_map(|t| match t.departs {
+            Departs::At { start_secs } => Some((start_secs, t)),
+            _ => None,
+        })
+        .min_by_key(|(s, _)| (s.abs_diff(start), *s));
+    let times = match nearest {
+        Some((_, t)) => t.times.clone(),
+        None => produce_times(pattern, start).ok_or_else(|| {
+            format!(
+                "pattern {} has no trip to copy and no timing profile to time a trip at {:02}:{:02}",
+                pt.pattern,
+                start / 3600,
+                start % 3600 / 60
+            )
+        })?,
+    };
     let id = match id {
         Some(id) if net.trip(id).is_some() => return Err(format!("trip {id} already exists")),
         Some(id) => id.clone(),

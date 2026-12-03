@@ -1,5 +1,6 @@
-//! A trip is a stored record with its own id, departure, and times. The
-//! pattern's timing profile produces times for new trips and is never the
+//! A trip is a stored record with its own id, departure, and times. A new
+//! trip copies the times of the nearest trip on its pattern, and the timing
+//! profile times it only when the pattern has none. The profile is never the
 //! schedule (cap-author/OPS.md, "Trips"). Each expected answer is recomputed
 //! from the generated input.
 //!
@@ -740,6 +741,18 @@ proptest! {
         prop_assert_eq!(added.len(), 1);
         prop_assert_eq!(&added[0].departs, &Departs::At { start_secs: start });
         prop_assert_eq!(added[0].times.len(), next.patterns[&next.pattern_trips[&key].pattern].stops.len());
+        // Its times copy the nearest one-start trip on the same pattern, under any
+        // service type, the earlier on a tie. With none, the profile times it.
+        let pattern = &net.pattern_trips[&key].pattern;
+        let nearest = net.pattern_trips.values()
+            .filter(|p| &p.pattern == pattern)
+            .flat_map(|p| p.trips.iter())
+            .filter_map(|t| match t.departs { Departs::At { start_secs } => Some((start_secs, t)), _ => None })
+            .min_by_key(|(s, _)| (s.abs_diff(start), *s));
+        match nearest {
+            Some((_, t)) => prop_assert_eq!(&added[0].times, &t.times, "the times of the trip at {}", t.id),
+            None => prop_assert_eq!(Some(added[0].times.clone()), transit_network::produce_times(&net.patterns[pattern], start)),
+        }
         let issues = validation_issues(&next);
         prop_assert!(issues.is_empty(), "{:?}", issues);
     }

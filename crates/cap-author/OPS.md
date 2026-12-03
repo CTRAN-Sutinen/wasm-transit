@@ -51,7 +51,7 @@ The feed's records:
 Trips:
 
 - `retime_trip {trip, to_secs}`: move a one-start trip to start at `to_secs`. The trip keeps its id, its running times, and its blocks. Blocks name the trip by id.
-- `add_trip {pattern_trips, start_secs, id?}`: add a one-start trip. The pattern's timing profile that covers the start times it. Without `id`, the id is `{pattern_trips}@{start}`. The id is reported in `created`.
+- `add_trip {pattern_trips, start_secs, id?}`: add a one-start trip at any start. It copies the times of the nearest one-start trip on the same pattern, under any service type, the earlier on a tie. The pattern's timing profile times it only when the pattern has no such trip. Without `id`, the id is `{pattern_trips}@{start}`. The id is reported in `created`.
 - `remove_trip {trip}`: remove the trip everywhere. Its pattern trips go when they are empty. Its block closes up, and goes when it is empty.
 
 Add one thing. Each of these is one thing a planner does, and each carries its own coherence rule. Without an `id`, the edit mints the first free id of its kind (`s1`, `r1`, `pat1`, `cal1`, `svc1`, or `b1`). The id is reported in `created`.

@@ -290,6 +290,21 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
           delta_secs,
         },
       ]),
+    /// `row` holds the pattern's trips under the edit key. Null makes that row
+    /// in the same change.
+    addTrip: (pattern: string, row: string | null, start_secs: number) => {
+      const id = row ?? `${page.editType}:${pattern}`;
+      const make: NetworkEdit[] = row
+        ? []
+        : [
+            {
+              edit: "upsert_pattern_trips",
+              id,
+              pattern_trips: { pattern, service_type: page.editType, trips: [] },
+            },
+          ];
+      return change([...make, { edit: "add_trip", pattern_trips: id, start_secs }]);
+    },
     retime: (trip: string, to_secs: number) =>
       change([{ edit: "retime_trip", trip, to_secs }]),
     insertStop: (stop: string, after: string) =>
