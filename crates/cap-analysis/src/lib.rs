@@ -280,22 +280,13 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             include_routes,
             include_stops,
             include_service_types,
-        } => {
-            let parsed = transit_date::Date::read(&date)?;
-            with_network(&network_hash, |network| {
-                let mut stats = network_stats(network, parsed);
-                if !include_routes {
-                    stats.routes.clear();
-                }
-                if !include_stops {
-                    stats.stops.clear();
-                }
-                if !include_service_types {
-                    stats.service_types.clear();
-                }
-                Ok(Response::NetworkStats { stats })
-            })
-        }
+        } => network_stats_op(
+            network_hash,
+            date,
+            include_routes,
+            include_stops,
+            include_service_types,
+        ),
         Request::ServiceTypesOverview { network_hash } => with_network(&network_hash, |network| {
             Ok(Response::ServiceTypesOverview {
                 service_types: service_type_overview(network),
@@ -334,23 +325,17 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             frequent_secs,
             min_departures,
             window,
-        } => {
-            let network_arc = network_arc(&network_hash)?;
-            let layer_arc = kind::<transit_analysis::WeightedLayer>().require(&layer_hash)?;
-            let weights = layer_arc.weights(field.as_deref(), label.as_deref())?;
-            Ok(Response::TypeCoverage {
-                coverage: type_coverage(
-                    &network_arc,
-                    &weights,
-                    &members,
-                    radius_m,
-                    frequent_secs,
-                    min_departures,
-                    window,
-                ),
-                layer: weights.reading,
-            })
-        }
+        } => type_coverage_op(
+            network_hash,
+            layer_hash,
+            members,
+            field,
+            label,
+            radius_m,
+            frequent_secs,
+            min_departures,
+            window,
+        ),
         Request::StopGaps {
             network_hash,
             date,
@@ -390,102 +375,37 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             date,
             stop_id,
             window,
-        } => {
-            let parsed = transit_date::Date::read(&date)?;
-            let network_arc = network_arc(&network_hash)?;
-            Ok(Response::HubConnections {
-                connections: transit_analysis::hub_connections(
-                    &network_arc,
-                    parsed,
-                    &stop_id,
-                    window,
-                ),
-            })
-        }
+        } => hub_connections(network_hash, date, stop_id, window),
         Request::MissedConnections {
             network_hash,
             date,
             stop_id,
             window,
             miss_secs,
-        } => {
-            let parsed = transit_date::Date::read(&date)?;
-            let network_arc = network_arc(&network_hash)?;
-            Ok(Response::MissedConnections {
-                missed: transit_analysis::missed_connections(
-                    &network_arc,
-                    parsed,
-                    &stop_id,
-                    window,
-                    miss_secs,
-                ),
-            })
-        }
+        } => missed_connections(network_hash, date, stop_id, window, miss_secs),
         Request::LongestWaits {
             network_hash,
             date,
             window,
             limit,
-        } => {
-            let parsed = transit_date::Date::read(&date)?;
-            let network_arc = network_arc(&network_hash)?;
-            Ok(Response::LongestWaits {
-                waits: transit_analysis::longest_waits(&network_arc, parsed, window, limit),
-            })
-        }
+        } => longest_waits(network_hash, date, window, limit),
         Request::DayTypes {
             network_hash,
             from,
             through,
-        } => {
-            let (from, through) = (
-                from.as_deref().map(transit_date::Date::read).transpose()?,
-                through
-                    .as_deref()
-                    .map(transit_date::Date::read)
-                    .transpose()?,
-            );
-            let network_arc = network_arc(&network_hash)?;
-            Ok(Response::DayTypes {
-                day_types: transit_analysis::day_types(&network_arc, from, through),
-            })
-        }
+        } => day_types(network_hash, from, through),
         Request::PlanCompare {
             base_hash,
             network_hash,
             from,
             through,
-        } => {
-            let (from, through) = (
-                from.as_deref().map(transit_date::Date::read).transpose()?,
-                through
-                    .as_deref()
-                    .map(transit_date::Date::read)
-                    .transpose()?,
-            );
-            let base = network_arc(&base_hash)?;
-            let proposal = network_arc(&network_hash)?;
-            Ok(Response::PlanCompare {
-                day_types: transit_analysis::plan_compare(&base, &proposal, from, through),
-            })
-        }
+        } => plan_compare(base_hash, network_hash, from, through),
         Request::NetworkFindings {
             network_hash,
             base_hash,
             members,
             params,
-        } => {
-            let base = base_hash.as_deref().map(network_arc).transpose()?;
-            let net = network_arc(&network_hash)?;
-            Ok(Response::NetworkFindings {
-                findings: transit_analysis::network_findings(
-                    &net,
-                    base.as_deref(),
-                    &members,
-                    &params.unwrap_or_default(),
-                ),
-            })
-        }
+        } => network_findings(network_hash, base_hash, members, params),
         Request::RouteFrequency {
             network_hash,
             members,
@@ -500,18 +420,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             date,
             stop_id,
             window,
-        } => {
-            let parsed = transit_date::Date::read(&date)?;
-            let network_arc = network_arc(&network_hash)?;
-            Ok(Response::TimedTransfers {
-                transfers: transit_analysis::timed_transfers(
-                    &network_arc,
-                    parsed,
-                    &stop_id,
-                    window,
-                ),
-            })
-        }
+        } => timed_transfers(network_hash, date, stop_id, window),
         Request::UnservedPoints {
             network_hash,
             layer_hash,
@@ -519,20 +428,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             label,
             radius_m,
             members,
-        } => {
-            let network_arc = network_arc(&network_hash)?;
-            let layer_arc = kind::<transit_analysis::WeightedLayer>().require(&layer_hash)?;
-            let weights = layer_arc.weights(field.as_deref(), label.as_deref())?;
-            Ok(Response::UnservedPoints {
-                unserved: transit_analysis::unserved_points(
-                    &network_arc,
-                    &weights,
-                    &members,
-                    radius_m,
-                ),
-                layer: weights.reading,
-            })
-        }
+        } => unserved_points(network_hash, layer_hash, field, label, radius_m, members),
         Request::CoverageCompare {
             base_hash,
             network_hash,
@@ -545,27 +441,236 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             frequent_secs,
             min_departures,
             window,
-        } => {
-            let base = network_arc(&base_hash)?;
-            let proposal = network_arc(&network_hash)?;
-            let layer_arc = kind::<transit_analysis::WeightedLayer>().require(&layer_hash)?;
-            let weights = layer_arc.weights(field.as_deref(), label.as_deref())?;
-            Ok(Response::CoverageCompare {
-                comparison: coverage_compare(
-                    &base,
-                    &proposal,
-                    &weights,
-                    &base_members,
-                    &members,
-                    radius_m,
-                    frequent_secs,
-                    min_departures,
-                    window,
-                ),
-                layer: weights.reading,
-            })
-        }
+        } => coverage_compare_op(
+            base_hash,
+            network_hash,
+            layer_hash,
+            field,
+            label,
+            base_members,
+            members,
+            radius_m,
+            frequent_secs,
+            min_departures,
+            window,
+        ),
     }
+}
+
+fn network_stats_op(
+    network_hash: String,
+    date: String,
+    include_routes: bool,
+    include_stops: bool,
+    include_service_types: bool,
+) -> Result<Response, cap_abi::Refusal> {
+    let parsed = transit_date::Date::read(&date)?;
+    with_network(&network_hash, |network| {
+        let mut stats = network_stats(network, parsed);
+        if !include_routes {
+            stats.routes.clear();
+        }
+        if !include_stops {
+            stats.stops.clear();
+        }
+        if !include_service_types {
+            stats.service_types.clear();
+        }
+        Ok(Response::NetworkStats { stats })
+    })
+}
+
+fn type_coverage_op(
+    network_hash: String,
+    layer_hash: String,
+    members: Vec<String>,
+    field: Option<String>,
+    label: Option<String>,
+    radius_m: f64,
+    frequent_secs: u32,
+    min_departures: u32,
+    window: Option<CoverageWindow>,
+) -> Result<Response, cap_abi::Refusal> {
+    let network_arc = network_arc(&network_hash)?;
+    let layer_arc = kind::<transit_analysis::WeightedLayer>().require(&layer_hash)?;
+    let weights = layer_arc.weights(field.as_deref(), label.as_deref())?;
+    Ok(Response::TypeCoverage {
+        coverage: type_coverage(
+            &network_arc,
+            &weights,
+            &members,
+            radius_m,
+            frequent_secs,
+            min_departures,
+            window,
+        ),
+        layer: weights.reading,
+    })
+}
+
+fn hub_connections(
+    network_hash: String,
+    date: String,
+    stop_id: String,
+    window: Option<transit_analysis::TransferWindow>,
+) -> Result<Response, cap_abi::Refusal> {
+    let parsed = transit_date::Date::read(&date)?;
+    let network_arc = network_arc(&network_hash)?;
+    Ok(Response::HubConnections {
+        connections: transit_analysis::hub_connections(&network_arc, parsed, &stop_id, window),
+    })
+}
+
+fn missed_connections(
+    network_hash: String,
+    date: String,
+    stop_id: String,
+    window: Option<transit_analysis::TransferWindow>,
+    miss_secs: Option<u32>,
+) -> Result<Response, cap_abi::Refusal> {
+    let parsed = transit_date::Date::read(&date)?;
+    let network_arc = network_arc(&network_hash)?;
+    Ok(Response::MissedConnections {
+        missed: transit_analysis::missed_connections(
+            &network_arc,
+            parsed,
+            &stop_id,
+            window,
+            miss_secs,
+        ),
+    })
+}
+
+fn longest_waits(
+    network_hash: String,
+    date: String,
+    window: Option<CoverageWindow>,
+    limit: Option<u32>,
+) -> Result<Response, cap_abi::Refusal> {
+    let parsed = transit_date::Date::read(&date)?;
+    let network_arc = network_arc(&network_hash)?;
+    Ok(Response::LongestWaits {
+        waits: transit_analysis::longest_waits(&network_arc, parsed, window, limit),
+    })
+}
+
+fn day_types(
+    network_hash: String,
+    from: Option<String>,
+    through: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let (from, through) = (
+        from.as_deref().map(transit_date::Date::read).transpose()?,
+        through
+            .as_deref()
+            .map(transit_date::Date::read)
+            .transpose()?,
+    );
+    let network_arc = network_arc(&network_hash)?;
+    Ok(Response::DayTypes {
+        day_types: transit_analysis::day_types(&network_arc, from, through),
+    })
+}
+
+fn plan_compare(
+    base_hash: String,
+    network_hash: String,
+    from: Option<String>,
+    through: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let (from, through) = (
+        from.as_deref().map(transit_date::Date::read).transpose()?,
+        through
+            .as_deref()
+            .map(transit_date::Date::read)
+            .transpose()?,
+    );
+    let base = network_arc(&base_hash)?;
+    let proposal = network_arc(&network_hash)?;
+    Ok(Response::PlanCompare {
+        day_types: transit_analysis::plan_compare(&base, &proposal, from, through),
+    })
+}
+
+fn network_findings(
+    network_hash: String,
+    base_hash: Option<String>,
+    members: Vec<String>,
+    params: Option<transit_analysis::FindingParams>,
+) -> Result<Response, cap_abi::Refusal> {
+    let base = base_hash.as_deref().map(network_arc).transpose()?;
+    let net = network_arc(&network_hash)?;
+    Ok(Response::NetworkFindings {
+        findings: transit_analysis::network_findings(
+            &net,
+            base.as_deref(),
+            &members,
+            &params.unwrap_or_default(),
+        ),
+    })
+}
+
+fn timed_transfers(
+    network_hash: String,
+    date: String,
+    stop_id: String,
+    window: Option<transit_analysis::TransferWindow>,
+) -> Result<Response, cap_abi::Refusal> {
+    let parsed = transit_date::Date::read(&date)?;
+    let network_arc = network_arc(&network_hash)?;
+    Ok(Response::TimedTransfers {
+        transfers: transit_analysis::timed_transfers(&network_arc, parsed, &stop_id, window),
+    })
+}
+
+fn unserved_points(
+    network_hash: String,
+    layer_hash: String,
+    field: Option<String>,
+    label: Option<String>,
+    radius_m: f64,
+    members: Vec<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let network_arc = network_arc(&network_hash)?;
+    let layer_arc = kind::<transit_analysis::WeightedLayer>().require(&layer_hash)?;
+    let weights = layer_arc.weights(field.as_deref(), label.as_deref())?;
+    Ok(Response::UnservedPoints {
+        unserved: transit_analysis::unserved_points(&network_arc, &weights, &members, radius_m),
+        layer: weights.reading,
+    })
+}
+
+fn coverage_compare_op(
+    base_hash: String,
+    network_hash: String,
+    layer_hash: String,
+    field: Option<String>,
+    label: Option<String>,
+    base_members: Vec<String>,
+    members: Vec<String>,
+    radius_m: f64,
+    frequent_secs: u32,
+    min_departures: u32,
+    window: Option<CoverageWindow>,
+) -> Result<Response, cap_abi::Refusal> {
+    let base = network_arc(&base_hash)?;
+    let proposal = network_arc(&network_hash)?;
+    let layer_arc = kind::<transit_analysis::WeightedLayer>().require(&layer_hash)?;
+    let weights = layer_arc.weights(field.as_deref(), label.as_deref())?;
+    Ok(Response::CoverageCompare {
+        comparison: coverage_compare(
+            &base,
+            &proposal,
+            &weights,
+            &base_members,
+            &members,
+            radius_m,
+            frequent_secs,
+            min_departures,
+            window,
+        ),
+        layer: weights.reading,
+    })
 }
 
 pub fn dispatch_json(text: &str) -> String {

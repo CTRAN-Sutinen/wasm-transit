@@ -294,19 +294,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             plans,
             published,
             today,
-        } => {
-            if let Some(p) = &published {
-                spoken(&p.0)?;
-            }
-            let today = transit_date::Date::read(&today)?;
-            let t = transit_plans::timeline(&plans, published.as_ref().map(|p| &p.0), today)?;
-            Ok(Response::Timeline {
-                rows: t.rows,
-                in_force: t.in_force,
-                periods: t.periods,
-                issues: t.issues,
-            })
-        }
+        } => timeline(plans, published, today),
         Request::Periods { plans } => Ok(Response::Periods {
             periods: transit_plans::periods(&plans),
         }),
@@ -315,35 +303,12 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             plan,
             network_hash,
             today,
-        } => {
-            let base = published.map(|b| b.0).unwrap_or_else(PublishedPlans::empty);
-            spoken(&base)?;
-            let today = transit_date::Date::read(&today)?;
-            let (issues, published, document, document_hash) =
-                answered(transit_plans::publish(&base, &plan, &network_hash, today))?;
-            Ok(Response::Publish {
-                issues,
-                published,
-                document,
-                document_hash,
-            })
-        }
+        } => publish(published, plan, network_hash, today),
         Request::Retire {
             published,
             id,
             today,
-        } => {
-            spoken(&published.0)?;
-            let today = transit_date::Date::read(&today)?;
-            let (issues, published, document, document_hash) =
-                answered(transit_plans::retire(&published.0, &id, today))?;
-            Ok(Response::Retire {
-                issues,
-                published,
-                document,
-                document_hash,
-            })
-        }
+        } => retire(published, id, today),
         Request::InForce { published, date } => {
             spoken(&published.0)?;
             let parsed = transit_date::Date::read(&date)?;
@@ -366,33 +331,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             plan,
             network_hash,
             purpose,
-        } => {
-            let base = frozen.map(|b| b.0).unwrap_or_else(FrozenVersions::empty);
-            frozen_spoken(&base)?;
-            Ok(
-                match transit_plans::freeze(&base, &plan, &network_hash, &purpose) {
-                    Ok(next) => {
-                        let document = cap_abi::canonical_bytes(&next)?;
-                        let document_hash = cap_abi::content_hash(document.as_bytes());
-                        let records = frozen_records(&next)?;
-                        Response::Freeze {
-                            issues: vec![],
-                            frozen: Some(next),
-                            document: Some(document),
-                            document_hash: Some(document_hash),
-                            next: records,
-                        }
-                    }
-                    Err(issues) => Response::Freeze {
-                        issues,
-                        frozen: None,
-                        document: None,
-                        document_hash: None,
-                        next: vec![],
-                    },
-                },
-            )
-        }
+        } => freeze(frozen, plan, network_hash, purpose),
         Request::Adopt {
             published,
             frozen,
@@ -400,42 +339,15 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             today,
             stops_seq,
             stops_entry,
-        } => {
-            let base = published.map(|b| b.0).unwrap_or_else(PublishedPlans::empty);
-            spoken(&base)?;
-            frozen_spoken(&frozen.0)?;
-            let today = transit_date::Date::read(&today)?;
-            let (issues, published, document, document_hash) = answered(transit_plans::adopt(
-                &base,
-                &frozen.0,
-                &network_hash,
-                today,
-                stops_read(stops_seq, stops_entry),
-            ))?;
-            let next = match &published {
-                Some(set) => set_records(set)?,
-                None => vec![],
-            };
-            Ok(Response::Adopt {
-                issues,
-                published,
-                document,
-                document_hash,
-                next,
-            })
-        }
-        Request::LogRecords { published, frozen } => {
-            let mut next = Vec::new();
-            if let Some(set) = published {
-                spoken(&set.0)?;
-                next.extend(set_records(&set.0)?);
-            }
-            if let Some(frozen) = frozen {
-                frozen_spoken(&frozen.0)?;
-                next.extend(frozen_records(&frozen.0)?);
-            }
-            Ok(Response::LogRecords { next })
-        }
+        } => adopt_op(
+            published,
+            frozen,
+            network_hash,
+            today,
+            stops_seq,
+            stops_entry,
+        ),
+        Request::LogRecords { published, frozen } => log_records(published, frozen),
         Request::Receive {
             write,
             documents,
@@ -446,50 +358,181 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             kind,
             records,
             document,
-        } => {
-            let document = match kind.as_str() {
-                PLANS_DOCUMENT => {
-                    let template =
-                        serde_json::to_value(PublishedPlans::empty()).map_err(|e| e.to_string())?;
-                    let mut set: PublishedPlans = transit_log::assemble(
-                        template,
-                        document.as_ref(),
-                        "plans",
-                        &records,
-                        true,
-                    )?;
-                    set.plans.sort_by(|a, b| {
-                        (a.effective_from.as_str(), a.id.as_str())
-                            .cmp(&(b.effective_from.as_str(), b.id.as_str()))
-                    });
-                    cap_abi::canonical_bytes(&set)?
-                }
-                FROZEN_DOCUMENT => {
-                    let template =
-                        serde_json::to_value(FrozenVersions::empty()).map_err(|e| e.to_string())?;
-                    let frozen: FrozenVersions = transit_log::assemble(
-                        template,
-                        document.as_ref(),
-                        "versions",
-                        &records,
-                        false,
-                    )?;
-                    cap_abi::canonical_bytes(&frozen)?
-                }
-                other => {
-                    return Err(format!(
-                        "the plans log holds no {other:?} document (plans, frozen_versions)"
-                    )
-                    .into())
-                }
-            };
-            let document_hash = cap_abi::content_hash(document.as_bytes());
-            Ok(Response::LogDocument {
-                document,
-                document_hash,
-            })
-        }
+        } => log_document(kind, records, document),
     }
+}
+
+fn timeline(
+    plans: Vec<DevicePlan>,
+    published: Option<Current<PublishedPlans>>,
+    today: String,
+) -> Result<Response, cap_abi::Refusal> {
+    if let Some(p) = &published {
+        spoken(&p.0)?;
+    }
+    let today = transit_date::Date::read(&today)?;
+    let t = transit_plans::timeline(&plans, published.as_ref().map(|p| &p.0), today)?;
+    Ok(Response::Timeline {
+        rows: t.rows,
+        in_force: t.in_force,
+        periods: t.periods,
+        issues: t.issues,
+    })
+}
+
+fn publish(
+    published: Option<Base<PublishedPlans>>,
+    plan: PlanInfo,
+    network_hash: String,
+    today: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let base = published.map(|b| b.0).unwrap_or_else(PublishedPlans::empty);
+    spoken(&base)?;
+    let today = transit_date::Date::read(&today)?;
+    let (issues, published, document, document_hash) =
+        answered(transit_plans::publish(&base, &plan, &network_hash, today))?;
+    Ok(Response::Publish {
+        issues,
+        published,
+        document,
+        document_hash,
+    })
+}
+
+fn retire(
+    published: Base<PublishedPlans>,
+    id: String,
+    today: String,
+) -> Result<Response, cap_abi::Refusal> {
+    spoken(&published.0)?;
+    let today = transit_date::Date::read(&today)?;
+    let (issues, published, document, document_hash) =
+        answered(transit_plans::retire(&published.0, &id, today))?;
+    Ok(Response::Retire {
+        issues,
+        published,
+        document,
+        document_hash,
+    })
+}
+
+fn freeze(
+    frozen: Option<Base<FrozenVersions>>,
+    plan: PlanInfo,
+    network_hash: String,
+    purpose: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let base = frozen.map(|b| b.0).unwrap_or_else(FrozenVersions::empty);
+    frozen_spoken(&base)?;
+    Ok(
+        match transit_plans::freeze(&base, &plan, &network_hash, &purpose) {
+            Ok(next) => {
+                let document = cap_abi::canonical_bytes(&next)?;
+                let document_hash = cap_abi::content_hash(document.as_bytes());
+                let records = frozen_records(&next)?;
+                Response::Freeze {
+                    issues: vec![],
+                    frozen: Some(next),
+                    document: Some(document),
+                    document_hash: Some(document_hash),
+                    next: records,
+                }
+            }
+            Err(issues) => Response::Freeze {
+                issues,
+                frozen: None,
+                document: None,
+                document_hash: None,
+                next: vec![],
+            },
+        },
+    )
+}
+
+fn adopt_op(
+    published: Option<Base<PublishedPlans>>,
+    frozen: Base<FrozenVersions>,
+    network_hash: String,
+    today: String,
+    stops_seq: Option<u64>,
+    stops_entry: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let base = published.map(|b| b.0).unwrap_or_else(PublishedPlans::empty);
+    spoken(&base)?;
+    frozen_spoken(&frozen.0)?;
+    let today = transit_date::Date::read(&today)?;
+    let (issues, published, document, document_hash) = answered(transit_plans::adopt(
+        &base,
+        &frozen.0,
+        &network_hash,
+        today,
+        stops_read(stops_seq, stops_entry),
+    ))?;
+    let next = match &published {
+        Some(set) => set_records(set)?,
+        None => vec![],
+    };
+    Ok(Response::Adopt {
+        issues,
+        published,
+        document,
+        document_hash,
+        next,
+    })
+}
+
+fn log_records(
+    published: Option<Base<PublishedPlans>>,
+    frozen: Option<Base<FrozenVersions>>,
+) -> Result<Response, cap_abi::Refusal> {
+    let mut next = Vec::new();
+    if let Some(set) = published {
+        spoken(&set.0)?;
+        next.extend(set_records(&set.0)?);
+    }
+    if let Some(frozen) = frozen {
+        frozen_spoken(&frozen.0)?;
+        next.extend(frozen_records(&frozen.0)?);
+    }
+    Ok(Response::LogRecords { next })
+}
+
+fn log_document(
+    kind: String,
+    records: std::collections::BTreeMap<String, transit_log::Held>,
+    document: Option<transit_log::Held>,
+) -> Result<Response, cap_abi::Refusal> {
+    let document = match kind.as_str() {
+        PLANS_DOCUMENT => {
+            let template =
+                serde_json::to_value(PublishedPlans::empty()).map_err(|e| e.to_string())?;
+            let mut set: PublishedPlans =
+                transit_log::assemble(template, document.as_ref(), "plans", &records, true)?;
+            set.plans.sort_by(|a, b| {
+                (a.effective_from.as_str(), a.id.as_str())
+                    .cmp(&(b.effective_from.as_str(), b.id.as_str()))
+            });
+            cap_abi::canonical_bytes(&set)?
+        }
+        FROZEN_DOCUMENT => {
+            let template =
+                serde_json::to_value(FrozenVersions::empty()).map_err(|e| e.to_string())?;
+            let frozen: FrozenVersions =
+                transit_log::assemble(template, document.as_ref(), "versions", &records, false)?;
+            cap_abi::canonical_bytes(&frozen)?
+        }
+        other => {
+            return Err(format!(
+                "the plans log holds no {other:?} document (plans, frozen_versions)"
+            )
+            .into())
+        }
+    };
+    let document_hash = cap_abi::content_hash(document.as_bytes());
+    Ok(Response::LogDocument {
+        document,
+        document_hash,
+    })
 }
 
 #[derive(Deserialize)]

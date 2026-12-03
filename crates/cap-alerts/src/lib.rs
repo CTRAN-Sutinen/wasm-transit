@@ -396,58 +396,17 @@ fn held_alerts(hash: Option<&str>) -> Result<std::sync::Arc<ServiceAlerts>, cap_
 
 pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
     match request {
-        Request::Validate { alerts } => Ok(match alerts.0.checked() {
-            Ok(alerts) => {
-                let document = cap_abi::canonical_bytes(&alerts)?;
-                let document_hash = cap_abi::content_hash(document.as_bytes());
-                Response::Validate {
-                    refusals: vec![],
-                    document: Some(document),
-                    document_hash: Some(document_hash),
-                    unknown_fields: cap_abi::request_unknown_fields(),
-                }
-            }
-            Err(refusals) => Response::Validate {
-                refusals,
-                document: None,
-                document_hash: None,
-                unknown_fields: cap_abi::request_unknown_fields(),
-            },
-        }),
+        Request::Validate { alerts } => validate(alerts),
         Request::Put {
             alerts_hash,
             id,
             alert,
-        } => {
-            let next = match alerts_hash {
-                Some(h) => kind::<transit_alerts::ServiceAlerts>()
-                    .require_writable(&h)?
-                    .put(&id, alert),
-                None => ServiceAlerts::default().put(&id, alert),
-            };
-            let (refusals, alerts_hash, alerts) = registered(next)?;
-            Ok(Response::Put {
-                refusals,
-                alerts_hash,
-                alerts,
-            })
-        }
+        } => put(alerts_hash, id, alert),
         Request::End {
             alerts_hash,
             id,
             at,
-        } => {
-            let next = kind::<transit_alerts::ServiceAlerts>()
-                .require_writable(&alerts_hash)?
-                .end(&id, at)
-                .ok_or_else(|| format!("no alert {id:?} in the document"))?;
-            let (refusals, alerts_hash, alerts) = registered(next)?;
-            Ok(Response::End {
-                refusals,
-                alerts_hash,
-                alerts,
-            })
-        }
+        } => end(alerts_hash, id, at),
         Request::List { alerts_hash, now } => Ok(Response::List {
             list: held_alerts(alerts_hash.as_deref())?.list(now),
         }),
@@ -456,60 +415,13 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             network_hash,
             languages,
             alert,
-        } => {
-            let alerts = kind::<transit_alerts::ServiceAlerts>().require(&alerts_hash)?;
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let mut flags = alerts.flags(&network, languages.as_deref().unwrap_or_default());
-            if let Some(id) = alert {
-                flags.retain(|f| f.alert == id);
-            }
-            Ok(Response::Flags { flags })
-        }
-        Request::ValidateTemplates { templates } => Ok(match templates.0.checked() {
-            Ok(templates) => {
-                let document = cap_abi::canonical_bytes(&templates)?;
-                let document_hash = cap_abi::content_hash(document.as_bytes());
-                Response::ValidateTemplates {
-                    refusals: vec![],
-                    document: Some(document),
-                    document_hash: Some(document_hash),
-                    unknown_fields: cap_abi::request_unknown_fields(),
-                }
-            }
-            Err(refusals) => Response::ValidateTemplates {
-                refusals,
-                document: None,
-                document_hash: None,
-                unknown_fields: cap_abi::request_unknown_fields(),
-            },
-        }),
+        } => flags_op(alerts_hash, network_hash, languages, alert),
+        Request::ValidateTemplates { templates } => validate_templates(templates),
         Request::PutTemplate {
             templates_hash,
             id,
             template,
-        } => {
-            let next = match templates_hash {
-                Some(h) => kind::<transit_alerts::AlertTemplates>()
-                    .require_writable(&h)?
-                    .put(&id, template),
-                None => AlertTemplates::default().put(&id, template),
-            };
-            Ok(match next.checked() {
-                Ok(next) => {
-                    let (hash, held) = kind::<transit_alerts::AlertTemplates>().register(next)?;
-                    Response::PutTemplate {
-                        refusals: vec![],
-                        templates_hash: Some(hash),
-                        templates: Some((*held).clone()),
-                    }
-                }
-                Err(refusals) => Response::PutTemplate {
-                    refusals,
-                    templates_hash: None,
-                    templates: None,
-                },
-            })
-        }
+        } => put_template(templates_hash, id, template),
         Request::Templates { templates_hash } => Ok(Response::Templates {
             templates: match templates_hash {
                 Some(h) => kind::<transit_alerts::AlertTemplates>()
@@ -523,123 +435,246 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             template,
             network_hash,
             input,
-        } => {
-            let templates = kind::<transit_alerts::AlertTemplates>().require(&templates_hash)?;
-            let t = templates
-                .templates
-                .get(&template)
-                .ok_or_else(|| format!("no template {template:?} in the document"))?;
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            Ok(Response::Fill {
-                filled: transit_alerts::fill(t, &network, &input),
-            })
-        }
+        } => fill(templates_hash, template, network_hash, input),
         Request::LogRecords {
             alerts_hash,
             templates_hash,
-        } => {
-            let mut next = Vec::new();
-            if let Some(h) = alerts_hash {
-                let doc =
-                    serde_json::to_value(&*kind::<transit_alerts::ServiceAlerts>().require(&h)?)
-                        .map_err(|e| e.to_string())?;
-                next.extend(transit_log::document_records(
-                    &doc,
-                    "alerts",
-                    "service_alert",
-                    "service_alerts",
-                    transit_alerts::ALERTS_VERSION,
-                )?);
-            }
-            if let Some(h) = templates_hash {
-                let doc =
-                    serde_json::to_value(&*kind::<transit_alerts::AlertTemplates>().require(&h)?)
-                        .map_err(|e| e.to_string())?;
-                next.extend(transit_log::document_records(
-                    &doc,
-                    "templates",
-                    "alert_template",
-                    "alert_templates",
-                    transit_alerts::TEMPLATES_VERSION,
-                )?);
-            }
-            Ok(Response::LogRecords { next })
-        }
+        } => log_records(alerts_hash, templates_hash),
         Request::Receive { write, heads, ops } => receive(write, heads, ops),
         Request::LogDocument {
             kind,
             records,
             document,
-        } => {
-            let (document_hash, document) = match kind.as_str() {
-                "service_alerts" => {
-                    // The log keeps each record in the version it was written
-                    // in.
-                    let version = transit_alerts::ALERTS_VERSION;
-                    let forward = |kind: &str,
-                                   held: &transit_log::Held|
-                     -> Result<transit_log::Held, String> {
-                        let value = transit_alerts::version::record_forward(
-                            kind,
-                            held.value.clone(),
-                            held.version,
-                        )?;
-                        Ok(transit_log::Held { version, value })
-                    };
-                    let records = records
-                        .iter()
-                        .map(|(id, held)| Ok((id.clone(), forward("service_alert", held)?)))
-                        .collect::<Result<_, String>>()?;
-                    let document = document
-                        .as_ref()
-                        .map(|held| forward("service_alerts", held))
-                        .transpose()?;
-                    let template = serde_json::json!({"kind": kind, "schema_version": version});
-                    let alerts: ServiceAlerts = transit_log::assemble(
-                        template,
-                        document.as_ref(),
-                        "alerts",
-                        &records,
-                        false,
-                    )?;
-                    let bytes = cap_abi::canonical_bytes(&alerts)?;
-                    (
-                        cap_abi::kernel::kind::<transit_alerts::ServiceAlerts>()
-                            .register(alerts)?
-                            .0,
-                        bytes,
-                    )
-                }
-                "alert_templates" => {
-                    let template = serde_json::json!({"kind": kind, "schema_version": transit_alerts::TEMPLATES_VERSION});
-                    let templates: AlertTemplates = transit_log::assemble(
-                        template,
-                        document.as_ref(),
-                        "templates",
-                        &records,
-                        false,
-                    )?;
-                    let bytes = cap_abi::canonical_bytes(&templates)?;
-                    (
-                        cap_abi::kernel::kind::<transit_alerts::AlertTemplates>()
-                            .register(templates)?
-                            .0,
-                        bytes,
-                    )
-                }
-                other => {
-                    return Err(format!(
-                        "log_document: {other:?} is not service_alerts or alert_templates"
-                    )
-                    .into())
-                }
-            };
-            Ok(Response::LogDocument {
-                document_hash,
-                document,
-            })
-        }
+        } => log_document(kind, records, document),
     }
+}
+
+fn validate(alerts: cap_abi::Base<ServiceAlerts>) -> Result<Response, cap_abi::Refusal> {
+    Ok(match alerts.0.checked() {
+        Ok(alerts) => {
+            let document = cap_abi::canonical_bytes(&alerts)?;
+            let document_hash = cap_abi::content_hash(document.as_bytes());
+            Response::Validate {
+                refusals: vec![],
+                document: Some(document),
+                document_hash: Some(document_hash),
+                unknown_fields: cap_abi::request_unknown_fields(),
+            }
+        }
+        Err(refusals) => Response::Validate {
+            refusals,
+            document: None,
+            document_hash: None,
+            unknown_fields: cap_abi::request_unknown_fields(),
+        },
+    })
+}
+
+fn put(
+    alerts_hash: Option<String>,
+    id: String,
+    alert: ServiceAlert,
+) -> Result<Response, cap_abi::Refusal> {
+    let next = match alerts_hash {
+        Some(h) => kind::<transit_alerts::ServiceAlerts>()
+            .require_writable(&h)?
+            .put(&id, alert),
+        None => ServiceAlerts::default().put(&id, alert),
+    };
+    let (refusals, alerts_hash, alerts) = registered(next)?;
+    Ok(Response::Put {
+        refusals,
+        alerts_hash,
+        alerts,
+    })
+}
+
+fn end(alerts_hash: String, id: String, at: u64) -> Result<Response, cap_abi::Refusal> {
+    let next = kind::<transit_alerts::ServiceAlerts>()
+        .require_writable(&alerts_hash)?
+        .end(&id, at)
+        .ok_or_else(|| format!("no alert {id:?} in the document"))?;
+    let (refusals, alerts_hash, alerts) = registered(next)?;
+    Ok(Response::End {
+        refusals,
+        alerts_hash,
+        alerts,
+    })
+}
+
+fn flags_op(
+    alerts_hash: String,
+    network_hash: String,
+    languages: Option<Vec<String>>,
+    alert: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let alerts = kind::<transit_alerts::ServiceAlerts>().require(&alerts_hash)?;
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let mut flags = alerts.flags(&network, languages.as_deref().unwrap_or_default());
+    if let Some(id) = alert {
+        flags.retain(|f| f.alert == id);
+    }
+    Ok(Response::Flags { flags })
+}
+
+fn validate_templates(
+    templates: cap_abi::Base<AlertTemplates>,
+) -> Result<Response, cap_abi::Refusal> {
+    Ok(match templates.0.checked() {
+        Ok(templates) => {
+            let document = cap_abi::canonical_bytes(&templates)?;
+            let document_hash = cap_abi::content_hash(document.as_bytes());
+            Response::ValidateTemplates {
+                refusals: vec![],
+                document: Some(document),
+                document_hash: Some(document_hash),
+                unknown_fields: cap_abi::request_unknown_fields(),
+            }
+        }
+        Err(refusals) => Response::ValidateTemplates {
+            refusals,
+            document: None,
+            document_hash: None,
+            unknown_fields: cap_abi::request_unknown_fields(),
+        },
+    })
+}
+
+fn put_template(
+    templates_hash: Option<String>,
+    id: String,
+    template: AlertTemplate,
+) -> Result<Response, cap_abi::Refusal> {
+    let next = match templates_hash {
+        Some(h) => kind::<transit_alerts::AlertTemplates>()
+            .require_writable(&h)?
+            .put(&id, template),
+        None => AlertTemplates::default().put(&id, template),
+    };
+    Ok(match next.checked() {
+        Ok(next) => {
+            let (hash, held) = kind::<transit_alerts::AlertTemplates>().register(next)?;
+            Response::PutTemplate {
+                refusals: vec![],
+                templates_hash: Some(hash),
+                templates: Some((*held).clone()),
+            }
+        }
+        Err(refusals) => Response::PutTemplate {
+            refusals,
+            templates_hash: None,
+            templates: None,
+        },
+    })
+}
+
+fn fill(
+    templates_hash: String,
+    template: String,
+    network_hash: String,
+    input: FillInput,
+) -> Result<Response, cap_abi::Refusal> {
+    let templates = kind::<transit_alerts::AlertTemplates>().require(&templates_hash)?;
+    let t = templates
+        .templates
+        .get(&template)
+        .ok_or_else(|| format!("no template {template:?} in the document"))?;
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    Ok(Response::Fill {
+        filled: transit_alerts::fill(t, &network, &input),
+    })
+}
+
+fn log_records(
+    alerts_hash: Option<String>,
+    templates_hash: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let mut next = Vec::new();
+    if let Some(h) = alerts_hash {
+        let doc = serde_json::to_value(&*kind::<transit_alerts::ServiceAlerts>().require(&h)?)
+            .map_err(|e| e.to_string())?;
+        next.extend(transit_log::document_records(
+            &doc,
+            "alerts",
+            "service_alert",
+            "service_alerts",
+            transit_alerts::ALERTS_VERSION,
+        )?);
+    }
+    if let Some(h) = templates_hash {
+        let doc = serde_json::to_value(&*kind::<transit_alerts::AlertTemplates>().require(&h)?)
+            .map_err(|e| e.to_string())?;
+        next.extend(transit_log::document_records(
+            &doc,
+            "templates",
+            "alert_template",
+            "alert_templates",
+            transit_alerts::TEMPLATES_VERSION,
+        )?);
+    }
+    Ok(Response::LogRecords { next })
+}
+
+fn log_document(
+    kind: String,
+    records: std::collections::BTreeMap<String, transit_log::Held>,
+    document: Option<transit_log::Held>,
+) -> Result<Response, cap_abi::Refusal> {
+    let (document_hash, document) = match kind.as_str() {
+        "service_alerts" => {
+            // The log keeps each record in the version it was written
+            // in.
+            let version = transit_alerts::ALERTS_VERSION;
+            let forward =
+                |kind: &str, held: &transit_log::Held| -> Result<transit_log::Held, String> {
+                    let value = transit_alerts::version::record_forward(
+                        kind,
+                        held.value.clone(),
+                        held.version,
+                    )?;
+                    Ok(transit_log::Held { version, value })
+                };
+            let records = records
+                .iter()
+                .map(|(id, held)| Ok((id.clone(), forward("service_alert", held)?)))
+                .collect::<Result<_, String>>()?;
+            let document = document
+                .as_ref()
+                .map(|held| forward("service_alerts", held))
+                .transpose()?;
+            let template = serde_json::json!({"kind": kind, "schema_version": version});
+            let alerts: ServiceAlerts =
+                transit_log::assemble(template, document.as_ref(), "alerts", &records, false)?;
+            let bytes = cap_abi::canonical_bytes(&alerts)?;
+            (
+                cap_abi::kernel::kind::<transit_alerts::ServiceAlerts>()
+                    .register(alerts)?
+                    .0,
+                bytes,
+            )
+        }
+        "alert_templates" => {
+            let template = serde_json::json!({"kind": kind, "schema_version": transit_alerts::TEMPLATES_VERSION});
+            let templates: AlertTemplates =
+                transit_log::assemble(template, document.as_ref(), "templates", &records, false)?;
+            let bytes = cap_abi::canonical_bytes(&templates)?;
+            (
+                cap_abi::kernel::kind::<transit_alerts::AlertTemplates>()
+                    .register(templates)?
+                    .0,
+                bytes,
+            )
+        }
+        other => {
+            return Err(
+                format!("log_document: {other:?} is not service_alerts or alert_templates").into(),
+            )
+        }
+    };
+    Ok(Response::LogDocument {
+        document_hash,
+        document,
+    })
 }
 
 pub fn dispatch_json(text: &str) -> String {

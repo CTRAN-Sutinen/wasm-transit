@@ -343,78 +343,16 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             stops_hash,
             stops,
             by,
-        } => {
-            let stops = match stops_hash {
-                Some(h) => kind::<transit_stops::Stops>()
-                    .require(&h)?
-                    .attribute_surveys(stops, &by),
-                None => Stops::default().attribute_surveys(stops, &by),
-            };
-            Ok(Response::AttributeSurveys { stops })
-        }
-        Request::Questions {} => Ok(Response::Questions {
-            site: transit_stops::SITE
-                .iter()
-                .map(|(key, answer)| SiteQuestion {
-                    key: key.to_string(),
-                    answer: answer.clone(),
-                })
-                .collect(),
-            amenities: transit_stops::AMENITIES
-                .iter()
-                .map(|a| a.to_string())
-                .collect(),
-        }),
-        Request::Validate { stops } => Ok(match stops.0.identified().checked() {
-            Ok(stops) => {
-                let document = cap_abi::canonical_bytes(&stops)?;
-                let document_hash = cap_abi::content_hash(document.as_bytes());
-                Response::Validate {
-                    refusals: vec![],
-                    document: Some(document),
-                    document_hash: Some(document_hash),
-                    unknown_fields: cap_abi::request_unknown_fields(),
-                }
-            }
-            Err(refusals) => Response::Validate {
-                refusals,
-                document: None,
-                document_hash: None,
-                unknown_fields: cap_abi::request_unknown_fields(),
-            },
-        }),
+        } => attribute_surveys(stops_hash, stops, by),
+        Request::Questions {} => questions(),
+        Request::Validate { stops } => validate(stops),
         Request::StopsOn {
             stops_hash,
             date,
             stop_ids,
             statuses,
             outside_network_hash,
-        } => {
-            let date = transit_date::Date::read(&date)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let network = outside_network_hash
-                .map(|h| kind::<transit_network::Network>().require(&h))
-                .transpose()?;
-            let listed = match stop_ids {
-                None => stops.on_date(date),
-                Some(ids) => {
-                    let mut ids = ids;
-                    ids.sort();
-                    ids.dedup();
-                    ids.iter()
-                        .filter_map(|id| stops.stop_on(id, date))
-                        .collect()
-                }
-            };
-            Ok(Response::StopsOn {
-                stops: listed
-                    .into_iter()
-                    .filter(|s| statuses.as_ref().is_none_or(|w| w.contains(&s.status)))
-                    .filter(|s| network.as_ref().is_none_or(|n| !n.stops.contains_key(&s.stop_id)))
-                    .collect(),
-                counts: stops.counts_on(date),
-            })
-        }
+        } => stops_on(stops_hash, date, stop_ids, statuses, outside_network_hash),
         Request::StopsNear {
             stops_hash,
             date,
@@ -423,90 +361,19 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             limit,
             radius_m,
             statuses,
-        } => {
-            let date = transit_date::Date::read(&date)?;
-            if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
-                return Err(format!("the point {lat}, {lon} is not on the earth").into());
-            }
-            if radius_m.is_some_and(|r| !(r >= 0.0)) {
-                return Err("radius_m must not be negative".into());
-            }
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            Ok(Response::StopsNear {
-                stops: stops.near(
-                    date,
-                    lat,
-                    lon,
-                    limit.unwrap_or(10) as usize,
-                    radius_m,
-                    statuses.as_deref(),
-                ),
-            })
-        }
+        } => stops_near(stops_hash, date, lat, lon, limit, radius_m, statuses),
         Request::RequestWarnings {
             stops_hash,
             requests_hash,
             date,
             stop,
-        } => {
-            let date = transit_date::Date::read(&date)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let requests = kind::<transit_requests::StopRequests>().require(&requests_hash)?;
-            let warnings = requests
-                .requests
-                .iter()
-                .filter(|(_, r)| stop.as_ref().is_none_or(|s| *s == r.stop))
-                .filter_map(|(id, r)| {
-                    transit_stops::request_rule::request_rule(&stops, id, r, date)
-                })
-                .map(|b| RequestWarning {
-                    reason: b.reason(),
-                    request: b.request,
-                    stop: b.stop,
-                })
-                .collect();
-            Ok(Response::RequestWarnings { warnings })
-        }
+        } => request_warnings(stops_hash, requests_hash, date, stop),
         Request::Stop {
             stops_hash,
             stop_id,
             date,
-        } => {
-            let date = transit_date::Date::read(&date)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let events = stops
-                .stops
-                .get(&stop_id)
-                .ok_or_else(|| format!("no stop {stop_id:?} in the stops document"))?;
-            let next = stops
-                .next_events(&stop_id, date)
-                .iter()
-                .map(|k| k.as_str().to_string())
-                .collect();
-            Ok(Response::Stop {
-                stop: stops.stop_on(&stop_id, date),
-                events: events.clone(),
-                next,
-            })
-        }
-        Request::Seed { network_hash } => {
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let seeded = transit_stops::stop_record::seed(&network)
-                .identified()
-                .checked()
-                .map_err(|refusals| {
-                    let reasons: Vec<String> = refusals.iter().map(|r| r.to_string()).collect();
-                    format!(
-                        "the network's stops do not make a stops document: {}",
-                        reasons.join("; ")
-                    )
-                })?;
-            let (stops_hash, held) = kind::<transit_stops::Stops>().register(seeded)?;
-            Ok(Response::Seed {
-                stops_hash,
-                stops: (*held).clone(),
-            })
-        }
+        } => stop_op(stops_hash, stop_id, date),
+        Request::Seed { network_hash } => seed(network_hash),
         Request::Vocabulary {} => Ok(Response::Vocabulary {
             statuses: Status::ALL.iter().map(|s| s.as_str().to_string()).collect(),
         }),
@@ -515,96 +382,15 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             stop_id,
             event,
             new,
-        } => {
-            let held = kind::<transit_stops::Stops>().require_writable(&stops_hash)?;
-            if let Some(taken) = new
-                .unwrap_or(false)
-                .then(|| held.refuse_taken(&stop_id))
-                .flatten()
-            {
-                return Ok(Response::AddEvent {
-                    refusals: vec![taken],
-                    stops_hash: None,
-                    stops: None,
-                });
-            }
-            let next = held.add_event(&stop_id, event);
-            Ok(match next.identified().checked() {
-                Ok(next) => {
-                    let (stops_hash, next) = kind::<transit_stops::Stops>().register(next)?;
-                    Response::AddEvent {
-                        refusals: vec![],
-                        stops_hash: Some(stops_hash),
-                        stops: Some((*next).clone()),
-                    }
-                }
-                Err(refusals) => Response::AddEvent {
-                    refusals,
-                    stops_hash: None,
-                    stops: None,
-                },
-            })
-        }
+        } => add_event(stops_hash, stop_id, event, new),
         Request::CorrectEvent {
             stops_hash,
             stop_id,
             event_id,
             event,
             saw,
-        } => {
-            let held = kind::<transit_stops::Stops>().require_writable(&stops_hash)?;
-            if let Some(saw) = saw {
-                let now = held
-                    .stops
-                    .get(&stop_id)
-                    .and_then(|events| events.iter().find(|e| e.id == event_id))
-                    .map(cap_abi::canonical_hash)
-                    .transpose()?;
-                if now.as_deref() != Some(saw.as_str()) {
-                    return Ok(Response::CorrectEvent {
-                        refusals: vec![],
-                        stops_hash: None,
-                        stops: None,
-                        conflict: Some(event_id),
-                    });
-                }
-            }
-            let next = held
-                .correct_event_by_id(&stop_id, &event_id, event)
-                .ok_or_else(|| {
-                    format!("no event {event_id:?} of stop {stop_id:?} in the stops document")
-                })?;
-            Ok(match next.identified().checked() {
-                Ok(next) => {
-                    let (stops_hash, next) = kind::<transit_stops::Stops>().register(next)?;
-                    Response::CorrectEvent {
-                        refusals: vec![],
-                        stops_hash: Some(stops_hash),
-                        stops: Some((*next).clone()),
-                        conflict: None,
-                    }
-                }
-                Err(refusals) => Response::CorrectEvent {
-                    refusals,
-                    stops_hash: None,
-                    stops: None,
-                    conflict: None,
-                },
-            })
-        }
-        Request::LogRecords { stops_hash } => {
-            let held = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let doc = serde_json::to_value(&*held).map_err(|e| e.to_string())?;
-            Ok(Response::LogRecords {
-                next: transit_log::document_records(
-                    &doc,
-                    "stops",
-                    "stop",
-                    "stops",
-                    transit_stops::SCHEMA_VERSION,
-                )?,
-            })
-        }
+        } => correct_event(stops_hash, stop_id, event_id, event, saw),
+        Request::LogRecords { stops_hash } => log_records(stops_hash),
         Request::LogDocument { records, document } => {
             let template = serde_json::json!({"kind": "stops", "schema_version": transit_stops::SCHEMA_VERSION});
             let stops: Stops =
@@ -626,59 +412,17 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             network_hash,
             stops_hash,
             on,
-        } => {
-            let on = transit_date::Date::read(&on)?;
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let read = transit_stops::stop_record::read_records(&network, &stops, on);
-            let (network_hash, read) = kind::<transit_network::Network>().register(read)?;
-            Ok(Response::ReadRecords {
-                network_hash,
-                network: cap_abi::Canonical((*read).clone()),
-            })
-        }
+        } => read_records(network_hash, stops_hash, on),
         Request::ReadPick {
             network_hash,
             stops_hash,
             published,
-        } => {
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            match transit_stops::stop_record::read_pick(&network, &stops, published.as_ref()) {
-                Some(read) => {
-                    let (network_hash, network) =
-                        kind::<transit_network::Network>().register(read.network)?;
-                    Ok(Response::ReadPick {
-                        period: Some(read.period),
-                        network_hash,
-                        network: cap_abi::Canonical((*network).clone()),
-                        warnings: read.warnings,
-                    })
-                }
-                None => Ok(Response::ReadPick {
-                    period: None,
-                    network_hash,
-                    network: cap_abi::Canonical((*network).clone()),
-                    warnings: Vec::new(),
-                }),
-            }
-        }
+        } => read_pick(network_hash, stops_hash, published),
         Request::ExportPick {
             network_hash,
             stops_hash,
             published,
-        } => {
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let exported =
-                transit_stops::stop_record::export_pick(&network, &stops, published.as_ref())
-                    .unwrap_or_else(|| (*network).clone());
-            let (network_hash, exported) = kind::<transit_network::Network>().register(exported)?;
-            Ok(Response::ExportPick {
-                network_hash,
-                network: cap_abi::Canonical((*exported).clone()),
-            })
-        }
+        } => export_pick(network_hash, stops_hash, published),
         Request::Records {
             stops_hash,
             stop_ids,
@@ -695,55 +439,19 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             stops_hash,
             stop_ids,
             on,
-        } => {
-            let on = transit_date::Date::read(&on)?;
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            match transit_stops::stop_record::take_stops(&network, &stops, &stop_ids, on) {
-                Ok(edits) => Ok(Response::TakeStops { edits }),
-                Err(missing) => {
-                    Err(format!("not in the stops record on {on}: {}", missing.join(", ")).into())
-                }
-            }
-        }
+        } => take_stops(network_hash, stops_hash, stop_ids, on),
         Request::VisitWarnings {
             network_hash,
             stops_hash,
             from,
             until,
-        } => {
-            let from = transit_date::Date::read(&from)?;
-            let until = until.as_deref().map(transit_date::Date::read).transpose()?;
-            if until.is_some_and(|u| u <= from) {
-                return Err("until must come after from".into());
-            }
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            Ok(Response::VisitWarnings {
-                warnings: transit_stops::stop_record::visit_warnings(&network, &stops, from, until),
-            })
-        }
+        } => visit_warnings(network_hash, stops_hash, from, until),
         Request::ExportVersions {
             network_hash,
             stops_hash,
             from,
             until,
-        } => {
-            let from = transit_date::Date::read(&from)?;
-            let until = until.as_deref().map(transit_date::Date::read).transpose()?;
-            if until.is_some_and(|u| u <= from) {
-                return Err("until must come after from".into());
-            }
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let exported =
-                transit_stops::stop_record::export_versions(&network, &stops, from, until);
-            let (network_hash, exported) = kind::<transit_network::Network>().register(exported)?;
-            Ok(Response::ExportVersions {
-                network_hash,
-                network: cap_abi::Canonical((*exported).clone()),
-            })
-        }
+        } => export_versions(network_hash, stops_hash, from, until),
         Request::FeedEvents { stops_hash, feed } => {
             let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
             Ok(Response::FeedEvents {
@@ -755,30 +463,431 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             network_hash,
             on,
             feed,
-        } => {
-            let network = kind::<transit_network::Network>().require(&network_hash)?;
-            let on = match on {
-                Some(on) => transit_date::Date::read(&on)?,
-                None => transit_network::first_service_date(&network).ok_or(
-                    "the feed runs no service, so it has no first service date: name `on`",
-                )?,
-            };
-            let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
-            let imported = match feed {
-                Some(feed) => transit_stops::stop_record::import_feed(&stops, &network, on, &feed),
-                None => transit_stops::stop_record::import_events(&stops, &network, on),
-            };
-            let (stops_hash, next) = kind::<transit_stops::Stops>().register(imported.stops)?;
-            Ok(Response::ImportEvents {
-                stops_hash,
-                stops: (*next).clone(),
-                on: on.to_string(),
-                added: imported.added,
-                unlisted: imported.unlisted,
-                unapplied: imported.unapplied,
+        } => import_events(stops_hash, network_hash, on, feed),
+    }
+}
+
+fn attribute_surveys(
+    stops_hash: Option<String>,
+    stops: Stops,
+    by: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let stops = match stops_hash {
+        Some(h) => kind::<transit_stops::Stops>()
+            .require(&h)?
+            .attribute_surveys(stops, &by),
+        None => Stops::default().attribute_surveys(stops, &by),
+    };
+    Ok(Response::AttributeSurveys { stops })
+}
+
+fn questions() -> Result<Response, cap_abi::Refusal> {
+    Ok(Response::Questions {
+        site: transit_stops::SITE
+            .iter()
+            .map(|(key, answer)| SiteQuestion {
+                key: key.to_string(),
+                answer: answer.clone(),
             })
+            .collect(),
+        amenities: transit_stops::AMENITIES
+            .iter()
+            .map(|a| a.to_string())
+            .collect(),
+    })
+}
+
+fn validate(stops: cap_abi::Base<Stops>) -> Result<Response, cap_abi::Refusal> {
+    Ok(match stops.0.identified().checked() {
+        Ok(stops) => {
+            let document = cap_abi::canonical_bytes(&stops)?;
+            let document_hash = cap_abi::content_hash(document.as_bytes());
+            Response::Validate {
+                refusals: vec![],
+                document: Some(document),
+                document_hash: Some(document_hash),
+                unknown_fields: cap_abi::request_unknown_fields(),
+            }
+        }
+        Err(refusals) => Response::Validate {
+            refusals,
+            document: None,
+            document_hash: None,
+            unknown_fields: cap_abi::request_unknown_fields(),
+        },
+    })
+}
+
+fn stops_on(
+    stops_hash: String,
+    date: String,
+    stop_ids: Option<Vec<String>>,
+    statuses: Option<Vec<Status>>,
+    outside_network_hash: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let date = transit_date::Date::read(&date)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let network = outside_network_hash
+        .map(|h| kind::<transit_network::Network>().require(&h))
+        .transpose()?;
+    let listed = match stop_ids {
+        None => stops.on_date(date),
+        Some(ids) => {
+            let mut ids = ids;
+            ids.sort();
+            ids.dedup();
+            ids.iter()
+                .filter_map(|id| stops.stop_on(id, date))
+                .collect()
+        }
+    };
+    Ok(Response::StopsOn {
+        stops: listed
+            .into_iter()
+            .filter(|s| statuses.as_ref().is_none_or(|w| w.contains(&s.status)))
+            .filter(|s| {
+                network
+                    .as_ref()
+                    .is_none_or(|n| !n.stops.contains_key(&s.stop_id))
+            })
+            .collect(),
+        counts: stops.counts_on(date),
+    })
+}
+
+fn stops_near(
+    stops_hash: String,
+    date: String,
+    lat: f64,
+    lon: f64,
+    limit: Option<u32>,
+    radius_m: Option<f64>,
+    statuses: Option<Vec<Status>>,
+) -> Result<Response, cap_abi::Refusal> {
+    let date = transit_date::Date::read(&date)?;
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return Err(format!("the point {lat}, {lon} is not on the earth").into());
+    }
+    if radius_m.is_some_and(|r| !(r >= 0.0)) {
+        return Err("radius_m must not be negative".into());
+    }
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    Ok(Response::StopsNear {
+        stops: stops.near(
+            date,
+            lat,
+            lon,
+            limit.unwrap_or(10) as usize,
+            radius_m,
+            statuses.as_deref(),
+        ),
+    })
+}
+
+fn request_warnings(
+    stops_hash: String,
+    requests_hash: String,
+    date: String,
+    stop: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let date = transit_date::Date::read(&date)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let requests = kind::<transit_requests::StopRequests>().require(&requests_hash)?;
+    let warnings = requests
+        .requests
+        .iter()
+        .filter(|(_, r)| stop.as_ref().is_none_or(|s| *s == r.stop))
+        .filter_map(|(id, r)| transit_stops::request_rule::request_rule(&stops, id, r, date))
+        .map(|b| RequestWarning {
+            reason: b.reason(),
+            request: b.request,
+            stop: b.stop,
+        })
+        .collect();
+    Ok(Response::RequestWarnings { warnings })
+}
+
+fn stop_op(
+    stops_hash: String,
+    stop_id: String,
+    date: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let date = transit_date::Date::read(&date)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let events = stops
+        .stops
+        .get(&stop_id)
+        .ok_or_else(|| format!("no stop {stop_id:?} in the stops document"))?;
+    let next = stops
+        .next_events(&stop_id, date)
+        .iter()
+        .map(|k| k.as_str().to_string())
+        .collect();
+    Ok(Response::Stop {
+        stop: stops.stop_on(&stop_id, date),
+        events: events.clone(),
+        next,
+    })
+}
+
+fn seed(network_hash: String) -> Result<Response, cap_abi::Refusal> {
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let seeded = transit_stops::stop_record::seed(&network)
+        .identified()
+        .checked()
+        .map_err(|refusals| {
+            let reasons: Vec<String> = refusals.iter().map(|r| r.to_string()).collect();
+            format!(
+                "the network's stops do not make a stops document: {}",
+                reasons.join("; ")
+            )
+        })?;
+    let (stops_hash, held) = kind::<transit_stops::Stops>().register(seeded)?;
+    Ok(Response::Seed {
+        stops_hash,
+        stops: (*held).clone(),
+    })
+}
+
+fn add_event(
+    stops_hash: String,
+    stop_id: String,
+    event: Event,
+    new: Option<bool>,
+) -> Result<Response, cap_abi::Refusal> {
+    let held = kind::<transit_stops::Stops>().require_writable(&stops_hash)?;
+    if let Some(taken) = new
+        .unwrap_or(false)
+        .then(|| held.refuse_taken(&stop_id))
+        .flatten()
+    {
+        return Ok(Response::AddEvent {
+            refusals: vec![taken],
+            stops_hash: None,
+            stops: None,
+        });
+    }
+    let next = held.add_event(&stop_id, event);
+    Ok(match next.identified().checked() {
+        Ok(next) => {
+            let (stops_hash, next) = kind::<transit_stops::Stops>().register(next)?;
+            Response::AddEvent {
+                refusals: vec![],
+                stops_hash: Some(stops_hash),
+                stops: Some((*next).clone()),
+            }
+        }
+        Err(refusals) => Response::AddEvent {
+            refusals,
+            stops_hash: None,
+            stops: None,
+        },
+    })
+}
+
+fn correct_event(
+    stops_hash: String,
+    stop_id: String,
+    event_id: String,
+    event: Option<Event>,
+    saw: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let held = kind::<transit_stops::Stops>().require_writable(&stops_hash)?;
+    if let Some(saw) = saw {
+        let now = held
+            .stops
+            .get(&stop_id)
+            .and_then(|events| events.iter().find(|e| e.id == event_id))
+            .map(cap_abi::canonical_hash)
+            .transpose()?;
+        if now.as_deref() != Some(saw.as_str()) {
+            return Ok(Response::CorrectEvent {
+                refusals: vec![],
+                stops_hash: None,
+                stops: None,
+                conflict: Some(event_id),
+            });
         }
     }
+    let next = held
+        .correct_event_by_id(&stop_id, &event_id, event)
+        .ok_or_else(|| {
+            format!("no event {event_id:?} of stop {stop_id:?} in the stops document")
+        })?;
+    Ok(match next.identified().checked() {
+        Ok(next) => {
+            let (stops_hash, next) = kind::<transit_stops::Stops>().register(next)?;
+            Response::CorrectEvent {
+                refusals: vec![],
+                stops_hash: Some(stops_hash),
+                stops: Some((*next).clone()),
+                conflict: None,
+            }
+        }
+        Err(refusals) => Response::CorrectEvent {
+            refusals,
+            stops_hash: None,
+            stops: None,
+            conflict: None,
+        },
+    })
+}
+
+fn log_records(stops_hash: String) -> Result<Response, cap_abi::Refusal> {
+    let held = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let doc = serde_json::to_value(&*held).map_err(|e| e.to_string())?;
+    Ok(Response::LogRecords {
+        next: transit_log::document_records(
+            &doc,
+            "stops",
+            "stop",
+            "stops",
+            transit_stops::SCHEMA_VERSION,
+        )?,
+    })
+}
+
+fn read_records(
+    network_hash: String,
+    stops_hash: String,
+    on: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let on = transit_date::Date::read(&on)?;
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let read = transit_stops::stop_record::read_records(&network, &stops, on);
+    let (network_hash, read) = kind::<transit_network::Network>().register(read)?;
+    Ok(Response::ReadRecords {
+        network_hash,
+        network: cap_abi::Canonical((*read).clone()),
+    })
+}
+
+fn read_pick(
+    network_hash: String,
+    stops_hash: String,
+    published: Option<transit_plans::PublishedPlans>,
+) -> Result<Response, cap_abi::Refusal> {
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    match transit_stops::stop_record::read_pick(&network, &stops, published.as_ref()) {
+        Some(read) => {
+            let (network_hash, network) =
+                kind::<transit_network::Network>().register(read.network)?;
+            Ok(Response::ReadPick {
+                period: Some(read.period),
+                network_hash,
+                network: cap_abi::Canonical((*network).clone()),
+                warnings: read.warnings,
+            })
+        }
+        None => Ok(Response::ReadPick {
+            period: None,
+            network_hash,
+            network: cap_abi::Canonical((*network).clone()),
+            warnings: Vec::new(),
+        }),
+    }
+}
+
+fn export_pick(
+    network_hash: String,
+    stops_hash: String,
+    published: Option<transit_plans::PublishedPlans>,
+) -> Result<Response, cap_abi::Refusal> {
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let exported = transit_stops::stop_record::export_pick(&network, &stops, published.as_ref())
+        .unwrap_or_else(|| (*network).clone());
+    let (network_hash, exported) = kind::<transit_network::Network>().register(exported)?;
+    Ok(Response::ExportPick {
+        network_hash,
+        network: cap_abi::Canonical((*exported).clone()),
+    })
+}
+
+fn take_stops(
+    network_hash: String,
+    stops_hash: String,
+    stop_ids: Vec<String>,
+    on: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let on = transit_date::Date::read(&on)?;
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    match transit_stops::stop_record::take_stops(&network, &stops, &stop_ids, on) {
+        Ok(edits) => Ok(Response::TakeStops { edits }),
+        Err(missing) => {
+            Err(format!("not in the stops record on {on}: {}", missing.join(", ")).into())
+        }
+    }
+}
+
+fn visit_warnings(
+    network_hash: String,
+    stops_hash: String,
+    from: String,
+    until: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let from = transit_date::Date::read(&from)?;
+    let until = until.as_deref().map(transit_date::Date::read).transpose()?;
+    if until.is_some_and(|u| u <= from) {
+        return Err("until must come after from".into());
+    }
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    Ok(Response::VisitWarnings {
+        warnings: transit_stops::stop_record::visit_warnings(&network, &stops, from, until),
+    })
+}
+
+fn export_versions(
+    network_hash: String,
+    stops_hash: String,
+    from: String,
+    until: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let from = transit_date::Date::read(&from)?;
+    let until = until.as_deref().map(transit_date::Date::read).transpose()?;
+    if until.is_some_and(|u| u <= from) {
+        return Err("until must come after from".into());
+    }
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let exported = transit_stops::stop_record::export_versions(&network, &stops, from, until);
+    let (network_hash, exported) = kind::<transit_network::Network>().register(exported)?;
+    Ok(Response::ExportVersions {
+        network_hash,
+        network: cap_abi::Canonical((*exported).clone()),
+    })
+}
+
+fn import_events(
+    stops_hash: String,
+    network_hash: String,
+    on: Option<String>,
+    feed: Option<String>,
+) -> Result<Response, cap_abi::Refusal> {
+    let network = kind::<transit_network::Network>().require(&network_hash)?;
+    let on = match on {
+        Some(on) => transit_date::Date::read(&on)?,
+        None => transit_network::first_service_date(&network)
+            .ok_or("the feed runs no service, so it has no first service date: name `on`")?,
+    };
+    let stops = kind::<transit_stops::Stops>().require(&stops_hash)?;
+    let imported = match feed {
+        Some(feed) => transit_stops::stop_record::import_feed(&stops, &network, on, &feed),
+        None => transit_stops::stop_record::import_events(&stops, &network, on),
+    };
+    let (stops_hash, next) = kind::<transit_stops::Stops>().register(imported.stops)?;
+    Ok(Response::ImportEvents {
+        stops_hash,
+        stops: (*next).clone(),
+        on: on.to_string(),
+        added: imported.added,
+        unlisted: imported.unlisted,
+        unapplied: imported.unapplied,
+    })
 }
 
 #[derive(Deserialize)]

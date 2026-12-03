@@ -1213,8 +1213,12 @@ fn stops_on_outside_a_network_leaves_out_the_networks_stops() {
         "event": {"on": "2026-10-20", "event": "planned", "lat": 45.58, "lon": -122.348, "name": "Washougal TC"}}),
     );
     let ask = |extra: Value| {
-        let mut request = json!({"op": "stops_on", "stops_hash": planned["stops_hash"], "date": "2026-10-20"});
-        request.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        let mut request =
+            json!({"op": "stops_on", "stops_hash": planned["stops_hash"], "date": "2026-10-20"});
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
         ok(request)
     };
     let all = ask(json!({}));
@@ -1226,7 +1230,11 @@ fn stops_on_outside_a_network_leaves_out_the_networks_stops() {
         .filter(|s| s["stop_id"] == "N1")
         .cloned()
         .collect();
-    assert_eq!(outside["stops"], Value::Array(held), "only the stop the network lacks");
+    assert_eq!(
+        outside["stops"],
+        Value::Array(held),
+        "only the stop the network lacks"
+    );
     assert_eq!(outside["counts"], all["counts"]);
     assert!(
         err(json!({"op": "stops_on", "stops_hash": planned["stops_hash"], "date": "2026-10-20", "outside_network_hash": "sha256:none"}))

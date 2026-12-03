@@ -45,17 +45,7 @@ func main() {
 	mime.AddExtensionType(".mjs", "text/javascript")
 
 	ctx := context.Background()
-	inst, err := NewWasmHost(ctx, *f.wasmPath)
-	if err != nil {
-		log.Fatalf("the server's module: %v", err)
-	}
-	if missing := unlinked(inst); len(missing) > 0 {
-		log.Fatalf("the server's module %s links no %s (server/capabilities.json; run `just caps`)", *f.wasmPath, strings.Join(missing, ", "))
-	}
-	if problems := differs(inst, ops.Capabilities); len(problems) > 0 {
-		log.Fatalf("the server's module %s is not the one server/ops was written against (run `just caps`): %s", *f.wasmPath, strings.Join(problems, "; "))
-	}
-	log.Printf("the server's module: %s (%s; %s)", *f.wasmPath, inst.Hash(), strings.Join(inst.Capabilities(), ", "))
+	inst := loadModule(ctx, f)
 
 	s := &server{
 		dist:          *f.dist,
@@ -67,12 +57,72 @@ func main() {
 		serverModules: map[string]string{"server": *f.wasmPath},
 	}
 	s.wasm = s.as("sync")
+	s.openAttachments(f)
+	s.openWorkOrders(f)
+	s.openStore(f)
+	s.configureAuth(ctx, f, inst)
+	s.geocoderURL = *f.geocoderURL
+	s.openSources(f)
+	if *f.feedURL != "" && (*f.exportDir == "" || *f.feedPath != "") {
+		log.Fatal("-feed-url is an export's (-export), in place of -feed: a server imports its feed")
+	}
+	s.feedURL = *f.feedURL
+	s.basemapURL = *f.basemapURL
+	if *f.exportDir != "" {
+		if err := s.export(*f.exportDir, *f.liveFeeds); err != nil {
+			log.Fatalf("export: %v", err)
+		}
+		return
+	}
+	if s.store == nil {
+		where := "in memory (lost on restart)"
+		if *f.editsPath != "" {
+			where = "in the file " + *f.editsPath + " (this machine only)"
+		}
+		log.Printf("DEV STORE: no -store — edits are kept %s, with no history; publishing picks and builds is off. Development only: a deployment runs with -store", where)
+	}
+
+	s.rtProxy = *f.rtProxy
+	if s.rtProxy {
+		log.Printf("-rt-proxy: /rt relays any http(s) URL — dev only; bind localhost")
+	}
+
+	ln, err := net.Listen("tcp", *f.addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("listening on http://%s (dist: %s)", ln.Addr(), *f.dist)
+	if err := s.serve(ln, newHTTPServer(s.routes()), *f.drain); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func loadModule(ctx context.Context, f *settings) *Instance {
+	inst, err := NewWasmHost(ctx, *f.wasmPath)
+	if err != nil {
+		log.Fatalf("the server's module: %v", err)
+	}
+	if missing := unlinked(inst); len(missing) > 0 {
+		log.Fatalf("the server's module %s links no %s (server/capabilities.json; run `just caps`)", *f.wasmPath, strings.Join(missing, ", "))
+	}
+	if problems := differs(inst, ops.Capabilities); len(problems) > 0 {
+		log.Fatalf("the server's module %s is not the one server/ops was written against (run `just caps`): %s", *f.wasmPath, strings.Join(problems, "; "))
+	}
+	log.Printf("the server's module: %s (%s; %s)", *f.wasmPath, inst.Hash(), strings.Join(inst.Capabilities(), ", "))
+	return inst
+}
+
+func (s *server) openAttachments(f *settings) {
+	var err error
 	if *f.attachmentsURL != "" {
 		if s.attachments, err = store.OpenBackend(context.Background(), *f.attachmentsURL); err != nil {
 			log.Fatalf("attachments: %v", err)
 		}
 		log.Printf("attachments: %s", *f.attachmentsURL)
 	}
+}
+
+func (s *server) openWorkOrders(f *settings) {
 	// The work order adapter loads before the store's first manifest,
 	// which offers it (services.work_orders).
 	var woErr error
@@ -82,6 +132,9 @@ func main() {
 	if s.workOrders != nil {
 		log.Printf("work orders: the %s adapter", s.workOrders.Name())
 	}
+}
+
+func (s *server) openStore(f *settings) {
 	if *f.uiDist != "" && *f.storeURL == "" {
 		log.Fatalf("-ui-dist commits each UI's bundle to the store: it needs -store")
 	}
@@ -120,6 +173,9 @@ func main() {
 		s.builds().Sync()
 		log.Printf("sync store open: %s (serving: creates and reads, never deletes — `store gc` collects orphans)", *f.storeURL)
 	}
+}
+
+func (s *server) configureAuth(ctx context.Context, f *settings, inst *Instance) {
 	if *f.oidcIssuer != "" || *f.oidcJWKS != "" || *f.oidcKey != "" {
 		if *f.oidcJWKS != "" && (*f.oidcIssuer == "" || *f.oidcAud == "") {
 			log.Fatal("-oidc-jwks-url needs -oidc-issuer and -oidc-audience")
@@ -138,7 +194,9 @@ func main() {
 	} else {
 		log.Printf("auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)")
 	}
-	s.geocoderURL = *f.geocoderURL
+}
+
+func (s *server) openSources(f *settings) {
 	if *f.feedPath != "" {
 		s.feeder = &imports.FeedSource{Src: source.New(*f.feedPath, "source.feed", "gtfs_feed", s.store), Wasm: *f.wasmPath}
 		s.feeder.OnImport = func(feed *imports.Feed) {
@@ -155,38 +213,6 @@ func main() {
 		if _, err := s.published().PublishedStreets(); err != nil {
 			log.Fatalf("streets: %v", err)
 		}
-	}
-	if *f.feedURL != "" && (*f.exportDir == "" || *f.feedPath != "") {
-		log.Fatal("-feed-url is an export's (-export), in place of -feed: a server imports its feed")
-	}
-	s.feedURL = *f.feedURL
-	s.basemapURL = *f.basemapURL
-	if *f.exportDir != "" {
-		if err := s.export(*f.exportDir, *f.liveFeeds); err != nil {
-			log.Fatalf("export: %v", err)
-		}
-		return
-	}
-	if s.store == nil {
-		where := "in memory (lost on restart)"
-		if *f.editsPath != "" {
-			where = "in the file " + *f.editsPath + " (this machine only)"
-		}
-		log.Printf("DEV STORE: no -store — edits are kept %s, with no history; publishing picks and builds is off. Development only: a deployment runs with -store", where)
-	}
-
-	s.rtProxy = *f.rtProxy
-	if s.rtProxy {
-		log.Printf("-rt-proxy: /rt relays any http(s) URL — dev only; bind localhost")
-	}
-
-	ln, err := net.Listen("tcp", *f.addr)
-	if err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("listening on http://%s (dist: %s)", ln.Addr(), *f.dist)
-	if err := s.serve(ln, newHTTPServer(s.routes()), *f.drain); err != nil {
-		log.Fatal(err)
 	}
 }
 

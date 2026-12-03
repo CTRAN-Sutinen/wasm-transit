@@ -28,15 +28,18 @@ pub fn examples() -> Vec<Example> {
     gap.writer = "auditor-2".into();
     gap.intent.note = Some("entry 3 was deleted from the bucket by hand".into());
     let network_hash = fixtures::network().network_hash;
-    let mut sealing =
-        fixtures::fixture_log_header(3, 1_770_000_120_000, "store move", None);
+    let mut sealing = fixtures::fixture_log_header(3, 1_770_000_120_000, "store move", None);
     sealing.writer = "move".into();
     // A split: the requests leave the stops log.
     let continues: std::collections::BTreeMap<&str, &str> = fold
         .records
         .keys()
         .map(|k| {
-            let to = if k.starts_with("stop_request") { "requests" } else { "stops-2" };
+            let to = if k.starts_with("stop_request") {
+                "requests"
+            } else {
+                "stops-2"
+            };
             (k.as_str(), to)
         })
         .collect();

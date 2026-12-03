@@ -297,58 +297,14 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             header,
             next,
             unread,
-        } => {
-            let header: Header = parse("header", header)?;
-            let next: Vec<KindRecords> = parse("next", next)?;
-            let unread: Vec<Stored> = parse(
-                "unread",
-                unread.unwrap_or(serde_json::Value::Array(Vec::new())),
-            )?;
-            let write = transit_log::Write {
-                checkpoint,
-                header,
-                unread,
-                references: None,
-                read: None,
-                now: None,
-                today: None,
-            };
-            let received = transit_log::receive(&write, &next, &record_hash, &|e| {
-                cap_abi::canonical_bytes(e)
-            })?;
-            Ok(Response::Compose {
-                entry: received.entry,
-                changes: received.changes,
-                landed: received.landed,
-                overlap: received.overlap,
-            })
-        }
+        } => compose(checkpoint, header, next, unread),
         Request::References {
             kinds,
             folds,
             entries,
             log,
             entry,
-        } => {
-            let kinds: Vec<transit_log::KindReferences> = parse("kinds", kinds)?;
-            let folds: std::collections::BTreeMap<String, Records> = parse("folds", folds)?;
-            let mut broken = transit_log::broken(&kinds, &folds);
-            if let Some(entry) = entry {
-                let log = log.ok_or("an entry needs its log")?;
-                let entry: Stored = parse("entry", entry)?;
-                return Ok(Response::References {
-                    broken: transit_log::touched(broken, &kinds, &log, &entry),
-                    unjudged: Vec::new(),
-                });
-            }
-            let unjudged = transit_log::unjudged(&kinds, &folds);
-            if let Some(entries) = entries {
-                let entries: std::collections::BTreeMap<String, Vec<Stored>> =
-                    parse("entries", entries)?;
-                transit_log::blame(&mut broken, &kinds, &entries);
-            }
-            Ok(Response::References { broken, unjudged })
-        }
+        } => references(kinds, folds, entries, log, entry),
         Request::Naming {
             kinds,
             folds,
@@ -364,18 +320,7 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             log,
             checkpoint,
             entries,
-        } => {
-            let entries: Vec<Stored> = parse("entries", entries)?;
-            let folded =
-                transit_log::fold(checkpoint_of(&log, checkpoint)?, &entries, &record_hash)?;
-            Ok(Response::Fold {
-                seq: folded.fold.seq,
-                checkpoint: cap_abi::canonical_bytes(&folded.fold)?,
-                sealed: folded.fold.sealed.clone(),
-                records: folded.fold.records,
-                quarantined: folded.quarantined,
-            })
-        }
+        } => fold_op(log, checkpoint, entries),
         Request::Revert {
             log,
             checkpoint,
@@ -384,128 +329,14 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             header,
             written,
             into,
-        } => {
-            let entries: Vec<Stored> = parse("entries", entries)?;
-            let header: Header = parse("header", header)?;
-            let start = checkpoint_of(&log, checkpoint)?;
-            if target <= start.seq {
-                return Err(format!(
-                    "entry {target} is not after the checkpoint at {}",
-                    start.seq
-                )
-                .into());
-            }
-            let at = entries
-                .iter()
-                .position(|e| e.seq == target)
-                .ok_or_else(|| format!("entry {target} is not in the entries given"))?;
-            let before = transit_log::fold(start.clone(), &entries[..at], &record_hash)?;
-            if before.fold.seq != target - 1 {
-                return Err(format!(
-                    "the entries before {target} end at {}: the log has a gap",
-                    before.fold.seq
-                )
-                .into());
-            }
-            let head = transit_log::fold(start, &entries, &record_hash)?;
-            if let Some(q) = head.quarantined.iter().find(|q| q.seq == target) {
-                return Err(format!(
-                    "entry {target} is quarantined ({}): it changed nothing to revert",
-                    q.reason
-                )
-                .into());
-            }
-            let entry = transit_log::read_entry(&log, &entries[at])?;
-            let written: Vec<transit_log::Written> = parse(
-                "written",
-                written.unwrap_or(serde_json::Value::Array(Vec::new())),
-            )?;
-            let (states, reverts, pin) = match into {
-                None => {
-                    if let Some(sealed) = &head.fold.sealed {
-                        return Err(format!(
-                            "{}: the revert is written in the log that continues it (`into`)",
-                            sealed.refusal(&log)
-                        )
-                        .into());
-                    }
-                    if header.seq != head.fold.seq + 1 {
-                        return Err(format!(
-                            "the entry's seq is {}, and the log's head is {}",
-                            header.seq, head.fold.seq
-                        )
-                        .into());
-                    }
-                    let states =
-                        transit_log::revert_states(&before.fold, &head.fold, &entry, &record_hash)?;
-                    (states, Some(target), None)
-                }
-                Some(into) => {
-                    let now = transit_log::fold(
-                        checkpoint_of(&into.log, into.checkpoint)?,
-                        &into.entries,
-                        &record_hash,
-                    )?;
-                    if header.log != into.log || header.seq != now.fold.seq + 1 {
-                        return Err(format!(
-                            "the entry is {} {}, and the log that continues it is {} at {}",
-                            header.log, header.seq, into.log, now.fold.seq
-                        )
-                        .into());
-                    }
-                    let states = transit_log::revert_sealed_states(
-                        &before.fold,
-                        &head.fold,
-                        &now.fold,
-                        &entry,
-                        &record_hash,
-                    )?;
-                    let pin = transit_log::EntryPin::of(&log, &entries[at], &record_hash)?;
-                    (states, None, Some(pin))
-                }
-            };
-            let changes = transit_log::revert_with(&states, &written, &record_hash)?;
-            if changes.is_empty() {
-                return Err(format!("entry {target} changed no record").into());
-            }
-            let n = changes.len();
-            let mut out = transit_log::Entry::new(header, changes, reverts);
-            out.reverts_sealed = pin;
-            Ok(Response::Revert {
-                entry: cap_abi::canonical_bytes(&out)?,
-                changes: n,
-                states,
-            })
-        }
+        } => revert(log, checkpoint, entries, target, header, written, into),
         Request::Seal {
             checkpoint,
             header,
             continues,
             sources,
             kind_table,
-        } => {
-            let header: Header = parse("header", header)?;
-            let fold = checkpoint_of(&header.log, checkpoint)?;
-            if header.seq != fold.seq + 1 {
-                return Err(format!(
-                    "the seal's seq is {}, and the fold is at {}",
-                    header.seq, fold.seq
-                )
-                .into());
-            }
-            let sources = sources.unwrap_or_else(|| vec![fold.log.clone()]);
-            let entry = transit_log::seal_move(
-                &fold,
-                header,
-                continues,
-                &sources,
-                &kind_table,
-                &record_hash,
-            )?;
-            Ok(Response::Seal {
-                entry: cap_abi::canonical_bytes(&entry)?,
-            })
-        }
+        } => seal_op(checkpoint, header, continues, sources, kind_table),
         Request::Start { log, sources } => {
             let mut held = Vec::new();
             for s in sources {
@@ -517,27 +348,229 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 entry: cap_abi::canonical_bytes(&transit_log::start(&log, &held, &record_hash)?)?,
             })
         }
-        Request::CloseGap { header } => {
-            let header: Header = parse("header", header)?;
-            if header
-                .intent
-                .note
-                .as_deref()
-                .is_none_or(|n| n.trim().is_empty())
-            {
-                return Err(
-                    "an entry that closes a gap names its cause (header.intent.note)".into(),
-                );
-            }
-            Ok(Response::CloseGap {
-                entry: cap_abi::canonical_bytes(&transit_log::Entry::new(
-                    header,
-                    Vec::new(),
-                    None,
-                ))?,
-            })
-        }
+        Request::CloseGap { header } => close_gap(header),
     }
+}
+
+fn compose(
+    checkpoint: Option<serde_json::Value>,
+    header: serde_json::Value,
+    next: serde_json::Value,
+    unread: Option<serde_json::Value>,
+) -> Result<Response, cap_abi::Refusal> {
+    let header: Header = parse("header", header)?;
+    let next: Vec<KindRecords> = parse("next", next)?;
+    let unread: Vec<Stored> = parse(
+        "unread",
+        unread.unwrap_or(serde_json::Value::Array(Vec::new())),
+    )?;
+    let write = transit_log::Write {
+        checkpoint,
+        header,
+        unread,
+        references: None,
+        read: None,
+        now: None,
+        today: None,
+    };
+    let received = transit_log::receive(&write, &next, &record_hash, &|e| {
+        cap_abi::canonical_bytes(e)
+    })?;
+    Ok(Response::Compose {
+        entry: received.entry,
+        changes: received.changes,
+        landed: received.landed,
+        overlap: received.overlap,
+    })
+}
+
+fn references(
+    kinds: serde_json::Value,
+    folds: serde_json::Value,
+    entries: Option<serde_json::Value>,
+    log: Option<String>,
+    entry: Option<serde_json::Value>,
+) -> Result<Response, cap_abi::Refusal> {
+    let kinds: Vec<transit_log::KindReferences> = parse("kinds", kinds)?;
+    let folds: std::collections::BTreeMap<String, Records> = parse("folds", folds)?;
+    let mut broken = transit_log::broken(&kinds, &folds);
+    if let Some(entry) = entry {
+        let log = log.ok_or("an entry needs its log")?;
+        let entry: Stored = parse("entry", entry)?;
+        return Ok(Response::References {
+            broken: transit_log::touched(broken, &kinds, &log, &entry),
+            unjudged: Vec::new(),
+        });
+    }
+    let unjudged = transit_log::unjudged(&kinds, &folds);
+    if let Some(entries) = entries {
+        let entries: std::collections::BTreeMap<String, Vec<Stored>> = parse("entries", entries)?;
+        transit_log::blame(&mut broken, &kinds, &entries);
+    }
+    Ok(Response::References { broken, unjudged })
+}
+
+fn fold_op(
+    log: String,
+    checkpoint: Option<serde_json::Value>,
+    entries: serde_json::Value,
+) -> Result<Response, cap_abi::Refusal> {
+    let entries: Vec<Stored> = parse("entries", entries)?;
+    let folded = transit_log::fold(checkpoint_of(&log, checkpoint)?, &entries, &record_hash)?;
+    Ok(Response::Fold {
+        seq: folded.fold.seq,
+        checkpoint: cap_abi::canonical_bytes(&folded.fold)?,
+        sealed: folded.fold.sealed.clone(),
+        records: folded.fold.records,
+        quarantined: folded.quarantined,
+    })
+}
+
+fn revert(
+    log: String,
+    checkpoint: Option<serde_json::Value>,
+    entries: serde_json::Value,
+    target: u64,
+    header: serde_json::Value,
+    written: Option<serde_json::Value>,
+    into: Option<Continued>,
+) -> Result<Response, cap_abi::Refusal> {
+    let entries: Vec<Stored> = parse("entries", entries)?;
+    let header: Header = parse("header", header)?;
+    let start = checkpoint_of(&log, checkpoint)?;
+    if target <= start.seq {
+        return Err(format!(
+            "entry {target} is not after the checkpoint at {}",
+            start.seq
+        )
+        .into());
+    }
+    let at = entries
+        .iter()
+        .position(|e| e.seq == target)
+        .ok_or_else(|| format!("entry {target} is not in the entries given"))?;
+    let before = transit_log::fold(start.clone(), &entries[..at], &record_hash)?;
+    if before.fold.seq != target - 1 {
+        return Err(format!(
+            "the entries before {target} end at {}: the log has a gap",
+            before.fold.seq
+        )
+        .into());
+    }
+    let head = transit_log::fold(start, &entries, &record_hash)?;
+    if let Some(q) = head.quarantined.iter().find(|q| q.seq == target) {
+        return Err(format!(
+            "entry {target} is quarantined ({}): it changed nothing to revert",
+            q.reason
+        )
+        .into());
+    }
+    let entry = transit_log::read_entry(&log, &entries[at])?;
+    let written: Vec<transit_log::Written> = parse(
+        "written",
+        written.unwrap_or(serde_json::Value::Array(Vec::new())),
+    )?;
+    let (states, reverts, pin) = match into {
+        None => {
+            if let Some(sealed) = &head.fold.sealed {
+                return Err(format!(
+                    "{}: the revert is written in the log that continues it (`into`)",
+                    sealed.refusal(&log)
+                )
+                .into());
+            }
+            if header.seq != head.fold.seq + 1 {
+                return Err(format!(
+                    "the entry's seq is {}, and the log's head is {}",
+                    header.seq, head.fold.seq
+                )
+                .into());
+            }
+            let states =
+                transit_log::revert_states(&before.fold, &head.fold, &entry, &record_hash)?;
+            (states, Some(target), None)
+        }
+        Some(into) => {
+            let now = transit_log::fold(
+                checkpoint_of(&into.log, into.checkpoint)?,
+                &into.entries,
+                &record_hash,
+            )?;
+            if header.log != into.log || header.seq != now.fold.seq + 1 {
+                return Err(format!(
+                    "the entry is {} {}, and the log that continues it is {} at {}",
+                    header.log, header.seq, into.log, now.fold.seq
+                )
+                .into());
+            }
+            let states = transit_log::revert_sealed_states(
+                &before.fold,
+                &head.fold,
+                &now.fold,
+                &entry,
+                &record_hash,
+            )?;
+            let pin = transit_log::EntryPin::of(&log, &entries[at], &record_hash)?;
+            (states, None, Some(pin))
+        }
+    };
+    let changes = transit_log::revert_with(&states, &written, &record_hash)?;
+    if changes.is_empty() {
+        return Err(format!("entry {target} changed no record").into());
+    }
+    let n = changes.len();
+    let mut out = transit_log::Entry::new(header, changes, reverts);
+    out.reverts_sealed = pin;
+    Ok(Response::Revert {
+        entry: cap_abi::canonical_bytes(&out)?,
+        changes: n,
+        states,
+    })
+}
+
+fn seal_op(
+    checkpoint: Option<serde_json::Value>,
+    header: serde_json::Value,
+    continues: std::collections::BTreeMap<String, String>,
+    sources: Option<Vec<String>>,
+    kind_table: String,
+) -> Result<Response, cap_abi::Refusal> {
+    let header: Header = parse("header", header)?;
+    let fold = checkpoint_of(&header.log, checkpoint)?;
+    if header.seq != fold.seq + 1 {
+        return Err(format!(
+            "the seal's seq is {}, and the fold is at {}",
+            header.seq, fold.seq
+        )
+        .into());
+    }
+    let sources = sources.unwrap_or_else(|| vec![fold.log.clone()]);
+    let entry = transit_log::seal_move(
+        &fold,
+        header,
+        continues,
+        &sources,
+        &kind_table,
+        &record_hash,
+    )?;
+    Ok(Response::Seal {
+        entry: cap_abi::canonical_bytes(&entry)?,
+    })
+}
+
+fn close_gap(header: serde_json::Value) -> Result<Response, cap_abi::Refusal> {
+    let header: Header = parse("header", header)?;
+    if header
+        .intent
+        .note
+        .as_deref()
+        .is_none_or(|n| n.trim().is_empty())
+    {
+        return Err("an entry that closes a gap names its cause (header.intent.note)".into());
+    }
+    Ok(Response::CloseGap {
+        entry: cap_abi::canonical_bytes(&transit_log::Entry::new(header, Vec::new(), None))?,
+    })
 }
 
 pub fn dispatch_json(text: &str) -> String {
