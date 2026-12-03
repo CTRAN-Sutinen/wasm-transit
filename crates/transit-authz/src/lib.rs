@@ -10,7 +10,8 @@ use ts_rs::TS;
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// `"*"` in a rule matches all. `Audit` reads the pointer log with writer
-/// identities, the only place a user identity leaves the store.
+/// identities, the only place a user identity leaves the store. `Admin` reads
+/// a restricted document whole: on `policy`, the policy itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
 #[cfg_attr(feature = "bindings", ts(export))]
@@ -19,15 +20,23 @@ pub enum Action {
     Read,
     Write,
     Audit,
+    Admin,
 }
 
 impl Action {
+    pub const ALL: [Action; 4] = [Action::Read, Action::Write, Action::Audit, Action::Admin];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Action::Read => "read",
             Action::Write => "write",
             Action::Audit => "audit",
+            Action::Admin => "admin",
         }
+    }
+
+    pub fn parse(name: &str) -> Option<Action> {
+        Action::ALL.into_iter().find(|a| a.as_str() == name)
     }
 }
 
@@ -58,16 +67,38 @@ pub struct Rule {
     pub extra: transit_version::Extra,
 }
 
+/// A rule's target is a write rule's name (`stops`), or one change class
+/// of it (`stops/survey`). A class target grants only a write of that class.
+/// A bare name grants every class of its pointer.
+fn target_matches(target: &str, action: Action, pointer: &str, class: Option<&str>) -> bool {
+    if target == "*" {
+        return true;
+    }
+    match target.split_once('/') {
+        None => target == pointer,
+        // With no class, the question is whether the identity may write any
+        // part of the pointer. The receive path asks again for each class.
+        Some((p, c)) => action == Action::Write && p == pointer && class.is_none_or(|k| k == c),
+    }
+}
+
 impl Rule {
-    fn matches(&self, action: Action, pointer: &str) -> bool {
+    fn matches(&self, action: Action, pointer: &str, class: Option<&str>) -> bool {
         let action_ok = self.actions.is_empty()
             || self
                 .actions
                 .iter()
                 .any(|a| a == "*" || a == action.as_str());
-        let pointer_ok =
-            self.pointers.is_empty() || self.pointers.iter().any(|p| p == "*" || p == pointer);
+        let pointer_ok = self.pointers.is_empty()
+            || self
+                .pointers
+                .iter()
+                .any(|t| target_matches(t, action, pointer, class));
         action_ok && pointer_ok
+    }
+
+    fn held_by(&self, identity_roles: &[String]) -> bool {
+        !self.roles.is_empty() && self.roles.iter().any(|r| identity_roles.contains(r))
     }
 }
 
@@ -123,6 +154,22 @@ pub struct Decision {
 /// roles mean never. The verdict does not depend on rule order, though the
 /// reported rule name may.
 pub fn authorize(policy: &Policy, identity: &Identity, action: Action, pointer: &str) -> Decision {
+    authorize_class(policy, identity, action, pointer, None)
+}
+
+/// `class` is one change class of the write: the receive path asks once for
+/// each class that a write touches.
+pub fn authorize_class(
+    policy: &Policy,
+    identity: &Identity,
+    action: Action,
+    pointer: &str,
+    class: Option<&str>,
+) -> Decision {
+    let what = match class {
+        Some(c) => format!("{pointer}/{c}"),
+        None => pointer.to_string(),
+    };
     if identity.sub.is_empty() {
         return Decision {
             allow: false,
@@ -131,9 +178,7 @@ pub fn authorize(policy: &Policy, identity: &Identity, action: Action, pointer: 
         };
     }
     for rule in &policy.rules {
-        let role_ok =
-            !rule.roles.is_empty() && rule.roles.iter().any(|r| identity.roles.contains(r));
-        if role_ok && rule.matches(action, pointer) {
+        if rule.held_by(&identity.roles) && rule.matches(action, pointer, class) {
             return Decision {
                 allow: true,
                 matched_rule: Some(rule.name.clone()),
@@ -141,7 +186,7 @@ pub fn authorize(policy: &Policy, identity: &Identity, action: Action, pointer: 
                     "rule {:?} grants {} on {} to a held role",
                     rule.name,
                     action.as_str(),
-                    pointer
+                    what
                 ),
             };
         }
@@ -152,7 +197,7 @@ pub fn authorize(policy: &Policy, identity: &Identity, action: Action, pointer: 
         reason: format!(
             "no rule grants {} on {} to the identity's roles",
             action.as_str(),
-            pointer
+            what
         ),
     }
 }
@@ -179,7 +224,7 @@ pub struct EffectivePolicy {
 pub fn effective(policy: &Policy, identity: &Identity) -> EffectivePolicy {
     let mut caps: Vec<Capability> = Vec::new();
     for rule in &policy.rules {
-        if rule.roles.is_empty() || !rule.roles.iter().any(|r| identity.roles.contains(r)) {
+        if !rule.held_by(&identity.roles) {
             continue;
         }
         let actions = if rule.actions.is_empty() {
@@ -501,6 +546,11 @@ pub enum PolicyIssue {
     UnknownAction { rule: String, action: String },
     UnnamedRule { index: usize },
     DuplicateRuleName { name: String },
+    /// A target with an empty pointer or class, or more than one `/`.
+    BadTarget { rule: String, target: String },
+    /// A class target grants a write and nothing else, so its rule's
+    /// actions are exactly `write`.
+    ClassTakesWriteOnly { rule: String, target: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -509,6 +559,12 @@ pub enum PolicyIssue {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PolicyWarning {
     NoPolicyWriter,
+    /// Nobody could read the policy to change it, though a writer could
+    /// still replace it whole.
+    NoPolicyAdmin,
+    /// A pointer or class that the deployment's targets do not hold. The
+    /// rule grants nothing there until one exists.
+    UnknownTarget { rule: String, target: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -519,8 +575,50 @@ pub struct PolicyCheck {
     pub warnings: Vec<PolicyWarning>,
 }
 
-pub fn validate(policy: &Policy) -> PolicyCheck {
+/// One write rule that the deployment asks about, and the change classes
+/// its writes are sorted into. A pointer that ends in `*` is a pattern
+/// (`build.*`): a rule names one of its pointers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct Target {
+    pub pointer: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "bindings", ts(optional, as = "Option<Vec<ChangeClass>>"))]
+    pub classes: Vec<ChangeClass>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct ChangeClass {
+    pub name: String,
+    /// What a write of the class changes, for a person.
+    pub about: String,
+}
+
+fn known_target(targets: &[Target], target: &str) -> bool {
+    if target == "*" {
+        return true;
+    }
+    let (pointer, class) = match target.split_once('/') {
+        Some((p, c)) => (p, Some(c)),
+        None => (target, None),
+    };
+    targets.iter().any(|t| {
+        let named = match t.pointer.strip_suffix('*') {
+            Some(prefix) => pointer.starts_with(prefix) && pointer.len() > prefix.len(),
+            None => t.pointer == pointer,
+        };
+        named && class.is_none_or(|c| t.classes.iter().any(|k| k.name == c))
+    })
+}
+
+/// `targets`, when the host gives them, names each target that the
+/// deployment does not hold. Without them, no target is judged.
+pub fn validate(policy: &Policy, targets: Option<&[Target]>) -> PolicyCheck {
     let mut issues = Vec::new();
+    let mut warnings = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     let mut duplicated = std::collections::BTreeSet::new();
     for (index, rule) in policy.rules.iter().enumerate() {
@@ -532,22 +630,136 @@ pub fn validate(policy: &Policy) -> PolicyCheck {
             });
         }
         for action in &rule.actions {
-            if !matches!(action.as_str(), "read" | "write" | "audit" | "*") {
+            if action != "*" && Action::parse(action).is_none() {
                 issues.push(PolicyIssue::UnknownAction {
                     rule: rule.name.clone(),
                     action: action.clone(),
                 });
             }
         }
+        let write_only = !rule.actions.is_empty() && rule.actions.iter().all(|a| a == "write");
+        for target in &rule.pointers {
+            let parts: Vec<&str> = target.split('/').collect();
+            if parts.iter().any(|p| p.trim().is_empty()) || parts.len() > 2 {
+                issues.push(PolicyIssue::BadTarget {
+                    rule: rule.name.clone(),
+                    target: target.clone(),
+                });
+                continue;
+            }
+            if parts.len() == 2 && !write_only {
+                issues.push(PolicyIssue::ClassTakesWriteOnly {
+                    rule: rule.name.clone(),
+                    target: target.clone(),
+                });
+            }
+            if let Some(targets) = targets {
+                if !known_target(targets, target) {
+                    warnings.push(PolicyWarning::UnknownTarget {
+                        rule: rule.name.clone(),
+                        target: target.clone(),
+                    });
+                }
+            }
+        }
     }
-    let writer = policy
-        .rules
-        .iter()
-        .any(|r| !r.roles.is_empty() && r.matches(Action::Write, "policy"));
-    let warnings = if writer {
-        vec![]
-    } else {
-        vec![PolicyWarning::NoPolicyWriter]
+    let granted = |action: Action| {
+        policy
+            .rules
+            .iter()
+            .any(|r| !r.roles.is_empty() && r.matches(action, "policy", None))
     };
-    PolicyCheck { issues, warnings }
+    let mut head = Vec::new();
+    if !granted(Action::Write) {
+        head.push(PolicyWarning::NoPolicyWriter);
+    }
+    if !granted(Action::Admin) {
+        head.push(PolicyWarning::NoPolicyAdmin);
+    }
+    head.extend(warnings);
+    PolicyCheck {
+        issues,
+        warnings: head,
+    }
+}
+
+/// What one role may do under the policy: the projection of an identity
+/// that holds that role alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(TS, schemars::JsonSchema))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct RoleView {
+    pub role: String,
+    pub rules: Vec<String>,
+    pub capabilities: Vec<Capability>,
+}
+
+/// Every role that a rule names, in name order. This is the whole policy's
+/// structure, so only a caller with `admin` on the policy sees it.
+pub fn by_role(policy: &Policy) -> Vec<RoleView> {
+    let roles: std::collections::BTreeSet<&String> =
+        policy.rules.iter().flat_map(|r| r.roles.iter()).collect();
+    roles
+        .into_iter()
+        .map(|role| {
+            let held = std::slice::from_ref(role);
+            let mut rules: Vec<String> = policy
+                .rules
+                .iter()
+                .filter(|r| r.held_by(held))
+                .map(|r| r.name.clone())
+                .collect();
+            rules.sort();
+            RoleView {
+                role: role.clone(),
+                rules,
+                capabilities: effective(
+                    policy,
+                    &Identity {
+                        sub: "preview".into(),
+                        roles: held.to_vec(),
+                    },
+                )
+                .capabilities,
+            }
+        })
+        .collect()
+}
+
+/// A rule's lists hold each name once, in order, with no blank entry.
+fn tidy(mut rule: Rule) -> Rule {
+    let clean = |v: &mut Vec<String>| {
+        for s in v.iter_mut() {
+            *s = s.trim().to_string();
+        }
+        v.retain(|s| !s.is_empty());
+        v.sort();
+        v.dedup();
+    };
+    rule.name = rule.name.trim().to_string();
+    clean(&mut rule.roles);
+    clean(&mut rule.pointers);
+    clean(&mut rule.actions);
+    rule
+}
+
+/// The policy with `rule` in place of the rule named `was` (absent: the
+/// rule of the same name), at its place, or added last. Nothing else
+/// changes.
+pub fn put_rule(policy: &Policy, rule: Rule, was: Option<&str>) -> Policy {
+    let rule = tidy(rule);
+    let mut next = policy.clone();
+    let name = was.map(str::to_string).unwrap_or_else(|| rule.name.clone());
+    match next.rules.iter().position(|r| r.name == name) {
+        Some(i) => next.rules[i] = rule,
+        None => next.rules.push(rule),
+    }
+    next
+}
+
+/// The policy without the rule named `name`. Nothing else changes.
+pub fn remove_rule(policy: &Policy, name: &str) -> Policy {
+    let mut next = policy.clone();
+    next.rules.retain(|r| r.name != name);
+    next
 }

@@ -30,7 +30,7 @@ fn a_sound_policy_passes() {
             &["read", "write", "audit"],
         ),
     ]);
-    let v = validate(&p);
+    let v = validate(&p, None);
     assert!(v.issues.is_empty(), "{:?}", v.issues);
     assert!(v.warnings.is_empty(), "{:?}", v.warnings);
 }
@@ -42,7 +42,7 @@ fn an_unknown_action_is_refused() {
         rule("ops", &["dispatcher"], &["edits"], &["wirte"]),
     ]);
     assert_eq!(
-        validate(&p).issues,
+        validate(&p, None).issues,
         vec![PolicyIssue::UnknownAction {
             rule: "ops".into(),
             action: "wirte".into()
@@ -57,7 +57,7 @@ fn a_rule_is_named_once() {
         rule("", &["a"], &[], &[]),
         rule("admin-all", &["b"], &[], &["read"]),
     ]);
-    let issues = validate(&p).issues;
+    let issues = validate(&p, None).issues;
     assert!(
         issues.contains(&PolicyIssue::UnnamedRule { index: 1 }),
         "{issues:?}"
@@ -73,13 +73,14 @@ fn a_rule_is_named_once() {
 #[test]
 fn a_policy_nobody_can_change_is_accepted_and_named() {
     let p = Policy::current(vec![rule("ops", &["dispatcher"], &["edits"], &["write"])]);
-    let v = validate(&p);
+    let v = validate(&p, None);
     assert!(v.issues.is_empty());
-    assert_eq!(v.warnings, vec![PolicyWarning::NoPolicyWriter]);
+    let nobody = vec![PolicyWarning::NoPolicyWriter, PolicyWarning::NoPolicyAdmin];
+    assert_eq!(v.warnings, nobody);
     let p = Policy::current(vec![rule("nobody", &[], &["policy"], &["write"])]);
-    assert_eq!(validate(&p).warnings, vec![PolicyWarning::NoPolicyWriter]);
+    assert_eq!(validate(&p, None).warnings, nobody);
     let p = Policy::current(vec![rule("root", &["admin"], &[], &[])]);
-    assert!(validate(&p).warnings.is_empty());
+    assert!(validate(&p, None).warnings.is_empty());
 }
 
 #[test]
@@ -90,10 +91,10 @@ fn the_checks_never_depend_on_rule_order() {
         rule("x", &["b"], &[], &["read"]),
         rule("", &[], &[], &[]),
     ];
-    let forward = validate(&Policy::current(rules.clone()));
+    let forward = validate(&Policy::current(rules.clone()), None);
     let mut reversed = rules;
     reversed.reverse();
-    let backward = validate(&Policy::current(reversed));
+    let backward = validate(&Policy::current(reversed), None);
     let sorted = |mut v: Vec<PolicyIssue>| {
         v.sort_by_key(|i| format!("{i:?}"));
         v

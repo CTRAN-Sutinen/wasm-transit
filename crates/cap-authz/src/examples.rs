@@ -42,7 +42,30 @@ pub fn examples() -> Vec<Example> {
             kinds: vec![],
             op: "validate",
             loads: vec![],
-            request: json!({ "op": "validate", "policy": two }),
+            request: json!({ "op": "validate", "policy": two,
+                             "targets": [{ "pointer": "edits", "classes": [{ "name": "detour", "about": "a detour" }] }, { "pointer": "policy" }] }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "by_role",
+            loads: vec![],
+            request: json!({ "op": "by_role", "policy": two }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "put_rule",
+            loads: vec![],
+            request: json!({ "op": "put_rule", "policy": two,
+                             "rule": rule("detours", "dispatcher", "edits/detour", &["write"]) }),
+        },
+        Example {
+            bytes: None,
+            kinds: vec![],
+            op: "remove_rule",
+            loads: vec![],
+            request: json!({ "op": "remove_rule", "policy": two, "name": "ops-write-edits" }),
         },
     ]
 }

@@ -21,6 +21,9 @@ pub enum Request {
         identity: transit_authz::Identity,
         action: String,
         pointer: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        class: Option<String>,
         #[cfg_attr(feature = "bindings", ts(as = "transit_authz::Policy"))]
         policy: cap_abi::Current<transit_authz::Policy>,
     },
@@ -32,6 +35,32 @@ pub enum Request {
     Validate {
         #[cfg_attr(feature = "bindings", ts(as = "transit_authz::Policy"))]
         policy: cap_abi::Base<transit_authz::Policy>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        targets: Option<Vec<transit_authz::Target>>,
+    },
+    ByRole {
+        #[cfg_attr(feature = "bindings", ts(as = "transit_authz::Policy"))]
+        policy: cap_abi::Current<transit_authz::Policy>,
+    },
+    PutRule {
+        #[cfg_attr(feature = "bindings", ts(as = "transit_authz::Policy"))]
+        policy: cap_abi::Current<transit_authz::Policy>,
+        rule: transit_authz::Rule,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        was: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        targets: Option<Vec<transit_authz::Target>>,
+    },
+    RemoveRule {
+        #[cfg_attr(feature = "bindings", ts(as = "transit_authz::Policy"))]
+        policy: cap_abi::Current<transit_authz::Policy>,
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        targets: Option<Vec<transit_authz::Target>>,
     },
 }
 
@@ -56,6 +85,19 @@ pub enum Response {
         #[cfg_attr(feature = "bindings", ts(optional, as = "Option<Vec<String>>"))]
         unknown_fields: Vec<String>,
     },
+    ByRole {
+        roles: Vec<transit_authz::RoleView>,
+    },
+    PutRule {
+        policy: transit_authz::Policy,
+        issues: Vec<transit_authz::PolicyIssue>,
+        warnings: Vec<transit_authz::PolicyWarning>,
+    },
+    RemoveRule {
+        policy: transit_authz::Policy,
+        issues: Vec<transit_authz::PolicyIssue>,
+        warnings: Vec<transit_authz::PolicyWarning>,
+    },
 }
 
 pub fn dispatch(request: Request) -> Result<Response, String> {
@@ -64,27 +106,59 @@ pub fn dispatch(request: Request) -> Result<Response, String> {
             identity,
             action,
             pointer,
+            class,
             policy,
         } => {
-            let action = match action.as_str() {
-                "read" => transit_authz::Action::Read,
-                "write" => transit_authz::Action::Write,
-                "audit" => transit_authz::Action::Audit,
-                other => {
-                    return Err(format!(
-                        "unknown action {other:?}: want \"read\", \"write\" or \"audit\""
-                    ))
-                }
+            let Some(action) = transit_authz::Action::parse(&action) else {
+                return Err(format!(
+                    "unknown action {action:?}: want \"read\", \"write\", \"audit\" or \"admin\""
+                ));
             };
             Ok(Response::Authorize {
-                decision: transit_authz::authorize(&policy, &identity, action, &pointer),
+                decision: transit_authz::authorize_class(
+                    &policy,
+                    &identity,
+                    action,
+                    &pointer,
+                    class.as_deref(),
+                ),
             })
         }
         Request::Effective { identity, policy } => Ok(Response::Effective {
             effective: transit_authz::effective(&policy, &identity),
         }),
-        Request::Validate { policy } => {
-            let checked = transit_authz::validate(&policy.0);
+        Request::ByRole { policy } => Ok(Response::ByRole {
+            roles: transit_authz::by_role(&policy),
+        }),
+        Request::PutRule {
+            policy,
+            rule,
+            was,
+            targets,
+        } => {
+            let policy = transit_authz::put_rule(&policy, rule, was.as_deref());
+            let checked = transit_authz::validate(&policy, targets.as_deref());
+            Ok(Response::PutRule {
+                policy,
+                issues: checked.issues,
+                warnings: checked.warnings,
+            })
+        }
+        Request::RemoveRule {
+            policy,
+            name,
+            targets,
+        } => {
+            let policy = transit_authz::remove_rule(&policy, &name);
+            let checked = transit_authz::validate(&policy, targets.as_deref());
+            Ok(Response::RemoveRule {
+                policy,
+                issues: checked.issues,
+                warnings: checked.warnings,
+            })
+        }
+        Request::Validate { policy, targets } => {
+            let checked = transit_authz::validate(&policy.0, targets.as_deref());
             let (document, document_hash) = if checked.issues.is_empty() {
                 let document = cap_abi::canonical_bytes(&policy.0)?;
                 let hash = cap_abi::content_hash(document.as_bytes());

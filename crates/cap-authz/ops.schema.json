@@ -64,6 +64,34 @@
         ],
         "type": "object"
       },
+      "Policy": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/PolicyKind",
+            "default": "policy",
+            "description": "A copy without a kind tag reads as a policy."
+          },
+          "rules": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/Rule"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "schema_version",
+          "rules"
+        ],
+        "type": "object"
+      },
       "PolicyIssue": {
         "oneOf": [
           {
@@ -119,8 +147,53 @@
               "name"
             ],
             "type": "object"
+          },
+          {
+            "description": "A target with an empty pointer or class, or more than one `/`.",
+            "properties": {
+              "kind": {
+                "const": "bad_target",
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "rule",
+              "target"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A class target grants a write and nothing else, so its rule's\nactions are exactly `write`.",
+            "properties": {
+              "kind": {
+                "const": "class_takes_write_only",
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "rule",
+              "target"
+            ],
+            "type": "object"
           }
         ]
+      },
+      "PolicyKind": {
+        "const": "policy"
       },
       "PolicyWarning": {
         "oneOf": [
@@ -135,8 +208,104 @@
               "kind"
             ],
             "type": "object"
+          },
+          {
+            "description": "Nobody could read the policy to change it, though a writer could\nstill replace it whole.",
+            "properties": {
+              "kind": {
+                "const": "no_policy_admin",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A pointer or class that the deployment's targets do not hold. The\nrule grants nothing there until one exists.",
+            "properties": {
+              "kind": {
+                "const": "unknown_target",
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "rule",
+              "target"
+            ],
+            "type": "object"
           }
         ]
+      },
+      "RoleView": {
+        "description": "What one role may do under the policy: the projection of an identity\nthat holds that role alone.",
+        "properties": {
+          "capabilities": {
+            "items": {
+              "$ref": "#/$defs/Capability"
+            },
+            "type": "array"
+          },
+          "role": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "role",
+          "rules",
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "Rule": {
+        "additionalProperties": true,
+        "description": "`\"*\"` matches all actions or pointers. A rule with empty `roles` never\nmatches.",
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pointers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "roles",
+          "pointers",
+          "actions"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -218,6 +387,85 @@
           "document_hash"
         ],
         "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "by_role",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/$defs/RoleView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "roles"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PolicyIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "put_rule",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/PolicyWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "policy",
+          "issues",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/$defs/PolicyIssue"
+            },
+            "type": "array"
+          },
+          "op": {
+            "const": "remove_rule",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/PolicyWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "policy",
+          "issues",
+          "warnings"
+        ],
+        "type": "object"
       }
     ],
     "title": "Response"
@@ -225,6 +473,22 @@
   "capability": "authz",
   "requests": {
     "$defs": {
+      "ChangeClass": {
+        "properties": {
+          "about": {
+            "description": "What a write of the class changes, for a person.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "about"
+        ],
+        "type": "object"
+      },
       "Identity": {
         "description": "The subject and the roles from the configured claim path. Nothing\nelse is trusted.",
         "properties": {
@@ -306,6 +570,24 @@
           "roles"
         ],
         "type": "object"
+      },
+      "Target": {
+        "description": "One write rule that the deployment asks about, and the change classes\nits writes are sorted into. A pointer that ends in `*` is a pattern\n(`build.*`): a rule names one of its pointers.",
+        "properties": {
+          "classes": {
+            "items": {
+              "$ref": "#/$defs/ChangeClass"
+            },
+            "type": "array"
+          },
+          "pointer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pointer"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -314,6 +596,12 @@
         "properties": {
           "action": {
             "type": "string"
+          },
+          "class": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "identity": {
             "$ref": "#/$defs/Identity"
@@ -366,11 +654,100 @@
           },
           "policy": {
             "$ref": "#/$defs/Policy"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/$defs/Target"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "op",
           "policy"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "by_role",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          }
+        },
+        "required": [
+          "op",
+          "policy"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "op": {
+            "const": "put_rule",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          },
+          "rule": {
+            "$ref": "#/$defs/Rule"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/$defs/Target"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "was": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "policy",
+          "rule"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "op": {
+            "const": "remove_rule",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/$defs/Policy"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/$defs/Target"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "policy",
+          "name"
         ],
         "type": "object"
       }

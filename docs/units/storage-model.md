@@ -61,7 +61,10 @@ write, and the store describes itself (D-202, D-203; `docs/FORMATS.md`,
 4. **Permissions per change.** The receive path knows which records a
    write changed. The kind's module sorts each change into change
    classes (for stops: a survey, a planned event, an in-service event).
-   cap-authz maps roles to classes.
+   cap-authz already answers a write of one class (a rule's target
+   `stops/survey`, `authorize`'s `class`). The kind table's classes,
+   the receive ops' sorting, and the server asking for each class are
+   left.
 
 ## Done when
 

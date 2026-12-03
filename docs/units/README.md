@@ -143,6 +143,16 @@ before starting it.
   hand edits to the contract become a recurring cost. It needs a
   declaration of which op answers each route, which does not exist yet.
 
+- **Trip plans with choices** — `plan` answers one itinerary, the
+  earliest arrival, so a trip that rides away from the destination
+  wins by a few minutes over one that heads straight there, and it
+  leaves sooner and takes longer door to door. The likely direction is
+  to answer a few itineraries (the best one for each departure in a
+  window, or the trade-offs among arrival, transfers, and walking)
+  and let the rider pick. A slack rule that would treat near arrivals
+  as equal would hide a faster trip. It changes the `plan` contract
+  and the trip page, so scoping it starts with a decision for the
+  user.
 - **Registry search, ranked by meaning** — `caps-run search` matches
   words. Past it: a derived artifact (purpose + op docs + worked
   examples embedded; ranking carries evidence), so a question in other

@@ -1,0 +1,39 @@
+{
+  "id": "access",
+  "title": "Access",
+  "profile": "workspace",
+  "summary": "Access policy editor, demo: the policy's rules, its check, and each role's permissions. Opens and saves a policy file. No server reads or writes.",
+  "questions": [
+    "Which rules does the policy hold?",
+    "Is the policy sound, and what does the check warn about?",
+    "What may each role do?"
+  ],
+  "ops": ["authz.put_rule", "authz.remove_rule"],
+  "components": ["RuleForm", "Unavailable"],
+  "inputs": [],
+  "spec": "web/e2e/ui-access.spec.mjs",
+  "generated": "2026-12-02",
+  "answers": {
+    "inputs": ["policy"],
+    "nodes": [
+      {
+        "id": "check",
+        "frame": "Checks",
+        "op": "authz.validate",
+        "args": { "policy": "$policy" },
+        "into": {
+          "issues": "issues",
+          "warnings": "warnings",
+          "document": "document"
+        }
+      },
+      {
+        "id": "roles",
+        "frame": "Roles",
+        "op": "authz.by_role",
+        "args": { "policy": "$policy" },
+        "into": { "roles": "roles" }
+      }
+    ]
+  }
+}

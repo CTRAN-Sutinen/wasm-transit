@@ -431,3 +431,4 @@ them (`tools/failure-tables.mjs`).
 - [stop-display](generated-uis/stop-display.md)
 - [disruptions](generated-uis/disruptions.md)
 - [stops](generated-uis/stops.md)
+- [access](generated-uis/access.md) (a demo)

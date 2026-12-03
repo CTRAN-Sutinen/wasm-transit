@@ -36,6 +36,7 @@ fn ask(id: &Identity, action: &str, pointer: &str) -> bool {
         identity: id.clone(),
         action: action.into(),
         pointer: pointer.into(),
+        class: None,
         policy: cap_abi::Current(policy()),
     })
     .unwrap()
@@ -79,6 +80,7 @@ fn empty_policy_is_fail_closed() {
         identity: identity(&["admin"]),
         action: "write".into(),
         pointer: "edits".into(),
+        class: None,
         policy: cap_abi::Current(Policy::current(vec![])),
     })
     .unwrap()
@@ -127,6 +129,7 @@ fn unknown_action_is_an_error_not_an_allow() {
         identity: identity(&["admin"]),
         action: "delete-everything".into(),
         pointer: "edits".into(),
+        class: None,
         policy: cap_abi::Current(policy()),
     })
     .unwrap_err();
@@ -198,4 +201,56 @@ fn a_policy_write_is_checked_through_the_seam() {
         newer.get("error").is_some(),
         "a newer policy is refused, naming both versions: {newer}"
     );
+}
+
+/// The editor's ops answer the changed policy and its check in one answer,
+/// over the deployment's targets when the host gives them.
+#[test]
+fn the_editor_puts_and_removes_rules_through_the_seam() {
+    let ask = |req: serde_json::Value| -> serde_json::Value {
+        let out: serde_json::Value =
+            serde_json::from_str(&dispatch_json(&req.to_string())).unwrap();
+        out["ok"].clone()
+    };
+    let base = serde_json::json!({"schema_version":1,"rules":[
+        {"name":"keep","roles":["admin"],"pointers":["policy"],"actions":["write","admin"]}]});
+    let targets = serde_json::json!([{"pointer":"stops","classes":[{"name":"survey","about":"a site survey"}]},{"pointer":"policy"}]);
+    let put = ask(serde_json::json!({"op":"put_rule","policy":base,"targets":targets,
+        "rule":{"name":"surveys","roles":["surveyor"],"pointers":["stops/survey","stops/surevy"],"actions":["write"]}}));
+    assert_eq!(put["policy"]["rules"].as_array().unwrap().len(), 2, "{put}");
+    assert!(put["issues"].as_array().unwrap().is_empty(), "{put}");
+    assert_eq!(put["warnings"][0]["kind"], "unknown_target", "{put}");
+    assert_eq!(put["warnings"][0]["target"], "stops/surevy");
+    let gone = ask(serde_json::json!({"op":"remove_rule","policy":put["policy"],"name":"surveys"}));
+    assert_eq!(gone["policy"]["rules"], base["rules"], "{gone}");
+    let roles = ask(serde_json::json!({"op":"by_role","policy":put["policy"]}));
+    assert_eq!(roles["roles"][0]["role"], "admin");
+    assert_eq!(roles["roles"][1]["role"], "surveyor");
+    assert_eq!(roles["roles"][1]["capabilities"][1]["pointer"], "stops/survey", "{roles}");
+}
+
+#[test]
+fn a_class_is_asked_through_the_seam() {
+    let p = Policy::current(vec![Rule {
+        name: "surveys".into(),
+        roles: vec!["surveyor".into()],
+        pointers: vec!["stops/survey".into()],
+        actions: vec!["write".into()],
+        extra: Default::default(),
+    }]);
+    let allow = |class: Option<&str>| match dispatch(Request::Authorize {
+        identity: identity(&["surveyor"]),
+        action: "write".into(),
+        pointer: "stops".into(),
+        class: class.map(str::to_string),
+        policy: cap_abi::Current(p.clone()),
+    })
+    .unwrap()
+    {
+        Response::Authorize { decision } => decision.allow,
+        _ => panic!("authorize"),
+    };
+    assert!(allow(Some("survey")));
+    assert!(!allow(Some("planned")));
+    assert!(allow(None), "the route's check passes a write of some class");
 }

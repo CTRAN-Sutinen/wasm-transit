@@ -166,6 +166,18 @@ dispatch record and the live feed, and each is listed as it comes.
 
 **Server:** needed now and then. See "When the server is away" below.
 
+## Access policy (demo)
+
+**For whoever decides who may change the agency's record.**
+
+Access policy edits the rules that say which roles may read, write,
+audit, or administer each part of the record. Open a policy file, or
+start a new one, and add, edit, or remove rules. The page checks the
+policy as you go and lists each role's permissions. Save the policy as
+a file. The demo does not read or change the server's policy.
+
+**Server:** not needed.
+
 ## When the server is away
 
 The staff apps (Service design, Service change, Stops, and Disruptions)
