@@ -437,94 +437,31 @@ fn revert(
 ) -> Result<Response, cap_abi::Refusal> {
     let entries: Vec<Stored> = parse("entries", entries)?;
     let header: Header = parse("header", header)?;
-    let start = checkpoint_of(&log, checkpoint)?;
-    if target <= start.seq {
-        return Err(format!(
-            "entry {target} is not after the checkpoint at {}",
-            start.seq
-        )
-        .into());
-    }
-    let at = entries
-        .iter()
-        .position(|e| e.seq == target)
-        .ok_or_else(|| format!("entry {target} is not in the entries given"))?;
-    let before = transit_log::fold(start.clone(), &entries[..at], &record_hash)?;
-    if before.fold.seq != target - 1 {
-        return Err(format!(
-            "the entries before {target} end at {}: the log has a gap",
-            before.fold.seq
-        )
-        .into());
-    }
-    let head = transit_log::fold(start, &entries, &record_hash)?;
-    if let Some(q) = head.quarantined.iter().find(|q| q.seq == target) {
-        return Err(format!(
-            "entry {target} is quarantined ({}): it changed nothing to revert",
-            q.reason
-        )
-        .into());
-    }
-    let entry = transit_log::read_entry(&log, &entries[at])?;
     let written: Vec<transit_log::Written> = parse(
         "written",
         written.unwrap_or(serde_json::Value::Array(Vec::new())),
     )?;
-    let (states, reverts, pin) = match into {
-        None => {
-            if let Some(sealed) = &head.fold.sealed {
-                return Err(format!(
-                    "{}: the revert is written in the log that continues it (`into`)",
-                    sealed.refusal(&log)
-                )
-                .into());
-            }
-            if header.seq != head.fold.seq + 1 {
-                return Err(format!(
-                    "the entry's seq is {}, and the log's head is {}",
-                    header.seq, head.fold.seq
-                )
-                .into());
-            }
-            let states =
-                transit_log::revert_states(&before.fold, &head.fold, &entry, &record_hash)?;
-            (states, Some(target), None)
-        }
-        Some(into) => {
-            let now = transit_log::fold(
-                checkpoint_of(&into.log, into.checkpoint)?,
-                &into.entries,
-                &record_hash,
-            )?;
-            if header.log != into.log || header.seq != now.fold.seq + 1 {
-                return Err(format!(
-                    "the entry is {} {}, and the log that continues it is {} at {}",
-                    header.log, header.seq, into.log, now.fold.seq
-                )
-                .into());
-            }
-            let states = transit_log::revert_sealed_states(
-                &before.fold,
-                &head.fold,
-                &now.fold,
-                &entry,
-                &record_hash,
-            )?;
-            let pin = transit_log::EntryPin::of(&log, &entries[at], &record_hash)?;
-            (states, None, Some(pin))
-        }
+    let into = match into {
+        Some(into) => Some((checkpoint_of(&into.log, into.checkpoint)?, into.entries)),
+        None => None,
     };
-    let changes = transit_log::revert_with(&states, &written, &record_hash)?;
-    if changes.is_empty() {
-        return Err(format!("entry {target} changed no record").into());
-    }
-    let n = changes.len();
-    let mut out = transit_log::Entry::new(header, changes, reverts);
-    out.reverts_sealed = pin;
+    let reverted = transit_log::revert_entry(
+        &log,
+        checkpoint_of(&log, checkpoint)?,
+        &entries,
+        target,
+        header,
+        &written,
+        into.as_ref().map(|(start, entries)| transit_log::Continuing {
+            start: start.clone(),
+            entries,
+        }),
+        &record_hash,
+    )?;
     Ok(Response::Revert {
-        entry: cap_abi::canonical_bytes(&out)?,
-        changes: n,
-        states,
+        changes: reverted.entry.changes.len(),
+        entry: cap_abi::canonical_bytes(&reverted.entry)?,
+        states: reverted.states,
     })
 }
 

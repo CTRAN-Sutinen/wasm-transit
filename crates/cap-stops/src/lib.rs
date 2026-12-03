@@ -530,27 +530,13 @@ fn stops_on(
     let network = outside_network_hash
         .map(|h| kind::<transit_network::Network>().require(&h))
         .transpose()?;
-    let listed = match stop_ids {
-        None => stops.on_date(date),
-        Some(ids) => {
-            let mut ids = ids;
-            ids.sort();
-            ids.dedup();
-            ids.iter()
-                .filter_map(|id| stops.stop_on(id, date))
-                .collect()
-        }
-    };
     Ok(Response::StopsOn {
-        stops: listed
-            .into_iter()
-            .filter(|s| statuses.as_ref().is_none_or(|w| w.contains(&s.status)))
-            .filter(|s| {
-                network
-                    .as_ref()
-                    .is_none_or(|n| !n.stops.contains_key(&s.stop_id))
-            })
-            .collect(),
+        stops: stops.listed_on(
+            date,
+            stop_ids.as_deref(),
+            statuses.as_deref(),
+            network.as_deref(),
+        ),
         counts: stops.counts_on(date),
     })
 }
@@ -1243,8 +1229,6 @@ struct Judged {
     warned: Vec<transit_log::Broken>,
 }
 
-/// A request that is already broken before the write is not refused, so a
-/// person can still change or cancel it (D-233).
 fn judge_requests(
     write: &transit_log::Write,
     stops_before: Option<&String>,
@@ -1252,7 +1236,6 @@ fn judge_requests(
     stops_after: Option<&String>,
     requests_after: Option<&String>,
 ) -> Result<Judged, cap_abi::Refusal> {
-    use transit_stops::request_rule::{request_rule, RuleBreak};
     let mut out = Judged::default();
     let (Some(on), Some(requests_after)) = (
         write
@@ -1275,21 +1258,21 @@ fn judge_requests(
         None => stops_before.clone(),
     };
     let empty = Stops::default();
-    let before = stops_before.as_deref().unwrap_or(&empty);
-    let after = stops_after.as_deref().unwrap_or(&empty);
-    let changed_stops: std::collections::BTreeSet<&String> = after
-        .stops
-        .iter()
-        .filter(|(id, events)| before.stops.get(*id) != Some(events))
-        .map(|(id, _)| id)
-        .collect();
-    let held = |id: &str| requests_before.as_ref().and_then(|b| b.requests.get(id));
-    let changed: Vec<(&String, &StopRequest)> = requests_after
-        .requests
-        .iter()
-        .filter(|(id, r)| held(id) != Some(*r))
-        .collect();
-    let broken = |b: RuleBreak, entry: Option<transit_log::EntryRef>| transit_log::Broken {
+    let seen = write
+        .read
+        .as_ref()
+        .and_then(|r| r.get("stops"))
+        .and_then(stops_of);
+    let judged = transit_stops::request_rule::judge(
+        stops_before.as_deref().unwrap_or(&empty),
+        stops_after.as_deref().unwrap_or(&empty),
+        requests_before.as_deref(),
+        &requests_after,
+        seen,
+        on,
+    );
+    let broken = |b: transit_stops::request_rule::RuleBreak,
+                  entry: Option<transit_log::EntryRef>| transit_log::Broken {
         log: "stops".into(),
         kind: "stop_request".into(),
         id: b.request.clone(),
@@ -1299,34 +1282,20 @@ fn judge_requests(
         entry,
         rule: Some(b.reason()),
     };
-    if let Some(mut seen) = write
-        .read
-        .as_ref()
-        .and_then(|r| r.get("stops"))
-        .and_then(stops_of)
-    {
-        for id in &changed_stops {
-            seen.stops.insert((*id).clone(), after.stops[*id].clone());
-        }
-        for (id, r) in &changed {
-            if let Some(b) = request_rule(&seen, id, r, on) {
-                if !held(id).is_some_and(|old| request_rule(&seen, id, old, on).is_some()) {
-                    out.refused.push(broken(b, None));
-                }
-            }
-        }
-    }
     let entry = transit_log::EntryRef {
         log: write.header.log.clone(),
         seq: write.header.seq,
     };
-    for (id, r) in &requests_after.requests {
-        if changed.iter().any(|(c, _)| *c == id) || changed_stops.contains(&r.stop) {
-            if let Some(b) = request_rule(after, id, r, on) {
-                out.warned.push(broken(b, Some(entry.clone())));
-            }
-        }
-    }
+    out.refused = judged
+        .refused
+        .into_iter()
+        .map(|b| broken(b, None))
+        .collect();
+    out.warned = judged
+        .warned
+        .into_iter()
+        .map(|b| broken(b, Some(entry.clone())))
+        .collect();
     Ok(out)
 }
 

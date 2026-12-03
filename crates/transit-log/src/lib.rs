@@ -799,6 +799,105 @@ pub fn revert(
     revert_with(&revert_states(before, head, entry, hash)?, &[], hash)
 }
 
+/// The log that continues a sealed one, from `start`.
+pub struct Continuing<'a> {
+    pub start: Checkpoint,
+    pub entries: &'a [Stored],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reverted {
+    pub entry: Entry,
+    pub states: Vec<RevertState>,
+}
+
+/// The entry `header` that reverts entry `target` of `log`, folded from
+/// `start` over `entries`. `written` is what a kind writes back in place
+/// of the prior states. A sealed log's entry is reverted in the log that
+/// continues it (`into`).
+#[allow(clippy::too_many_arguments)]
+pub fn revert_entry(
+    log: &str,
+    start: Checkpoint,
+    entries: &[Stored],
+    target: u64,
+    header: Header,
+    written: &[Written],
+    into: Option<Continuing>,
+    hash: Hash,
+) -> Result<Reverted, transit_version::Refusal> {
+    if target <= start.seq {
+        return Err(format!(
+            "entry {target} is not after the checkpoint at {}",
+            start.seq
+        )
+        .into());
+    }
+    let at = entries
+        .iter()
+        .position(|e| e.seq == target)
+        .ok_or_else(|| format!("entry {target} is not in the entries given"))?;
+    let before = fold(start.clone(), &entries[..at], hash)?;
+    if before.fold.seq != target - 1 {
+        return Err(format!(
+            "the entries before {target} end at {}: the log has a gap",
+            before.fold.seq
+        )
+        .into());
+    }
+    let head = fold(start, entries, hash)?;
+    if let Some(q) = head.quarantined.iter().find(|q| q.seq == target) {
+        return Err(format!(
+            "entry {target} is quarantined ({}): it changed nothing to revert",
+            q.reason
+        )
+        .into());
+    }
+    let entry = read_entry(log, &entries[at])?;
+    let (states, reverts, pin) = match into {
+        None => {
+            if let Some(sealed) = &head.fold.sealed {
+                return Err(format!(
+                    "{}: the revert is written in the log that continues it (`into`)",
+                    sealed.refusal(log)
+                )
+                .into());
+            }
+            if header.seq != head.fold.seq + 1 {
+                return Err(format!(
+                    "the entry's seq is {}, and the log's head is {}",
+                    header.seq, head.fold.seq
+                )
+                .into());
+            }
+            let states = revert_states(&before.fold, &head.fold, &entry, hash)?;
+            (states, Some(target), None)
+        }
+        Some(into) => {
+            let into_log = into.start.log.clone();
+            let now = fold(into.start, into.entries, hash)?;
+            if header.log != into_log || header.seq != now.fold.seq + 1 {
+                return Err(format!(
+                    "the entry is {} {}, and the log that continues it is {} at {}",
+                    header.log, header.seq, into_log, now.fold.seq
+                )
+                .into());
+            }
+            let states =
+                revert_sealed_states(&before.fold, &head.fold, &now.fold, &entry, hash)?;
+            let pin = EntryPin::of(log, &entries[at], hash)?;
+            (states, None, Some(pin))
+        }
+    };
+    let changes = revert_with(&states, written, hash)?;
+    if changes.is_empty() {
+        return Err(format!("entry {target} changed no record").into());
+    }
+    let mut out = Entry::new(header, changes, reverts);
+    out.reverts_sealed = pin;
+    Ok(Reverted { entry: out, states })
+}
+
 pub fn split(document: &Value, field: &str) -> Result<BTreeMap<String, Value>, String> {
     match document.get(field) {
         Some(Value::Object(map)) => Ok(map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()),
@@ -1590,6 +1689,50 @@ mod tests {
     }
 
     /// Property 6, for a kind that writes back its own records.
+    #[test]
+    fn a_revert_entry_is_the_next_entry_and_refuses_what_the_log_cannot_revert() {
+        let mut fold = Checkpoint::empty("stops");
+        let e1 = write(&mut fold, &[stops(&[("A", json!(1))])], None).unwrap();
+        let before = fold.clone();
+        let e2 = write(&mut fold, &[stops(&[("A", json!(2)), ("B", json!(9))])], None).unwrap();
+        let entries = [stored(&e1), stored(&e2)];
+        let start = || Checkpoint::empty("stops");
+        let revert_of = |target, seq, entries: &[Stored]| {
+            revert_entry("stops", start(), entries, target, header(seq, None), &[], None, &hash)
+        };
+
+        let reverted = revert_of(2, 3, &entries).unwrap();
+        assert_eq!(reverted.entry.reverts, Some(2));
+        assert_eq!(reverted.entry.changes, revert(&before, &fold, &e2, &hash).unwrap());
+        assert_eq!(reverted.states.len(), 2, "A and B, the records entry 2 changed");
+
+        let refused = |r: Result<Reverted, transit_version::Refusal>| r.unwrap_err().to_string();
+        assert!(refused(revert_of(2, 2, &entries)).contains("the log's head is 2"));
+        assert!(refused(revert_of(2, 3, &entries[1..])).contains("the log has a gap"));
+        assert!(refused(revert_of(3, 3, &entries)).contains("not in the entries given"));
+        let mut later = Checkpoint::empty("stops");
+        later.seq = 2;
+        assert!(refused(revert_entry(
+            "stops", later, &entries, 2, header(3, None), &[], None, &hash
+        ))
+        .contains("not after the checkpoint"));
+        let unchanged = [Written {
+            kind: "stop".into(),
+            id: "A".into(),
+            version: 1,
+            after: Some(json!(2)),
+        }, Written {
+            kind: "stop".into(),
+            id: "B".into(),
+            version: 1,
+            after: Some(json!(9)),
+        }];
+        assert!(refused(revert_entry(
+            "stops", start(), &entries, 2, header(3, None), &unchanged, None, &hash
+        ))
+        .contains("changed no record"));
+    }
+
     #[test]
     fn a_kind_writes_back_its_own_records_in_a_revert() {
         let mut fold = Checkpoint::empty("stops");

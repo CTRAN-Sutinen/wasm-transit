@@ -152,3 +152,67 @@ fn a_stop_the_document_does_not_hold_or_an_unknown_status_is_not_judged() {
         "a newer build's status"
     );
 }
+
+fn requests(of: &[(&str, StopRequest)]) -> transit_requests::StopRequests {
+    let mut doc = transit_requests::StopRequests::default();
+    for (id, r) in of {
+        doc.requests.insert((*id).to_string(), r.clone());
+    }
+    doc
+}
+
+fn ids(breaks: &[transit_stops::request_rule::RuleBreak]) -> Vec<&str> {
+    breaks.iter().map(|b| b.request.as_str()).collect()
+}
+
+const AFTER: &str = "2026-11-01";
+
+#[test]
+fn a_write_is_refused_only_for_what_it_newly_breaks_in_the_world_it_read() {
+    use transit_stops::request_rule::judge;
+    let s = stops();
+    let new_on_b = requests(&[("R-1", request("B", "drafted"))]);
+    let judged = judge(&s, &s, None, &new_on_b, Some(s.clone()), day(AFTER));
+    assert_eq!(ids(&judged.refused), ["R-1"], "a new open request on a stop the writer saw retired");
+    assert_eq!(ids(&judged.warned), ["R-1"]);
+
+    let already = requests(&[("R-1", request("B", "submitted"))]);
+    let judged = judge(&s, &s, Some(&new_on_b), &already, Some(s.clone()), day(AFTER));
+    assert!(judged.refused.is_empty(), "a request broken before the write can still change");
+    assert_eq!(ids(&judged.warned), ["R-1"]);
+
+    let judged = judge(&s, &s, None, &new_on_b, None, day(AFTER));
+    assert!(judged.refused.is_empty(), "without the world the writer read, the write is only warned");
+    assert_eq!(ids(&judged.warned), ["R-1"]);
+}
+
+#[test]
+fn a_break_the_world_made_after_the_read_is_warned_not_refused() {
+    use transit_stops::request_rule::judge;
+    let s = stops();
+    let mut seen = s.clone();
+    seen.stops.get_mut("B").unwrap().retain(|e| e.event != EventKind::Retired);
+    let new_on_b = requests(&[("R-1", request("B", "drafted"))]);
+    let judged = judge(&s, &s, None, &new_on_b, Some(seen), day(AFTER));
+    assert!(judged.refused.is_empty(), "the writer saw B in service");
+    assert_eq!(ids(&judged.warned), ["R-1"]);
+}
+
+#[test]
+fn a_stop_change_warns_the_untouched_requests_it_breaks() {
+    use transit_stops::request_rule::judge;
+    let before = stops();
+    let after = before.clone().add_event("A", ev(EventKind::Retired, "2026-10-15"));
+    let held = requests(&[
+        ("R-A", request("A", "ordered")),
+        ("R-B", request("B", "ordered")),
+        ("R-DONE", request("A", "completed")),
+    ]);
+    let judged = judge(&before, &after, Some(&held), &held, Some(before.clone()), day(AFTER));
+    assert!(judged.refused.is_empty(), "no request changed");
+    assert_eq!(
+        ids(&judged.warned),
+        ["R-A"],
+        "R-B's stop did not change, and a completed request accepts any state"
+    );
+}

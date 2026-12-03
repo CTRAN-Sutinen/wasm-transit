@@ -781,6 +781,29 @@ impl Stops {
             .collect()
     }
 
+    pub fn listed_on(
+        &self,
+        date: Date,
+        ids: Option<&[String]>,
+        statuses: Option<&[Status]>,
+        outside: Option<&transit_network::Network>,
+    ) -> Vec<StopOn> {
+        let listed = match ids {
+            None => self.on_date(date),
+            Some(ids) => {
+                let mut ids = ids.to_vec();
+                ids.sort();
+                ids.dedup();
+                ids.iter().filter_map(|id| self.stop_on(id, date)).collect()
+            }
+        };
+        listed
+            .into_iter()
+            .filter(|s| statuses.is_none_or(|w| w.contains(&s.status)))
+            .filter(|s| outside.is_none_or(|n| !n.stops.contains_key(&s.stop_id)))
+            .collect()
+    }
+
     pub fn near(
         &self,
         date: Date,

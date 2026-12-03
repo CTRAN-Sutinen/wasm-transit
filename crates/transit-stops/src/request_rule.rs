@@ -16,9 +16,11 @@
 //! property test checks that the rule covers every status in
 //! `transit_requests::STATUSES`.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use transit_date::Date;
-use transit_requests::StopRequest;
+use transit_requests::{StopRequest, StopRequests};
 
 use crate::{EventKind, Status, Stops};
 
@@ -94,4 +96,57 @@ pub fn request_rule(stops: &Stops, id: &str, request: &StopRequest, on: Date) ->
         status: stop.status,
         since: stop.since,
     })
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Judged {
+    pub refused: Vec<RuleBreak>,
+    pub warned: Vec<RuleBreak>,
+}
+
+/// `seen` is the stops document as the writer read it. Without it, the
+/// write is only warned about. A request already broken before the write
+/// is not refused, so a person can still change or cancel it.
+pub fn judge(
+    stops_before: &Stops,
+    stops_after: &Stops,
+    requests_before: Option<&StopRequests>,
+    requests_after: &StopRequests,
+    seen: Option<Stops>,
+    on: Date,
+) -> Judged {
+    let mut out = Judged::default();
+    let changed_stops: BTreeSet<&String> = stops_after
+        .stops
+        .iter()
+        .filter(|(id, events)| stops_before.stops.get(*id) != Some(events))
+        .map(|(id, _)| id)
+        .collect();
+    let held = |id: &str| requests_before.and_then(|b| b.requests.get(id));
+    let changed: Vec<(&String, &StopRequest)> = requests_after
+        .requests
+        .iter()
+        .filter(|(id, r)| held(id) != Some(*r))
+        .collect();
+    if let Some(mut seen) = seen {
+        for id in &changed_stops {
+            seen.stops
+                .insert((*id).clone(), stops_after.stops[*id].clone());
+        }
+        for (id, r) in &changed {
+            if let Some(b) = request_rule(&seen, id, r, on) {
+                if !held(id).is_some_and(|old| request_rule(&seen, id, old, on).is_some()) {
+                    out.refused.push(b);
+                }
+            }
+        }
+    }
+    for (id, r) in &requests_after.requests {
+        if changed.iter().any(|(c, _)| *c == id) || changed_stops.contains(&r.stop) {
+            if let Some(b) = request_rule(stops_after, id, r, on) {
+                out.warned.push(b);
+            }
+        }
+    }
+    out
 }

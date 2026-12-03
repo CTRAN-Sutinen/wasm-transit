@@ -1162,3 +1162,55 @@ fn an_identified_document_round_trips_its_ids() {
     assert_eq!(back, d);
     assert!(text.contains("\"id\":"), "{text}");
 }
+
+const ALL_STATUSES: [Status; 6] = [
+    Status::Planned,
+    Status::Permitted,
+    Status::Built,
+    Status::InService,
+    Status::Suspended,
+    Status::Retired,
+];
+
+proptest! {
+    /// `listed_on` is the day's stops, in id order, kept where each filter
+    /// holds: the ids asked (repeats and unknown ids change nothing), the
+    /// statuses asked, and absence from the outside network.
+    #[test]
+    fn a_listing_is_the_day_filtered(
+        doc in arb_doc(),
+        d in 0u32..400,
+        ask in proptest::option::of(proptest::collection::vec("[a-z0-9]{1,6}", 0..8)),
+        pick in proptest::option::of(proptest::collection::vec(any::<bool>(), 6)),
+        held in proptest::option::of(proptest::collection::vec(any::<bool>(), 6)),
+    ) {
+        let mut ask = ask;
+        if let Some(ask) = ask.as_mut() {
+            ask.extend(doc.stops.keys().step_by(2).cloned());
+            ask.extend(ask.clone());
+        }
+        let statuses: Option<Vec<Status>> = pick.map(|p| {
+            ALL_STATUSES.iter().zip(p).filter(|(_, k)| *k).map(|(s, _)| *s).collect()
+        });
+        let outside = held.map(|h| {
+            let mut net = transit_network::Network::default();
+            for (id, keep) in doc.stops.keys().zip(h.iter().cycle()) {
+                if *keep {
+                    net.stops.insert(id.clone().into(), Default::default());
+                }
+            }
+            net
+        });
+        let listed = doc.listed_on(day(d), ask.as_deref(), statuses.as_deref(), outside.as_ref());
+        let expected: Vec<StopOn> = doc
+            .on_date(day(d))
+            .into_iter()
+            .filter(|s| ask.as_ref().is_none_or(|a| a.contains(&s.stop_id)))
+            .filter(|s| statuses.as_ref().is_none_or(|w| w.contains(&s.status)))
+            .filter(|s| outside.as_ref().is_none_or(|n| !n.stops.contains_key(s.stop_id.as_str())))
+            .collect();
+        prop_assert_eq!(&listed, &expected);
+        let ids: Vec<&String> = listed.iter().map(|s| &s.stop_id).collect();
+        prop_assert!(ids.windows(2).all(|w| w[0] < w[1]));
+    }
+}
