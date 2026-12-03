@@ -42,6 +42,9 @@ test("the server sends the baseline, a policy on each rider page, and gzip", asy
   const ride = (await request.get("/ride-now.html")).headers();
   expect(ride["content-security-policy"]).toContain("'wasm-unsafe-eval'");
   expect(ride["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(ride["content-security-policy"], "the tile service (-basemap)").toContain(
+    "http://127.0.0.1:8100",
+  );
   expect(ride["permissions-policy"]).toContain("geolocation=(self)");
   const display = (await request.get("/stop-display.html")).headers();
   expect(display["permissions-policy"]).toContain("geolocation=()");

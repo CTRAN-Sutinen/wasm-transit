@@ -103,10 +103,10 @@ var (
 
 const buildEveryDefault = 2 * time.Second
 
-// buildExcluded skips the basemap. It is map data that its own recipe
-// fetches (`just basemap`, `just basemap-assets`), not release code.
+// buildExcluded skips the basemap's labels. They are map data that their
+// own recipe fetches (`just basemap-assets`), not release code.
 func buildExcluded(rel string) bool {
-	return rel == "basemap.pmtiles" || strings.HasPrefix(rel, "basemap-assets/")
+	return strings.HasPrefix(rel, "basemap-assets/")
 }
 
 type State struct {

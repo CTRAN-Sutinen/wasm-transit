@@ -43,6 +43,7 @@ type settings struct {
 	liveFeeds      *string
 	drain          *time.Duration
 	feedURL        *string
+	basemapURL     *string
 }
 
 func serverFlags(fs *flag.FlagSet) *settings {
@@ -81,6 +82,7 @@ func serverFlags(fs *flag.FlagSet) *settings {
 		exportDir:      fs.String("export", "", "write the deployment as a static bundle into this directory (absent or empty) and exit: -dist's pages, the manifest, and every published document as blobs/<hash> and blobs/<hash>.gz — the paths this server answers (export.go)"),
 		liveFeeds:      fs.String("live-feeds", "", "with -export: the deployment's live-feeds.json (its agency feeds, no proxy), replacing -dist's dev copy"),
 		drain:          fs.Duration("drain", 5*time.Second, "on SIGTERM or SIGINT: how long /readyz answers 503 \"draining\" before the listener closes, so a load balancer stops sending first; then requests in flight get up to 30s to finish"),
+		basemapURL:     fs.String("basemap", "", "the TileJSON URL of the regional tile service (services/tiles; `just tiles` runs it on http://127.0.0.1:8787/basemap.json): listed in the manifest's services as basemap, and its origin is added to the map page's Content-Security-Policy. Without it the map draws OpenFreeMap"),
 		feedURL:        fs.String("feed-url", "", "with -export, instead of -feed: the agency's GTFS zip URL the pages fetch, import, and check daily themselves — a serverless deployment that follows the feed with no redeploy; the URL must answer with CORS"),
 	}
 	fs.Var(&f.configs, "config", "a settings file (TOML; config.go): each key a flag's name, a [table] prefixing its keys (oidc.issuer is -oidc-issuer), a relative path read from the file's directory; repeatable, a later file over an earlier, and a flag on the command line over every file")

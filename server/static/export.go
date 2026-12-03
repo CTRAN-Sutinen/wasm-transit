@@ -24,7 +24,7 @@ import (
 // live-feeds.json.
 // Export writes the static bundle: the pages of dist, the manifest, and
 // each published document as blobs/<hash> and blobs/<hash>.gz.
-func Export(dir, dist, liveFeeds, feedURL string, manifest []byte, docs []imports.Doc) error {
+func Export(dir, dist, liveFeeds, feedURL, tilesURL string, manifest []byte, docs []imports.Doc) error {
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 		return fmt.Errorf("%s is not empty: an export writes a fresh bundle", dir)
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -75,7 +75,7 @@ func Export(dir, dist, liveFeeds, feedURL string, manifest []byte, docs []import
 	}
 	sort.Strings(pages)
 	live, _ := os.ReadFile(filepath.Join(dir, "live-feeds.json"))
-	rules := DeploymentRules(pages, FeedOrigins(live, feedURL))
+	rules := DeploymentRules(pages, FeedOrigins(live, feedURL), TileOrigins(tilesURL))
 	if err := os.WriteFile(filepath.Join(dir, "_headers"), []byte(RenderHeadersFile(rules)), 0o644); err != nil {
 		return err
 	}

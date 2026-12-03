@@ -6,7 +6,7 @@ alone. The recipe first runs `just build-ui <ui>`, which runs
 `UI=<ui> vite build` and writes `web/dist-ui/<ui>/`. That folder holds
 only the UI's page and scripts, the capability manifest, its linked
 assembly, and each of its capabilities alone for the fallback (D-88).
-It holds the basemap's files only when the UI's code includes
+It holds the basemap's labels only when the UI's code includes
 `src/basemap.ts`. It also holds an `index.html` that opens the page and
 keeps the query. Its service worker precaches only that page.
 
@@ -65,8 +65,9 @@ not read it must send the same headers by hand
   `Content-Security-Policy` and a `Permissions-Policy`. The policy lists
   what the page reads: its own origin, the origins in `live-feeds.json`,
   the agency's GTFS URL when the export has one (`-feed-url`), and, for
-  the page that draws a map, the two tile hosts (OpenFreeMap and
-  Protomaps). The policy allows `'wasm-unsafe-eval'` for the modules and
+  the page that draws a map, the tile service that the export names
+  (`-basemap`), OpenFreeMap, and the label assets' host
+  (protomaps.github.io). The policy allows `'wasm-unsafe-eval'` for the modules and
   nothing else that runs code. It refuses frames (`frame-ancestors
   'none'`). Ride now allows the rider's location for itself. The stop
   display allows none. `index.html` has no policy, because it holds an

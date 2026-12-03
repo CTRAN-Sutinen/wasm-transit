@@ -14,7 +14,7 @@
 // It serves the UI's bundle from <root> and forwards the data paths to the
 // server, so the page is same-origin with its data. The data paths are every
 // route of the server's HTTP contract (server/openapi.json, each path's
-// `x-mux`) except the static files and the basemap.
+// `x-mux`) except the static files and the basemap's labels.
 
 import http from "node:http";
 import fs from "node:fs";
@@ -39,7 +39,7 @@ function dataPaths() {
     Object.values(contract.paths).map((item) => item["x-mux"]),
   );
   patterns.delete("/");
-  return [...patterns, "/basemap.pmtiles", "/basemap-assets/"];
+  return [...patterns, "/basemap-assets/"];
 }
 const forwarded = upstream ? dataPaths() : [];
 const isData = (pathname) =>

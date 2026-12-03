@@ -1,7 +1,7 @@
 // DEPENDENCIES: each shipped tree's external dependencies equal
 // tools/dependencies.txt, and each entry there has a reason. The trees:
 // the module builds' crates, the server binary's Go modules, and the
-// pages' run-time npm packages.
+// run-time npm packages of the pages and of the tile service's Worker.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -56,8 +56,8 @@ function serverModules(root) {
   return [...new Set(out.split("\n").filter((l) => l && l !== "rustwasm/server"))];
 }
 
-function pagePackages(root) {
-  const lock = JSON.parse(readFileSync(join(root, "web/package-lock.json"), "utf8"));
+function runtimePackages(root, lockPath) {
+  const lock = JSON.parse(readFileSync(join(root, lockPath), "utf8"));
   const names = new Set();
   for (const [path, p] of Object.entries(lock.packages)) {
     if (!path || p.dev || p.devOptional) continue;
@@ -71,7 +71,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const problems = check(readFileSync(join(root, "tools/dependencies.txt"), "utf8"), {
     module: moduleCrates(root),
     server: serverModules(root),
-    pages: pagePackages(root),
+    pages: runtimePackages(root, "web/package-lock.json"),
+    tiles: runtimePackages(root, "services/tiles/package-lock.json"),
   });
   if (problems.length) {
     console.error(problems.join("\n"));

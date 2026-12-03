@@ -43,7 +43,6 @@ func main() {
 
 	mime.AddExtensionType(".wasm", "application/wasm")
 	mime.AddExtensionType(".mjs", "text/javascript")
-	mime.AddExtensionType(".pmtiles", "application/vnd.pmtiles")
 
 	ctx := context.Background()
 	inst, err := NewWasmHost(ctx, *f.wasmPath)
@@ -165,6 +164,7 @@ func main() {
 		log.Fatal("-feed-url is an export's (-export), in place of -feed: a server imports its feed")
 	}
 	s.feedURL = *f.feedURL
+	s.basemapURL = *f.basemapURL
 	if *f.exportDir != "" {
 		if err := s.export(*f.exportDir, *f.liveFeeds); err != nil {
 			log.Fatalf("export: %v", err)
@@ -293,7 +293,8 @@ type server struct {
 	geocoder  *proxy.Geocoder // nil when no geocoder is configured
 	// The GTFS URL an export names for the pages to fetch. A
 	// server imports its own feed, so it is "".
-	feedURL string
+	feedURL    string
+	basemapURL string
 
 	// proxyTimeout 0 means the relay's default.
 	rtProxy      bool
@@ -388,6 +389,12 @@ func (s *server) buildManifest() (manifest.Manifest, error) {
 	}
 	if s.geocoder != nil {
 		m.Services = map[string]manifest.Service{"geocoder": s.geocoder.Service()}
+	}
+	if s.basemapURL != "" {
+		if m.Services == nil {
+			m.Services = map[string]manifest.Service{}
+		}
+		m.Services["basemap"] = manifest.Service{URL: s.basemapURL}
 	}
 	if s.attachments != nil {
 		if m.Services == nil {

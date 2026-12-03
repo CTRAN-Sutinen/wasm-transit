@@ -8,7 +8,6 @@ package static
 import (
 	"compress/gzip"
 	"encoding/json"
-	"mime"
 	"net/http"
 	"net/url"
 	"sort"
@@ -20,22 +19,21 @@ var riderPages = map[string]struct{ map_, geolocation bool }{
 	"stop-display.html": {},
 }
 
-// ServeContent would sniff a type for the basemap archive from its first
-// bytes, and a start that looks like text would be gzipped. The archive
-// is compressed already and read by ranges.
-func init() {
-	mime.AddExtensionType(".pmtiles", "application/vnd.pmtiles")
-}
-
 func isRiderPage(name string) bool {
 	_, ok := riderPages[name]
 	return ok
 }
 
-// The remote basemap hosts (web/src/basemap.ts). A page with its own
-// basemap.pmtiles reads none of them, but it chooses at run time, so the
-// policy allows both.
-var tileOrigins = []string{"https://tiles.openfreemap.org", "https://protomaps.github.io"}
+// The basemap's hosts (web/src/basemap.ts): the deployment's tile
+// service when it names one, OpenFreeMap when it does not or when the
+// service does not answer, and the label assets' fallback host.
+func TileOrigins(tilesURL string) []string {
+	origins := []string{"https://tiles.openfreemap.org", "https://protomaps.github.io"}
+	if o := originOf(tilesURL); o != "" {
+		origins = append([]string{o}, origins...)
+	}
+	return origins
+}
 
 type header struct{ name, value string }
 
@@ -82,10 +80,10 @@ func FeedOrigins(liveFeeds []byte, feedURL string) []string {
 // The modules need 'wasm-unsafe-eval' and nothing else that evaluates
 // code. The map's worker is a blob. `connect` is the origins the page
 // fetches beyond its own.
-func contentSecurityPolicy(page string, connect []string) string {
+func contentSecurityPolicy(page string, connect, tiles []string) string {
 	sources := append([]string{"'self'"}, connect...)
 	if riderPages[page].map_ {
-		sources = append(sources, tileOrigins...)
+		sources = append(sources, tiles...)
 	}
 	return strings.Join([]string{
 		"default-src 'none'",
@@ -118,12 +116,12 @@ func baselineHeaders() []header {
 	}
 }
 
-func pageHeaders(page string, connect []string) []header {
+func pageHeaders(page string, connect, tiles []string) []header {
 	if !isRiderPage(page) {
 		return nil
 	}
 	return []header{
-		{"Content-Security-Policy", contentSecurityPolicy(page, connect)},
+		{"Content-Security-Policy", contentSecurityPolicy(page, connect, tiles)},
 		{"Permissions-Policy", permissionsPolicy(page)},
 	}
 }
@@ -132,7 +130,7 @@ const ImmutableCache = "public, max-age=31536000, immutable"
 
 // Every other file revalidates on each use, which a static host does by
 // default, so it needs no rule.
-func DeploymentRules(pages []string, connect []string) []headerRule {
+func DeploymentRules(pages, connect, tiles []string) []headerRule {
 	rules := []headerRule{
 		{"/*", baselineHeaders()},
 		{"/assets/*", []header{{"Cache-Control", ImmutableCache}}},
@@ -141,7 +139,7 @@ func DeploymentRules(pages []string, connect []string) []headerRule {
 		{"/manifest", []header{{"Content-Type", "application/json"}}},
 	}
 	for _, page := range pages {
-		if h := pageHeaders(page, connect); h != nil {
+		if h := pageHeaders(page, connect, tiles); h != nil {
 			rules = append(rules, headerRule{"/" + page, h})
 		}
 	}

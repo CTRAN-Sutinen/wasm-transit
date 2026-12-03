@@ -1,0 +1,10 @@
+{
+  "name": "transit-tiles",
+  "private": true,
+  "dependencies": {
+    "pmtiles": "4.3.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.59.1"
+  }
+}

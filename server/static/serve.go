@@ -17,12 +17,13 @@ type Static struct {
 	dist    string
 	builds  *builds.Builds
 	feedURL string
+	tilesURL string
 }
 
 // New serves the pinned build with a store, else -dist (dist). feedURL is
 // the GTFS URL the pages fetch, "" when the server imports its own feed.
-func New(st func() *store.Store, dist string, b *builds.Builds, feedURL string) *Static {
-	return &Static{store: st, dist: dist, builds: b, feedURL: feedURL}
+func New(st func() *store.Store, dist string, b *builds.Builds, feedURL, tilesURL string) *Static {
+	return &Static{store: st, dist: dist, builds: b, feedURL: feedURL, tilesURL: tilesURL}
 }
 
 // HandleStatic serves the pages with the deployment's headers.
@@ -32,7 +33,7 @@ func (st *Static) HandleStatic(w http.ResponseWriter, r *http.Request) {
 		h.Set(b.name, b.value)
 	}
 	if page := strings.TrimPrefix(path.Clean(r.URL.Path), "/"); isRiderPage(page) {
-		for _, p := range pageHeaders(page, st.connectOrigins()) {
+		for _, p := range pageHeaders(page, st.connectOrigins(), TileOrigins(st.tilesURL)) {
 			h.Set(p.name, p.value)
 		}
 	}

@@ -1,0 +1,18 @@
+# The regional tile service: Protomaps' Worker (pmtiles-worker/, at the
+# commit in pmtiles-worker/COMMIT) over a .pmtiles archive in R2. `just
+# tiles` runs it on this file with a local bucket. A deployment copies
+# it to wrangler.deploy.toml (gitignored) and sets its own bucket,
+# domain, and page origins (DEPLOYMENTS.md, "The tile service").
+name = "transit-tiles"
+main = "pmtiles-worker/cloudflare/src/index.ts"
+compatibility_date = "2024-09-02"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "transit-tiles"
+
+[vars]
+# An archive's name is dated, and the name is in every tile's URL, so a
+# tile never changes.
+CACHE_CONTROL = "public, max-age=31536000, immutable"
+ALLOWED_ORIGINS = "*"

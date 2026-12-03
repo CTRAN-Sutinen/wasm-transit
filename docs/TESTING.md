@@ -311,8 +311,12 @@ and before a release.
      over another copy. It runs build A, then B, then `POST /builds`
      back to A. The display then runs A's bytes again.
    - `web/e2e/basemap-assets.spec.mjs` pins that the map's glyphs and
-     sprites are local when installed and networked when not. It skips
-     without a local `basemap.pmtiles`.
+     sprites are local when installed and networked when not.
+   - `web/e2e/tiles.spec.mjs` pins the tile service: the Worker
+     (`services/tiles`) on `:8100` over the fixture archive
+     (`web/e2e/fixtures/basemap-fixture.pmtiles`), which the `:8083`
+     server names. A tile is `immutable` with CORS, the map draws the
+     named tiles, and it draws OpenFreeMap when the service fails.
    - `web/e2e/journal.spec.mjs` pins the page's journal: the stop
      display's calls replay through `caps-run replay` to the same
      output hashes on the page's own assembly, and `--single` names
@@ -328,9 +332,7 @@ and before a release.
      map opens, and when it frames the network.
    - `web/e2e/ride-map-load.spec.mjs` pins that the ride map opens on
      the last fix, or with none on the last network frame. It also pins
-     that the map makes no move whose tiles are thrown away, and that
-     the tile archive's header is fetched once, with no probe. That
-     spec skips without a local `basemap.pmtiles`.
+     that the map makes no move whose tiles are thrown away.
 
    Extend those specs for bus-visible changes. Capability law tests
    (migration laws, validator mutation law, the dispatch diversion

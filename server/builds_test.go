@@ -65,7 +65,7 @@ var releaseA = map[string]string{
 	"index.html":               "<p>A</p>",
 	"sw.js":                    `const BUILD = "a";`,
 	"assets/index-AAAAAAAA.js": "console.log('A')",
-	"basemap.pmtiles":          "map data",
+	"basemap-assets/glyph.pbf": "map data",
 }
 
 func TestTheDistIsCommittedAsABuildAndThePagesAreServedFromIt(t *testing.T) {
@@ -115,7 +115,7 @@ func TestTheDistIsCommittedAsABuildAndThePagesAreServedFromIt(t *testing.T) {
 	if got := manifestBuild(t, base2); got != pinned {
 		t.Fatalf("an empty -dist commits nothing: %q != %q", got, pinned)
 	}
-	if code, _, body := httpGet(t, base+"/basemap.pmtiles"); code != 200 || body != "map data" {
+	if code, _, body := httpGet(t, base+"/basemap-assets/glyph.pbf"); code != 200 || body != "map data" {
 		t.Fatalf("the basemap is served from -dist as it is: %d %q", code, body)
 	}
 }
@@ -193,7 +193,7 @@ func TestOnlyALoggedBuildIsMovedTo(t *testing.T) {
 // POST /builds?ui=<id> moves only that pointer.
 func TestEachUIsBundleIsABuildOfItsOwnAndRollsBackAlone(t *testing.T) {
 	stops, change := t.TempDir(), t.TempDir()
-	writeDist(t, stops, map[string]string{"index.html": "stops", "stops.html": "<p>stops A</p>", "sw.js": "stops A", "basemap.pmtiles": "map data"})
+	writeDist(t, stops, map[string]string{"index.html": "stops", "stops.html": "<p>stops A</p>", "sw.js": "stops A", "basemap-assets/glyph.pbf": "map data"})
 	writeDist(t, change, map[string]string{"index.html": "change", "service-change.html": "<p>change A</p>", "sw.js": "change A"})
 	dist := t.TempDir()
 	writeDist(t, dist, releaseA)

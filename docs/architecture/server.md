@@ -326,9 +326,11 @@ body or an answer only where the behavior needs it.
 - `/` serves the pages. With `-store`, the server serves the pinned
   build's files (the `build` pointer's head,
   [release-artifacts.md](release-artifacts.md)), and `-dist` (default
-  `web/dist`) for what no build holds, such as the basemap. Without
-  `-store`, it serves `-dist`. Both use `http.ServeContent`, so the
-  Range requests that PMTiles needs work.
+  `web/dist`) for what no build holds, such as the basemap's labels.
+  Without `-store`, it serves `-dist`. Both use `http.ServeContent`.
+  The map's tiles are not the server's: they come from the tile service
+  that `-basemap` names ([web.md](web.md), "The basemap is the region's
+  tile service").
   - The caching and security headers are the rules that the export
     writes as `_headers`
     ([static-deployment.md](static-deployment.md), "A host must send
@@ -338,7 +340,7 @@ body or an answer only where the behavior needs it.
   - The server gzips text and wasm types for a client that sends
     `Accept-Encoding: gzip` (`static.Gzip`). It never
     compresses a Range request, a HEAD request, or any other type: the
-    basemap archive and the `.gz` documents go out as stored. A
+    `.gz` documents go out as stored. A
     compressed answer has a weak ETag and `Vary: Accept-Encoding`.
 - `/builds`: `POST {"build": "<hash>"}` moves the `build` pointer to a
   build that its log holds, as a rollback or a move forward again
@@ -379,8 +381,11 @@ body or an answer only where the behavior needs it.
     contract named before a log's boundary could move.
   - `auth` says how a page signs in ("Authentication and
     authorization").
-  - `services` lists the external services that the server proxies
-    (for example `services.geocoder: {path, query}` with `-geocoder`).
+  - `services` lists the external services that the deployment offers:
+    one that the server proxies by its path
+    (`services.geocoder: {path, query}` with `-geocoder`), and one on
+    its own origin by its URL (`services.basemap: {url}` with
+    `-basemap`, the tile service's TileJSON).
 
   The server serves it `no-cache` with an ETag that names what it pins.
   The ETag is the store's manifest head. Without the store, it is a

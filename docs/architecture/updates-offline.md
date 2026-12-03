@@ -132,7 +132,8 @@ They share one lifecycle:
 
   The worker reads every path relative to its scope. So a bundle served
   under a prefix caches as one at the root. The map's tiles
-  (`basemap.pmtiles`, range requests) are not cached.
+  come from the tile service's own origin, so the worker does not
+  cache them. The browser's HTTP cache keeps each one (`immutable`).
 
 The e2e runs every other spec with service workers blocked, because
 `page.route` never sees what a worker answers. `e2e/deploy-builds.spec.mjs` allows

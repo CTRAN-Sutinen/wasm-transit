@@ -118,8 +118,10 @@ type Auth struct {
 	Scope    string `json:"scope"`
 }
 
+// A service on this origin has a Path. One on its own origin has a URL.
 type Service struct {
-	Path  string                    `json:"path"`
+	Path  string                    `json:"path,omitempty"`
+	URL   string                    `json:"url,omitempty"`
 	Query map[string]map[string]any `json:"query,omitempty"`
 }
 

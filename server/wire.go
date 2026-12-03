@@ -123,7 +123,7 @@ func (s *server) workOrderRoutes() *workorders.Orders {
 }
 
 func (s *server) static() *static.Static {
-	return static.New(func() *store.Store { return s.store }, s.dist, s.builds(), s.feedURL)
+	return static.New(func() *store.Store { return s.store }, s.dist, s.builds(), s.feedURL, s.basemapURL)
 }
 
 // manifest serves /manifest at first use. A release that landed in -dist

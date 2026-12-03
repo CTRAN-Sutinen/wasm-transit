@@ -25,5 +25,5 @@ func (s *server) export(dir, liveFeeds string) error {
 	if err != nil {
 		return err
 	}
-	return static.Export(dir, s.dist, liveFeeds, s.feedURL, body, docs)
+	return static.Export(dir, s.dist, liveFeeds, s.feedURL, s.basemapURL, body, docs)
 }

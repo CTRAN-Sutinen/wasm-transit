@@ -45,8 +45,8 @@ touches.
   hosts (docs/FORMATS.md, "Builds"). The server serves the pages from
   the head, and the manifest pins it (`build_hash`). The server re-checks
   `-dist`'s listing at most every 2 s, and commits a changed tree when
-  its build is new to the log. The basemap (`basemap.pmtiles`,
-  `basemap-assets/`) is map data and stays with `-dist`. The log holds
+  its build is new to the log. The basemap's labels
+  (`basemap-assets/`) are map data and stay with `-dist`. The log holds
   every build the store ever served, whole, and GC keeps a logged
   build's files.
 - **Rolling code back is a pointer move.** `POST /builds` moves the
@@ -120,8 +120,8 @@ at `/` with the picker is the development setup.
   address the deployment by relative paths (`manifest`, `blobs/<hash>`,
   `edits`, `stops`, and the rest). The UI's host (a load balancer, a
   reverse proxy, or an edge worker) serves the UI's bundle and forwards
-  every path of the HTTP contract but the static files, and the basemap
-  (`basemap.pmtiles`, `basemap-assets/`). So the page is same-origin
+  every path of the HTTP contract but the static files, and the
+  basemap's labels (`basemap-assets/`). So the page is same-origin
   with its data, the pages do not change, and the server answers no
   cross-origin request. `DEPLOYMENTS-SERVER.md` gives the rules.
 - **Each UI's builds are in the store.** `-ui-dist <id>=<dir>` names a
@@ -129,7 +129,7 @@ at `/` with the picker is the development setup.
   pointer `build.<id>` the same way it commits `-dist` to `build`: a
   build document, every file a blob, and a new record only when the
   log does not hold the build. A UI's build holds no server modules and
-  no basemap. GC and verify keep every logged build's files, on any
+  no basemap labels. GC and verify keep every logged build's files, on any
   pointer.
 - **The deploy tool.** `just ui-deploy <server> <id> <out> [build]`
   (`tools/ui-deploy.mjs`) writes the head of `build.<id>`, or a build its

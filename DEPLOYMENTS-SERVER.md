@@ -186,6 +186,7 @@ The options you are most likely to use:
 | `-streets` | Where the street map file is, in the same forms. Turns on walking directions. |
 | `-publisher` | The agency's name, shown as the source of the schedule. |
 | `-geocoder` | The address of a Pelias geocoder. Turns on address search. |
+| `-basemap` | The address of the map's tile service (its `.json` address, from `just tiles-deploy`; [DEPLOYMENTS.md](DEPLOYMENTS.md), "The map's tile service"). Without it, the map uses OpenFreeMap. |
 | `-oidc-…`, `-policy` | Sign-in ([section 6](#6-turn-on-sign-in)). |
 | `-drain` | How long to wait before stopping ([section 7](#7-run-it-behind-a-load-balancer)). The default is 5 seconds. |
 
@@ -515,14 +516,14 @@ the first list must match exactly, because `/stops` is data and
   `/plans`, `/plans/retire`, `/stops`, `/stop-requests`,
   `/stop-requests/work-order`, `/service-alerts`, `/alert-templates`,
   `/attachments`, `/builds`,
-  `/permissions`, `/healthz`, `/readyz`, `/basemap.pmtiles`;
+  `/permissions`, `/healthz`, `/readyz`;
 - everything under: `/blobs/`, `/pointers/`, `/logs/`, `/attachments/`,
   `/geocode/`, `/basemap-assets/`.
 
 With nginx, where `transit-server` is the server's upstream:
 
 ```
-location ~ ^/(manifest|edits|feed|network|network/document|network/boundary|streets|walks|plans|plans/retire|stops|stop-requests|stop-requests/work-order|service-alerts|alert-templates|attachments|builds|permissions|healthz|readyz|basemap\.pmtiles)$ {
+location ~ ^/(manifest|edits|feed|network|network/document|network/boundary|streets|walks|plans|plans/retire|stops|stop-requests|stop-requests/work-order|service-alerts|alert-templates|attachments|builds|permissions|healthz|readyz)$ {
     proxy_pass http://transit-server;
 }
 location ~ ^/(blobs|pointers|logs|attachments|geocode|basemap-assets)/ {
@@ -537,7 +538,7 @@ With a Cloudflare Worker that has the app's files as its static
 assets (`ASSETS`) and the server's address in `SERVER`:
 
 ```js
-const exact = new Set(["/manifest", "/edits", "/feed", "/network", "/network/document", "/network/boundary", "/streets", "/walks", "/plans", "/plans/retire", "/stops", "/stop-requests", "/stop-requests/work-order", "/service-alerts", "/alert-templates", "/attachments", "/builds", "/permissions", "/healthz", "/readyz", "/basemap.pmtiles"]);
+const exact = new Set(["/manifest", "/edits", "/feed", "/network", "/network/document", "/network/boundary", "/streets", "/walks", "/plans", "/plans/retire", "/stops", "/stop-requests", "/stop-requests/work-order", "/service-alerts", "/alert-templates", "/attachments", "/builds", "/permissions", "/healthz", "/readyz"]);
 const under = ["/blobs/", "/pointers/", "/logs/", "/attachments/", "/geocode/", "/basemap-assets/"];
 export default {
   fetch(request, env) {

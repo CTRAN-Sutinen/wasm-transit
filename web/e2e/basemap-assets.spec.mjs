@@ -1,19 +1,12 @@
 // The basemap style reads glyphs and sprites from `basemap-assets/` when
 // `just basemap-assets` installed them, else from protomaps.github.io.
-// The spec stubs the assets and skips without a local basemap.pmtiles.
+// The spec stubs the assets. The :8083 server names the tile service, so
+// the map draws the basemap's own style.
 
 import { test, expect } from "@playwright/test";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import fs from "node:fs";
-
-const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-test.skip(
-  !fs.existsSync(path.join(webDir, "public/basemap.pmtiles")),
-  "no local basemap.pmtiles (just basemap)",
-);
 
 test.use({
+  baseURL: "http://127.0.0.1:8083",
   geolocation: { latitude: 45.515, longitude: -73.515 },
   permissions: ["geolocation"],
 });

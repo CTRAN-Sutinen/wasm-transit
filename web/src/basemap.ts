@@ -3,8 +3,8 @@ import { startView, type Bounds, type Point, type View } from "./viewport";
 // MapLibre derives its worker URL from import.meta.url, which does not
 // exist in a bundled app. Point it at the worker file that Vite emits.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { PMTiles, Protocol } from "pmtiles";
 import { layers as basemapLayers, namedFlavor } from "@protomaps/basemaps";
+import { readManifest } from "./core/engine";
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -23,39 +23,43 @@ async function served(url: string): Promise<boolean> {
     .catch(() => false);
 }
 
-// The header read is the probe: a missing file, a dev server's index
-// page, and a server that ignores Range all fail it. The same PMTiles
-// instance serves every tile after, so the header and the directories
-// are fetched once.
-async function openArchive(): Promise<Bounds | null> {
+type Tiles = { bounds: Bounds; tiles: string; minzoom: number; maxzoom: number };
+
+// The deployment's tile service (services/tiles) is the TileJSON that
+// the manifest names. The tile URLs are derived from the TileJSON's own
+// URL, not read from it: the Worker writes https://<host>/ there, which
+// is wrong for a service on a port, as `just tiles` runs it.
+async function openTiles(): Promise<Tiles | null> {
   try {
-    const archive = new PMTiles("basemap.pmtiles");
-    const h = await archive.getHeader();
-    const protocol = new Protocol();
-    protocol.add(archive);
-    maplibregl.addProtocol("pmtiles", protocol.tile);
+    const { manifest } = await readManifest();
+    const named = manifest.services?.basemap?.url;
+    if (!named) return null;
+    const url = new URL(named, document.baseURI).href;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const t = await resp.json();
+    const [minLon, minLat, maxLon, maxLat] = t.bounds;
     return {
-      minLon: h.minLon,
-      minLat: h.minLat,
-      maxLon: h.maxLon,
-      maxLat: h.maxLat,
+      bounds: { minLon, minLat, maxLon, maxLat },
+      tiles: url.replace(/\.json$/, "/{z}/{x}/{y}.mvt"),
+      minzoom: t.minzoom,
+      maxzoom: t.maxzoom,
     };
   } catch (e) {
-    console.info("no local pmtiles basemap, using OpenFreeMap:", e);
+    console.info("no tile service, using OpenFreeMap:", e);
     return null;
   }
 }
 
-// Asked once. Every map view on the page shares the answer and the
-// protocol.
-let probed: Promise<{ archive: Bounds | null; assets: string }> | null = null;
+// Asked once. Every map view on the page shares the answer.
+let probed: Promise<{ tiles: Tiles | null; assets: string }> | null = null;
 
 function probe() {
   probed ??= Promise.all([
-    openArchive(),
+    openTiles(),
     served(`${LOCAL_ASSETS}/sprites/v4/light.json`),
-  ]).then(([archive, hasAssets]) => ({
-    archive,
+  ]).then(([tiles, hasAssets]) => ({
+    tiles,
     assets: hasAssets
       ? new URL(LOCAL_ASSETS, document.baseURI).href
       : REMOTE_ASSETS,
@@ -63,8 +67,8 @@ function probe() {
   return probed;
 }
 
-// Prefers basemap.pmtiles served next to the app (tiles exist only inside
-// its bounds), else OpenFreeMap. Glyphs and sprites come from
+// Prefers the deployment's tile service (tiles exist only inside its
+// bounds), else OpenFreeMap. Glyphs and sprites come from
 // `basemap-assets/` when it is installed (probed, never configured),
 // else from the Protomaps host.
 // `near` and `framed` feed `startView`, so the map does not fetch tiles
@@ -73,9 +77,9 @@ export async function pickStyle(
   near: Point | null = null,
   framed: View | null = null,
 ): Promise<{ style: any; initialView: View }> {
-  const { archive, assets } = await probe();
-  const initialView = startView(archive, near, framed);
-  if (archive) {
+  const { tiles, assets } = await probe();
+  const initialView = startView(tiles?.bounds ?? null, near, framed);
+  if (tiles) {
     return {
       style: {
         version: 8,
@@ -84,7 +88,15 @@ export async function pickStyle(
         sources: {
           protomaps: {
             type: "vector",
-            url: "pmtiles://basemap.pmtiles",
+            tiles: [tiles.tiles],
+            bounds: [
+              tiles.bounds.minLon,
+              tiles.bounds.minLat,
+              tiles.bounds.maxLon,
+              tiles.bounds.maxLat,
+            ],
+            minzoom: tiles.minzoom,
+            maxzoom: tiles.maxzoom,
             attribution: "Protomaps © OpenStreetMap contributors",
           },
         },

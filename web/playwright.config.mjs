@@ -14,6 +14,8 @@ const staticFetchRoot = path.join(os.tmpdir(), "transit-e2e-static-fetch");
 const uiOriginsRoot = path.join(os.tmpdir(), "transit-e2e-ui-origins");
 const offlineDist = path.join(os.tmpdir(), "transit-e2e-offline");
 const moveDist = path.join(os.tmpdir(), "transit-e2e-move");
+// The tile service's local bucket, loaded with the fixture archive.
+const tilesState = path.join(os.tmpdir(), "transit-e2e-tiles");
 
 // Each server has its own port, never reused, because a shared server
 // carries a live edit document and the suite must be hermetic. The :8084
@@ -33,6 +35,16 @@ export default defineConfig({
     serviceWorkers: "block",
   },
   webServer: [
+    // The tile service (services/tiles) that the :8083 server names: the
+    // Worker a deployment runs, over the fixture archive.
+    {
+      command: `bash -c 'rm -rf "${tilesState}" && export WRANGLER_SEND_METRICS=false && npx wrangler r2 object put transit-tiles/basemap.pmtiles --file ../../web/e2e/fixtures/basemap-fixture.pmtiles --local --persist-to "${tilesState}" && exec npx wrangler dev --ip 127.0.0.1 --port 8100 --persist-to "${tilesState}"'`,
+      cwd: "../services/tiles",
+      url: "http://127.0.0.1:8100/basemap.json",
+      reuseExistingServer: false,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
     {
       command: "go run . -addr 127.0.0.1:8081",
       cwd: "../server",
@@ -43,7 +55,7 @@ export default defineConfig({
     },
     {
       command:
-        "go run . -addr 127.0.0.1:8083 -feed ../web/e2e/fixtures/sample-gtfs.zip -streets ../web/e2e/fixtures/walk-streets.geojson",
+        "go run . -addr 127.0.0.1:8083 -feed ../web/e2e/fixtures/sample-gtfs.zip -streets ../web/e2e/fixtures/walk-streets.geojson -basemap http://127.0.0.1:8100/basemap.json",
       cwd: "../server",
       url: "http://127.0.0.1:8083",
       reuseExistingServer: false,

@@ -18,8 +18,11 @@ playwright-report
 # into the image at $KO_DATA_PATH)
 /server/kodata/
 
-# Basemap extract — regenerate with `just basemap` (~94 MB at z15)
-web/public/basemap.pmtiles
+# The tile service: the extract (`just basemap`, ~94 MB at z15), the
+# local bucket that `just tiles` loads, and a deployment's own config
+services/tiles/data/
+services/tiles/.wrangler/
+services/tiles/wrangler.deploy.toml
 # Basemap glyphs and sprites — fetch with `just basemap-assets` (~14 MB)
 web/public/basemap-assets/
 

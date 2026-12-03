@@ -30,7 +30,7 @@ const input = {
 // It holds only that page and what it runs: the capability
 // manifest, its linked assembly, each of its capabilities alone (the
 // fallback when the assembly does not load, D-88), live-feeds.json, the
-// schemas, and the basemap files only when the page imports
+// schemas, and the basemap's labels only when the page imports
 // src/basemap.ts. Without UI the build is every page, as the sync server
 // serves it.
 const only = process.env.UI || null;
@@ -91,7 +91,6 @@ function oneUi(id) {
       copy("live-feeds.json");
       copy("schemas");
       if (drawsMap) {
-        copy("basemap.pmtiles");
         copy("basemap-assets");
       }
       fs.writeFileSync(

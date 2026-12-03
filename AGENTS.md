@@ -119,6 +119,8 @@ crates/fixtures    the worked examples' fixtures. No module links it.
 assemblies/        generated: the module crates that `just caps` builds
 server/            the Go and wazero host
 web/               the Svelte 5 and Vite frontend: one page for each generated UI
+services/          the regional services that every UI shares: tiles/, the
+                   basemap's tile Worker
 tools/             the agent runner, the UI tools, and the docs site
 qa/, LRP/          the standing QA tests and the long range plan's QA sessions
 ```

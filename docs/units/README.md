@@ -60,6 +60,12 @@ work; a group is only a way to find them.
 | [perf-harness.md](perf-harness.md) | `just perf`: compare runs, fail on runaway use, every UI and the server measured; the server's memory tuned |
 | [web-conformance.md](web-conformance.md) | the generated UIs held to WCAG 2.2 AA and current web practice: the stops and service-change pages under the gate, route text color, a screen reader by hand |
 
+### The regional services
+
+| unit | what it is |
+|---|---|
+| [regional-geocoder.md](regional-geocoder.md) | a SQLite index of the region in D1 behind one Worker on its own hostname; Pelias and the `/geocode` proxy come out |
+
 ### The agency's record
 
 | unit | what it is |

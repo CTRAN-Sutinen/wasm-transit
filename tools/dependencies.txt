@@ -57,7 +57,6 @@ golang.org/x/sys                    via wazero
 # The npm packages the pages ship at run time: web/package-lock.json
 # without the dev packages.
 maplibre-gl                         the map
-pmtiles                             the basemap's tiles, read from one file with no tile server
 @protomaps/basemaps                 the basemap's style
 @fontsource-variable/source-sans-3  the agency's face, bundled so an offline or exported page keeps it
 @mapbox/jsonlint-lines-primitives   via maplibre-gl
@@ -84,4 +83,9 @@ quickselect                         via maplibre-gl
 require-from-string                 via maplibre-gl
 resolve-protobuf-schema             via maplibre-gl
 tinyqueue                           via maplibre-gl
+
+[tiles]
+# The npm packages the tile service's Worker ships at run time:
+# services/tiles/package-lock.json without the dev packages.
+pmtiles                             reads the region's archive in R2 and answers each tile
 fflate                              via pmtiles

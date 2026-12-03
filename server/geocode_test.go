@@ -91,6 +91,14 @@ func TestGeocodeProxy(t *testing.T) {
 	}
 
 	s.geocoder = nil
+	s.basemapURL = "https://tiles.agency.test/basemap-20261202.json"
+	_, body = get("/manifest")
+	m = manifest.Manifest{}
+	json.Unmarshal([]byte(body), &m)
+	if b := m.Services["basemap"]; b.URL != s.basemapURL || b.Path != "" || len(m.Services) != 1 {
+		t.Fatalf("the tile service is named by its URL: %+v", m.Services)
+	}
+	s.basemapURL = ""
 	if code, _ := get("/geocode/reverse?point.lat=45.6&point.lon=-122.5"); code != 404 {
 		t.Fatalf("unconfigured: %d", code)
 	}

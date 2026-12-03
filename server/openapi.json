@@ -6873,6 +6873,18 @@
           "path"
         ]
       },
+      "RemoteService": {
+        "type": "object",
+        "description": "An external service on its own origin.",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
       "ManifestAuth": {
         "type": "object",
         "description": "How a page signs in.",
@@ -7004,6 +7016,10 @@
             "properties": {
               "geocoder": {
                 "$ref": "#/components/schemas/Service"
+              },
+              "basemap": {
+                "$ref": "#/components/schemas/RemoteService",
+                "description": "The regional tile service's TileJSON URL (-basemap)."
               },
               "attachments": {
                 "$ref": "#/components/schemas/Service"

@@ -436,12 +436,12 @@ schema-lock:
 # name, or every spec when none is given:
 #   just e2e e2e/ui-stops.spec.mjs
 #   just e2e e2e/ui-service-change.spec.mjs -g "a published pick"
-e2e *args: _fresh
+e2e *args: _fresh _tiles-deps
     cd web && npx playwright test {{ args }}
 
 # Every spec over the release modules, after `build-release`. Run it
 # when a unit is done, and before a release.
-e2e-release: (_fresh "release")
+e2e-release: (_fresh "release") _tiles-deps
     cd web && npx playwright test
 
 # Build, then both runners: the check before a change is called done.
@@ -550,7 +550,8 @@ build-ui ui: caps types
 # to any static host; never delete blobs an earlier upload wrote (an
 # open page pinned to the old manifest still reads them). LIVE_FEEDS
 # names the deployment's own live-feeds.json (the agency's feeds, no
-# proxy), replacing the dev copy. The rider UIs (ride-now,
+# proxy), replacing the dev copy. BASEMAP names the tile service's
+# TileJSON (`just tiles-deploy`). The rider UIs (ride-now,
 # stop-display) are the ones that run without a server.
 #
 #   just export ride-now out/ path/to/gtfs.zip [roads.geojson ["Publisher"]]
@@ -567,6 +568,7 @@ export ui out feed streets="" publisher="": (build-ui ui)
     if [ -n "$streets" ]; then args+=(-streets "$streets"); fi
     if [ -n "{{ publisher }}" ]; then args+=(-publisher "{{ publisher }}"); fi
     if [ -n "$live" ]; then args+=(-live-feeds "$live"); fi
+    if [ -n "${BASEMAP:-}" ]; then args+=(-basemap "$BASEMAP"); fi
     exec go run . "${args[@]}"
 
 # One UI as a static deployment that follows the agency's GTFS URL:
@@ -590,6 +592,7 @@ export-feed-url ui out url streets="" publisher="": (build-ui ui)
     if [ -n "$streets" ]; then args+=(-streets "$streets"); fi
     if [ -n "{{ publisher }}" ]; then args+=(-publisher "{{ publisher }}"); fi
     if [ -n "$live" ]; then args+=(-live-feeds "$live"); fi
+    if [ -n "${BASEMAP:-}" ]; then args+=(-basemap "$BASEMAP"); fi
     exec go run . "${args[@]}"
 
 # The sync store's offline tools (server/cmd/store; only verify runs a module):
@@ -763,14 +766,59 @@ qa feed="": _fresh
 # basemap
 # ---------------------------------------------------------------
 
-# Extract a regional basemap from the Protomaps daily planet build
-# (needs the pmtiles CLI; ~94 MB for a metro area at z15).
+# Extract the region's basemap from the Protomaps daily planet build
+# into services/tiles/data/basemap.pmtiles (gitignored; needs the
+# pmtiles CLI; ~94 MB for a metro area at z15). `just tiles` serves it.
 #
 #   just basemap "-123.20,45.25,-122.10,45.95"
-# just basemap "-123.20,45.25,-122.10,45.95" 14
+#   just basemap "-123.20,45.25,-122.10,45.95" 14
 basemap bbox maxzoom="15":
+    mkdir -p services/tiles/data
     pmtiles extract "https://build.protomaps.com/$(date +%Y%m%d).pmtiles" \
-        web/public/basemap.pmtiles --bbox={{ bbox }} --maxzoom={{ maxzoom }}
+        services/tiles/data/basemap.pmtiles --bbox={{ bbox }} --maxzoom={{ maxzoom }}
+
+# The regional tile service on this machine: the Worker that a
+# deployment runs (services/tiles/), under wrangler dev, over a local
+# R2 bucket (services/tiles/.wrangler/, gitignored) loaded from ARCHIVE.
+# It needs no Cloudflare account and no network. Its TileJSON is
+# http://127.0.0.1:PORT/basemap.json, which server/dev.toml names.
+#
+#   just tiles
+#   just tiles web/e2e/fixtures/basemap-fixture.pmtiles 8100
+tiles archive="services/tiles/data/basemap.pmtiles" port="8787": _tiles-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    archive="$(realpath -m "{{ archive }}")"
+    [ -f "$archive" ] || { echo "tiles: no $archive (just basemap \"<bbox>\")"; exit 1; }
+    cd services/tiles
+    export WRANGLER_SEND_METRICS=false
+    npx wrangler r2 object put transit-tiles/basemap.pmtiles --file "$archive" --local
+    exec npx wrangler dev --ip 127.0.0.1 --port {{ port }}
+
+# Deploy the tile service: upload services/tiles/data/basemap.pmtiles to
+# the deployment's bucket as basemap-YYYYMMDD.pmtiles (the extract's
+# date), then deploy the Worker. CONFIG is the deployment's copy of
+# services/tiles/wrangler.toml, kept beside it (DEPLOYMENTS.md, "The tile
+# service"). Each deployment then names the new TileJSON (-basemap); the
+# old archive stays, so a rollback is the old name.
+#
+#   just tiles-deploy
+tiles-deploy config="services/tiles/wrangler.deploy.toml": _tiles-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config="$(realpath "{{ config }}")"
+    archive="$PWD/services/tiles/data/basemap.pmtiles"
+    name="basemap-$(date -r "$archive" +%Y%m%d)"
+    bucket=$(sed -n 's/^bucket_name *= *"\(.*\)"/\1/p' "$config" | head -1)
+    cd services/tiles
+    npx wrangler r2 object put "$bucket/$name.pmtiles" --file "$archive" --remote -c "$config"
+    npx wrangler deploy -c "$config"
+    echo "tiles: each deployment's basemap setting names https://<the Worker's domain>/$name.json"
+
+# The Worker's packages (services/tiles/package-lock.json), installed
+# when the lock is newer than the install.
+_tiles-deps:
+    cd services/tiles && { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund; }
 
 # Fetch the basemap's glyphs (fonts) and sprites (icons) once into
 # web/public/basemap-assets/ (gitignored, ~14 MB: protomaps/basemaps-assets

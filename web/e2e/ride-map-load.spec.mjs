@@ -1,14 +1,9 @@
 // The ride map opens on the view the rider ends on, so the camera makes no
-// move whose tiles are thrown away, and it asks for its tile archive once
-// (src/viewport.ts, src/basemap.ts). The first three tests run on the fallback
-// style. The archive test needs the local basemap.pmtiles and skips without it.
+// move whose tiles are thrown away (src/viewport.ts, src/basemap.ts). The tests run on the fallback style;
+// e2e/tiles.spec.mjs pins the tile service.
 
 import { test, expect } from "@playwright/test";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import fs from "node:fs";
 
-const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Main Station. The center of stops A..C is about 1.4 km away.
 const fix = { latitude: 45.515, longitude: -73.515 };
 const near = (a, b) => Math.abs(a - b) < 0.002;
@@ -33,7 +28,7 @@ async function quiet(page) {
 
 /// OpenFreeMap's style is empty here, so the map loads offline.
 async function fallbackStyle(page) {
-  await page.route("**/basemap.pmtiles", (route) =>
+  await page.route("http://127.0.0.1:8100/**", (route) =>
     route.fulfill({ status: 404 }),
   );
   await page.route("https://tiles.openfreemap.org/**", (route) =>
@@ -192,31 +187,5 @@ test.describe("no location shared", () => {
 
     expect(moves).toHaveLength(1);
     expect(moves[0].zoom).toBeLessThan(15);
-  });
-});
-
-test.describe("the tile archive", () => {
-  test.skip(
-    !fs.existsSync(path.join(webDir, "public/basemap.pmtiles")),
-    "no local basemap.pmtiles (just basemap)",
-  );
-
-  test("its header is fetched once, with no probe before it", async ({
-    page,
-  }) => {
-    await quiet(page);
-    const asked = [];
-    page.on("request", (r) => {
-      if (new URL(r.url()).pathname.endsWith("/basemap.pmtiles"))
-        asked.push(`${r.method()} ${r.headers()["range"] ?? ""}`.trim());
-    });
-    await page.goto("/ride-now.html");
-    await page.waitForFunction(() => window.__map?.loaded());
-
-    expect(asked.filter((a) => a.startsWith("HEAD"))).toEqual([]);
-    expect(
-      asked.filter((a) => a === "GET bytes=0-16383"),
-      "the archive's header",
-    ).toHaveLength(1);
   });
 });

@@ -9,7 +9,7 @@ others and how it differs.
 
 Every page lives at the bundle's root, and every fetch is relative, so a
 bundle serves from any path. The relative fetches are the built assets
-(Vite's `base: "./"`), `caps/manifest.json`, `basemap.pmtiles`, and the
+(Vite's `base: "./"`), `caps/manifest.json`, and the
 deployment's `manifest` and `blobs/`.
 
 ## Parity
@@ -97,10 +97,10 @@ File ownership:
   forward, the set as stored is kept first in the document store
   (`plan_set`). The host never sniffs a shape.
 - `src/basemap.ts` is the basemap choice that every map view shares
-  (local pmtiles, else OpenFreeMap), and the MapLibre worker wiring. It
-  reads the archive's header once, with the one `PMTiles` instance that
-  then serves every tile, so the page makes no separate probe request.
-  The local style uses the glyphs and sprites in `basemap-assets/` when
+  (the deployment's tile service, else OpenFreeMap), and the MapLibre
+  worker wiring. It reads the TileJSON that the manifest names
+  (`services.basemap`) once, for the tiles' bounds and zooms. The
+  basemap style uses the glyphs and sprites in `basemap-assets/` when
   `just basemap-assets` installed them. The code probes for them and
   never configures them. Otherwise the style uses protomaps.github.io.
   `pickStyle(near)` returns the view that the map opens on. Each map
@@ -508,3 +508,10 @@ with the user, after you read **Because**.
 - **Because:** a stop display that loses its uplink would otherwise lose every map label. Installs are the user's job, so the repo does not vendor them.
 - **Rejected:** vendoring the assets into the repo; keeping the network fetch as a known offline limit.
 - **Pinned:** `web/e2e/basemap-assets.spec.mjs`.
+
+### The basemap is the region's tile service (`services/tiles`, `services.basemap`)
+- **Holds:** the tiles come from one service for the region, on its own origin, shared by every UI and both deployment shapes: Protomaps' Worker (vendored in `services/tiles/pmtiles-worker/` at a pinned commit) over a `.pmtiles` archive in R2. Each tile has its own URL (`/<archive>/{z}/{x}/{y}.mvt`), and the archive's name is dated, so each tile is served `immutable`. The manifest names the TileJSON (`-basemap`), the map page's policy admits its origin, and the map draws OpenFreeMap when no service is named or it does not answer. `just tiles` runs the same Worker locally under `wrangler dev`, over a local bucket.
+- **Because:** an archive read by Range requests caches poorly in a browser, and at about 90 MiB it is over Cloudflare's 25 MiB asset limit, so a static deployment drew OpenFreeMap. A Worker bound into one UI's deploy would meter every UI's tile requests against that UI, and would tie the tiles' updates to it.
+- **Cost accepted:** each tile a browser has not cached is a metered Worker request. A new archive is a new name in each deployment's settings.
+- **Rejected:** the archive served beside the pages by the Go server or a static host; R2 read by Range with no Worker; tiles unpacked into R2 as one object each; `pmtiles serve` for local runs (it is not the code that production runs, and sets neither the cache header nor the allowed origins).
+- **Pinned:** `web/e2e/tiles.spec.mjs`, `web/e2e/headers.spec.mjs` (the policy admits the service), `server/headers_test.go` (`TestThePolicyNamesTheTileService`), `server/geocode_test.go` (the manifest names the service by its URL).

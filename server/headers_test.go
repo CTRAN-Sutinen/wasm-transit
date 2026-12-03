@@ -28,7 +28,6 @@ func headersServer(t *testing.T) *server {
 		"assets/main-AbCd1234.css": strings.Repeat("a{color:red}\n", 400),
 		"caps/board-" + strings.Repeat("ab", 32) + ".wasm": "\x00asm" + strings.Repeat("\x01\x02\x03", 2000),
 		"caps/manifest.json": `{"kernel":1}`,
-		"basemap.pmtiles":    strings.Repeat("tiles", 2000),
 		"live-feeds.json":    `{"proxy":"/rt","trips":"http://feeds.example.test/tu","alerts":"https://alerts.example.test:8443/a"}`,
 	} {
 		p := filepath.Join(dist, name)
@@ -85,9 +84,6 @@ func TestStaticCompression(t *testing.T) {
 	}
 
 	// A range is a range of the stored bytes.
-	if w := staticGet(s, "/basemap.pmtiles", gz); w.Header().Get("Content-Encoding") != "" {
-		t.Errorf("basemap.pmtiles: Content-Encoding %q", w.Header().Get("Content-Encoding"))
-	}
 	w = staticGet(s, "/assets/main-AbCd1234.js", map[string]string{"Accept-Encoding": "gzip", "Range": "bytes=0-9"})
 	if w.Code != http.StatusPartialContent || w.Header().Get("Content-Encoding") != "" || w.Body.String() != "console.lo" {
 		t.Errorf("range: %d, Content-Encoding %q, body %q", w.Code, w.Header().Get("Content-Encoding"), w.Body.String())
@@ -242,9 +238,26 @@ func TestExportWritesTheHeadersFile(t *testing.T) {
 
 // A serverless deployment's policy names the agency's GTFS URL host.
 func TestExportHeadersNameTheFeedURL(t *testing.T) {
-	rules := static.DeploymentRules([]string{"stop-display.html"}, static.FeedOrigins(nil, "https://gtfs.agency.test/feed.zip"))
+	rules := static.DeploymentRules([]string{"stop-display.html"}, static.FeedOrigins(nil, "https://gtfs.agency.test/feed.zip"), static.TileOrigins(""))
 	text := static.RenderHeadersFile(rules)
 	if !strings.Contains(text, "connect-src 'self' https://gtfs.agency.test;") {
 		t.Errorf("the policy does not name the feed URL's origin:\n%s", text)
+	}
+}
+
+// The map page reads the deployment's tile service (-basemap) at its own
+// origin. A page with no map reads no tiles.
+func TestThePolicyNamesTheTileService(t *testing.T) {
+	s := headersServer(t)
+	s.basemapURL = "https://tiles.agency.test/basemap-20261202.json"
+	if csp := staticGet(s, "/ride-now.html", nil).Header().Get("Content-Security-Policy"); !strings.Contains(csp, "https://tiles.agency.test ") {
+		t.Errorf("ride-now.html CSP lacks the tile service:\n%s", csp)
+	}
+	if csp := staticGet(s, "/stop-display.html", nil).Header().Get("Content-Security-Policy"); strings.Contains(csp, "tiles.agency.test") {
+		t.Errorf("stop-display.html CSP names the tile service:\n%s", csp)
+	}
+	rules := static.DeploymentRules([]string{"ride-now.html"}, nil, static.TileOrigins(s.basemapURL))
+	if text := static.RenderHeadersFile(rules); !strings.Contains(text, "connect-src 'self' https://tiles.agency.test https://tiles.openfreemap.org") {
+		t.Errorf("the export's policy does not name the tile service:\n%s", text)
 	}
 }

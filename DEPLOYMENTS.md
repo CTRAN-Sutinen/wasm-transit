@@ -47,7 +47,6 @@ out/
   sw.js                  the service worker (offline support and updates)
   assets/                scripts and styles (file names include a hash)
   caps/                  the app's WebAssembly modules (names include a hash)
-  basemap.pmtiles        the map tiles (too large for Cloudflare: left out, below)
   basemap-assets/        map fonts and icons
   manifest               which schedule is current: a small JSON file
   blobs/sha256:<hash>    the schedule, the street network, and the walking
@@ -221,7 +220,6 @@ deploy/
   ride-now/
     wrangler.jsonc
     site/
-      .assetsignore
   stop-display/
     wrangler.jsonc
     site/
@@ -254,19 +252,12 @@ deploy/
 subdomain>.workers.dev`. There is no Worker script: the files are
 served as they are.
 
-**`deploy/ride-now/site/.assetsignore`**, the files never uploaded:
-
-```
-basemap.pmtiles
-```
-
-The map tile archive is about 90 MiB, over Cloudflare's 25 MiB limit
-per file, and the upload fails with `Asset too large` if it is
-included. Without it, the map loads its tiles from
+The map's tiles are not in the folder. They come from the map's tile
+service, which every app shares ([The map's tile service](#the-maps-tile-service-once-per-region)).
+Without it, the map loads its tiles from
 [OpenFreeMap](https://openfreemap.org), a free public tile service with
-no key. Phones need internet access to it for the map; departures and
-trip planning do not depend on it. The stop display has no map, so it
-needs no `.assetsignore`.
+no key. Phones need internet access to the tiles for the map;
+departures and trip planning do not depend on them.
 
 **`_headers`** is a file you do not write. Each export writes it into
 its folder, with the rest of the files. It tells Cloudflare which files
@@ -313,6 +304,43 @@ For CI, set `CLOUDFLARE_API_TOKEN` (a token made from the "Edit
 Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID` instead of
 logging in.
 
+### The map's tile service (once per region)
+
+The map's tiles are a service of their own, on their own address,
+shared by every app. It is a Cloudflare Worker that reads one tile
+file for your region from an R2 bucket. Each map tile has its own
+address, so phones keep each tile they have loaded.
+
+1. In the Cloudflare dashboard, create an R2 bucket, for example
+   `transit-tiles`.
+2. Make the tile file: `just basemap "<west>,<south>,<east>,<north>"`
+   (your region's corners in degrees; about 94 MB for a metro area).
+   It writes `services/tiles/data/basemap.pmtiles`.
+3. Copy `services/tiles/wrangler.toml` to
+   `services/tiles/wrangler.deploy.toml` (keep it beside the first: it
+   is not saved in the repository). In the copy, set:
+   - `bucket_name` to your bucket;
+   - `ALLOWED_ORIGINS` to the addresses of your apps, separated by
+     commas, for example
+     `"https://ride.example.org,https://display.example.org"`;
+   - `PUBLIC_HOSTNAME` (under `[vars]`) to the tile service's own
+     domain, if it has one;
+   - to use your own domain, add
+     `routes = [{ pattern = "tiles.example.org", custom_domain = true }]`.
+4. Run `just tiles-deploy`. It uploads the tile file with the date in
+   its name (for example `basemap-20261202.pmtiles`), deploys the
+   Worker, and prints the address to give each app, ending in `.json`.
+5. Give each export that address: `BASEMAP=https://tiles.example.org/basemap-20261202.json just export …`.
+   A server takes it as `-basemap`.
+
+Check it: `curl -sI https://tiles.example.org/basemap-20261202.json`
+prints `200`.
+
+**A new tile file** (once or twice a year, as the streets change): run
+steps 2 and 4 again, then export each app with the new address. The
+old file stays in the bucket, so going back is an export with the old
+address.
+
 ## 5. Deploy
 
 Copy an app's export into its site folder, then deploy that app:
@@ -331,8 +359,7 @@ cd deploy/stop-display && npx wrangler deploy
 
 **Never use `rsync --delete`, and never empty `site/`**: see
 [section 8](#8-publish-a-new-schedule-or-a-new-app-version) for why.
-The `.assetsignore` you created stays in place, because an export has
-no file with that name. Each export brings its own `_headers`.
+Each export brings its own `_headers`.
 
 Before the first real deployment, `npx wrangler deploy --dry-run`
 checks the configuration and the files without uploading anything.
@@ -481,7 +508,6 @@ outside service hours, for example for ride-now:
 ```sh
 mv deploy/ride-now/site deploy/ride-now/site.old
 mkdir deploy/ride-now/site
-cp deploy/ride-now/site.old/.assetsignore deploy/ride-now/site/
 rsync -a exports/ride-now/<latest>/ deploy/ride-now/site/
 ```
 
@@ -520,10 +546,10 @@ These need the server deployment ([DEPLOYMENTS-SERVER.md](DEPLOYMENTS-SERVER.md)
 
 | Symptom | Cause and fix |
 |---|---|
-| `wrangler deploy` fails with `Asset too large` | A file is over 25 MiB. If it is `basemap.pmtiles`, `deploy/ride-now/site/.assetsignore` is missing. If it is a file under `blobs/`, the street layer is too large: export a smaller area. |
+| `wrangler deploy` fails with `Asset too large` | A file is over 25 MiB. If it is a file under `blobs/`, the street layer is too large: export a smaller area. |
 | `/ride-now.html` (or `/stop-display.html`) redirects to `/ride-now` | `html_handling` is not `"none"` in that app's `wrangler.jsonc`. |
 | Boards show only timetable times, never live predictions or bus positions | A live feed is not readable from the browser. In the browser's developer console, a CORS or mixed-content error names it. Check it with `curl -sI <feed URL>`: it must be `https://` and include `access-control-allow-origin`. The fix is on the feed's server. Also check `https://HOST/live-feeds.json` is your file, not the development copy. |
-| The map is grey, but stops and departures work | The phone cannot reach OpenFreeMap (`tiles.openfreemap.org`), for example behind a firewall. Allow it. |
+| The map is grey, but stops and departures work | The phone cannot reach the tile service, or OpenFreeMap (`tiles.openfreemap.org`) when the export names none, for example behind a firewall. Allow it. If the browser's developer console shows a CORS error for the tile service, add the app's address to `ALLOWED_ORIGINS` and run `just tiles-deploy` again. |
 | A screen keeps showing an old schedule | Check `https://HOST/manifest` names the new schedule. If it does, check that the `_headers` file in `site/` does not give `/manifest` or `/sw.js` a long cache time (only a rule added by hand would). A screen that is offline keeps its last schedule until it reconnects. |
 | Option B: the app stays empty or keeps saying it is loading | The GTFS URL is not readable from the browser. Check it with the `curl` command in [section 3](#3-build-a-deployment); it must send `access-control-allow-origin`. The developer console names the error. |
 | Option B: a new feed has not appeared | Devices check once a day. Reload the page, or restart the screen, to check now. Check `https://HOST/manifest` names the right `feed_url`. |

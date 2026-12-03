@@ -57,6 +57,12 @@ attachments = "mem://"
 # is entered by hand; stub:<name> is a stand-in that opens STUB-<request>.
 work-orders = "stub:Maintenance"
 
+# --- Basemap ------------------------------------------------------------
+
+# The regional tile service's TileJSON (`just tiles` runs it here). The
+# map draws OpenFreeMap when it does not answer.
+basemap = "http://127.0.0.1:8787/basemap.json"
+
 # --- Address search -----------------------------------------------------
 
 # A Pelias geocoder's base URL (`just geocoder` runs one on :4000):

@@ -500,6 +500,9 @@ export type DeploymentManifest = {
   walks_hash?: string;
   feed_url?: string;
   timezone?: string;
+  // A service on the page's origin has a path, and one on its own origin
+  // has a url (docs/architecture/web.md, "External services").
+  services?: Record<string, { path?: string; url?: string }>;
 };
 
 // A read answers null when the deployment keeps no document, and throws

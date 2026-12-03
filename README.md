@@ -92,17 +92,22 @@ writes the same catalog as a browsable static site (`docs-site/`).
 
 ## Basemap
 
-The map prefers `basemap.pmtiles` in `web/public/` (Vite copies it
-into the build; the server serves it with Range requests) and falls
-back to OpenFreeMap (free vector tiles, no API key).
+The map's tiles come from the region's tile service
+(`services/tiles/`): Protomaps' Worker over one `.pmtiles` archive,
+each tile at its own URL. The manifest names its TileJSON (`-basemap`),
+and the map falls back to OpenFreeMap (free vector tiles, no API key)
+when none is named or it does not answer.
 
 `just basemap "<bbox>" [maxzoom]` extracts a region from the daily
 Protomaps planet build over HTTP range requests, so the planet is
 never downloaded (needs the `pmtiles` CLI from
-github.com/protomaps/go-pmtiles; a metro area at z15 is about 94 MB):
+github.com/protomaps/go-pmtiles; a metro area at z15 is about 94 MB).
+`just tiles` then runs the same Worker on this machine, on
+http://127.0.0.1:8787, which `server/dev.toml` names:
 
 ```
 just basemap "-123.20,45.25,-122.10,45.95"
+just tiles
 ```
 
 To build a region from OpenStreetMap instead (Java 21+):
@@ -110,12 +115,11 @@ To build a region from OpenStreetMap instead (Java 21+):
 ```
 curl -LO https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
 curl -LO https://download.geofabrik.de/<your-region>-latest.osm.pbf
-java -jar planetiler.jar --osm-path=<your-region>-latest.osm.pbf --output=web/public/basemap.pmtiles
+java -jar planetiler.jar --osm-path=<your-region>-latest.osm.pbf --output=services/tiles/data/basemap.pmtiles
 ```
 
-Rebuild the frontend afterwards (`just build`). A metro extract is
-small enough to keep next to the GTFS zip, which makes the whole app
-— feed, queries, basemap — work offline.
+`just tiles-deploy` puts the archive and the Worker on Cloudflare
+(DEPLOYMENTS.md, "The map's tile service").
 
 Labels and icons need two more things the tiles do not carry: fonts
 (glyphs) and a sprite sheet. `just basemap-assets` fetches them once
