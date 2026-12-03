@@ -50,7 +50,7 @@ test("an opened policy file shows its rules and each role", async ({ page }) => 
   await page
     .getByLabel("Open policy")
     .setInputFiles(path.join(fixtures, "signin-policy.json"));
-  await expect(page.getByText("signin-policy.json")).toBeVisible();
+  await expect(page.getByText("signin-policy.json", { exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "planning" }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "planner", exact: true })).toBeVisible();
   await expect(page.getByText("No role can administer the policy")).toBeVisible();

@@ -10,7 +10,6 @@
   ],
   "ops": ["authz.put_rule", "authz.remove_rule"],
   "components": ["RuleForm", "Unavailable"],
-  "inputs": [],
   "spec": "web/e2e/ui-access.spec.mjs",
   "generated": "2026-12-02",
   "answers": {
