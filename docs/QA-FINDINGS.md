@@ -275,14 +275,14 @@ work rules, and the bid over them.
 ## Geography
 
 - **QAF-87 DATA GAP** — the geocoder answers no intersection: the
-  local Pelias (`just geocoder-build`, pelias/docker `3dfa07d5`,
-  portland-metro) answers addresses, venues, and places, but
-  "4th plain & andresen" (autocomplete) and "NE 4th Plain Blvd & NE
-  Andresen Rd" (search) answer `[]` — intersections are not
-  in its data. A rider types the corner a stop is named for.
-  Pin: `/geocode/autocomplete?text=4th plain %26 andresen` and
-  `/geocode/search?text=NE 4th Plain Blvd %26 NE Andresen Rd` →
-  no features (2026-10-29).
+  regional geocoder (`services/geocoder`, over BBBike's Portland
+  extract of 2026-11-28) answers addresses, streets, venues, and
+  towns, but "4th plain & andresen" (autocomplete) and "NE 4th Plain
+  Blvd & NE Andresen Rd" (search) answer `[]`: the index holds no
+  intersections. A rider types the corner a stop is named for.
+  Pin: `/autocomplete?text=4th plain %26 andresen` and
+  `/search?text=NE 4th Plain Blvd %26 NE Andresen Rd` → no features
+  (2026-12-02).
 - **QAF-85 DATA GAP** — C-TRAN's Trapeze roads cannot carry
   walking. The export codes every state route CFCC `A10` — I-5 and
   I-205, and also NE Fourth Plain Rd, W Mill Plain Blvd, NE 117th

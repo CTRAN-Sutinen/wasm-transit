@@ -1,3 +1,4 @@
+// Package proxy is the dev relay for the agency's realtime feeds.
 package proxy
 
 import (

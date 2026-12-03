@@ -1,7 +1,7 @@
 // DEPENDENCIES: each shipped tree's external dependencies equal
 // tools/dependencies.txt, and each entry there has a reason. The trees:
 // the module builds' crates, the server binary's Go modules, and the
-// run-time npm packages of the pages and of the tile service's Worker.
+// run-time npm packages of the pages and of the regional services' Workers.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -73,6 +73,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     server: serverModules(root),
     pages: runtimePackages(root, "web/package-lock.json"),
     tiles: runtimePackages(root, "services/tiles/package-lock.json"),
+    geocoder: runtimePackages(root, "services/geocoder/package-lock.json"),
   });
   if (problems.length) {
     console.error(problems.join("\n"));

@@ -955,7 +955,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1076,7 +1076,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1203,7 +1203,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1311,7 +1311,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1480,7 +1480,7 @@
             }
           },
           "409": {
-            "description": "A correction names an event another writer changed since (`conflict` is its id, `op` the op), or a record the write changes was changed by an entry after `read_seq` (`conflict` is its kind and id, and `overlap` names it and that entry).",
+            "description": "A correction names an event another writer changed since (`conflict` is its id, `op` the op), or a record the write changes was changed by an entry after `read_seq` (`conflict` is its kind and id, and `overlap` names it and that entry). Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1514,6 +1514,26 @@
                     "seq": {
                       "type": "integer",
                       "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -1556,7 +1576,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1677,7 +1697,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1804,7 +1824,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1857,7 +1877,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "The entries after `since`, the log's head, its gaps, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
+                  "description": "The entries after `since`, the log's head, its gaps, its seal, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
                   "properties": {
                     "log": {
                       "type": "string"
@@ -1870,6 +1890,23 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+                      "properties": {
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -1932,7 +1969,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2100,7 +2137,7 @@
             }
           },
           "409": {
-            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry.",
+            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry. Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2134,6 +2171,26 @@
                     "seq": {
                       "type": "integer",
                       "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -2176,7 +2233,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2229,7 +2286,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "The entries after `since`, the log's head, its gaps, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
+                  "description": "The entries after `since`, the log's head, its gaps, its seal, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
                   "properties": {
                     "log": {
                       "type": "string"
@@ -2242,6 +2299,23 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+                      "properties": {
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -2304,7 +2378,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2468,7 +2542,7 @@
             }
           },
           "409": {
-            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry.",
+            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry. Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2502,6 +2576,26 @@
                     "seq": {
                       "type": "integer",
                       "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
                     }
                   },
                   "required": [
@@ -2544,7 +2638,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -4497,117 +4591,6 @@
         }
       }
     },
-    "/geocode/{op}": {
-      "x-mux": "/geocode/",
-      "get": {
-        "operationId": "geocode",
-        "summary": "Ask the deployment's geocoder.",
-        "description": "The server forwards only the user's inputs for the op, adds the deployment's query policy, and relays the geocoder's status, body, and Content-Type. The handler accepts any method.",
-        "parameters": [
-          {
-            "name": "op",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "autocomplete",
-                "search",
-                "reverse"
-              ]
-            }
-          },
-          {
-            "name": "text",
-            "in": "query",
-            "required": false,
-            "description": "autocomplete and search: the text typed.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "focus.point.lat",
-            "in": "query",
-            "required": false,
-            "description": "autocomplete and search.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "focus.point.lon",
-            "in": "query",
-            "required": false,
-            "description": "autocomplete and search.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "point.lat",
-            "in": "query",
-            "required": false,
-            "description": "reverse: the point tapped.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "point.lon",
-            "in": "query",
-            "required": false,
-            "description": "reverse.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The geocoder's answer as given. Other geocoder statuses relay as they are.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The geocoder's answer (Pelias GeoJSON), not read by the server."
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No geocoder is configured, or the op is unknown.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The geocoder URL is bad.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The geocoder does not answer.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/": {
       "x-mux": "/",
       "get": {
@@ -5341,7 +5324,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -5468,7 +5451,7 @@
             }
           },
           "503": {
-            "description": "The store does not answer, or the log has a gap. Nothing was written. The response carries Retry-After when the store does not answer.",
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -5478,6 +5461,715 @@
             }
           }
         }
+      }
+    },
+    "/logs/{log}": {
+      "x-mux": "/logs/",
+      "get": {
+        "operationId": "getNotesLogMoved",
+        "summary": "Get a moved log's entries after a seq.",
+        "description": "Store mode only. A log that a move created serves as the log it continues: its entries, its head, and its documents' hashes. A sealed log's read names its seal. When sign-in is on, it needs the audit rule on its kinds' pointer.",
+        "parameters": [
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "description": "A log that a move of a log's boundary created (docs/FORMATS.md, \"The logs\"; GET /logs/<log>'s `sealed` and the manifest's `log_seqs` name it). It serves as the log it continues.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "The seq of the last entry the reader holds. Absent: from the first entry.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "The most entries to answer (at most 1000).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries, and the log's head.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The entries after `since`, the log's head, its gaps, its seal, its newest checkpoint, the entries the fold quarantined, and its documents' hashes.",
+                  "properties": {
+                    "log": {
+                      "type": "string"
+                    },
+                    "head": {
+                      "type": "integer"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+                      "properties": {
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "seq",
+                        "continues"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "log",
+                    "head",
+                    "entries"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "since is not a seq.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in is on, and the request has no valid bearer token.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in is on, and the policy (cap-authz) gives no audit rule on the notes pointer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server runs without a store (-store), or the path names no log.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to read the store or to run a module.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "writeNotesLogMoved",
+        "summary": "Write to a moved log: ops over its documents at the head, as one entry.",
+        "description": "Store mode only. A log that a move created takes its kinds' writes as the log it continues did, through the same receive op. A write to a sealed log waits (503) until the log that continues it starts.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The device's idempotency key: a resend with the same key lands once."
+                  },
+                  "ops": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "cap": {
+                          "type": "string",
+                          "enum": [
+                            "notes"
+                          ]
+                        },
+                        "op": {
+                          "type": "string"
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The op's arguments, without the document's hash."
+                        }
+                      },
+                      "required": [
+                        "cap",
+                        "op"
+                      ]
+                    }
+                  },
+                  "read_seq": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The log's seq whose documents the writer read (the manifest's log_seqs). A record the write changes that a later entry changed is a 409, and a change to another record is not."
+                  },
+                  "claimed_at_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The device's clock when the person made the write, Unix epoch milliseconds: kept in the entry's intent as a claim beside the server's stamp."
+                  },
+                  "read_seqs": {
+                    "type": "object",
+                    "description": "The seq of each other log whose documents the writer read (the manifest's log_seqs), by log name, each an integer. A reference the write adds to a record missing from those logs as of those seqs is refused, 422 with `references` (D-233). A log not named was read now."
+                  }
+                },
+                "required": [
+                  "ops"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entry's seq and the documents after it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seq": {
+                      "type": "integer"
+                    },
+                    "notes_hash": {
+                      "type": "string"
+                    },
+                    "landed": {
+                      "type": "boolean",
+                      "description": "The key landed before: no entry was written."
+                    },
+                    "references": {
+                      "$ref": "#/components/schemas/BrokenReferences"
+                    }
+                  },
+                  "required": [
+                    "seq",
+                    "notes_hash"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a write the log runs (text), or an op fails (JSON; `op` names it).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "integer"
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ModuleError"
+                    }
+                  }
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in is on, and the request has no valid bearer token.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in is on, and the policy (cap-authz) denies a write an op needs.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server runs without a store (-store).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A record the write changes was changed by an entry after `read_seq`: `conflict` is its kind and id, and `overlap` names it and that entry. Or a log that `read_seqs` names is sealed: `sealed` names it, its seal's seq, and the log that continues each kind. The page reads again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "integer"
+                    },
+                    "conflict": {
+                      "type": "string"
+                    },
+                    "overlap": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "seq"
+                      ]
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "description": "The log's head."
+                    },
+                    "sealed": {
+                      "type": "object",
+                      "properties": {
+                        "log": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer"
+                        },
+                        "continues": {
+                          "type": "object",
+                          "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+                        }
+                      },
+                      "required": [
+                        "log",
+                        "seq",
+                        "continues"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "conflict"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A document is refused; `op` names the op when one refused it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "integer"
+                    },
+                    "refusals": {},
+                    "references": {
+                      "$ref": "#/components/schemas/BrokenReferences"
+                    }
+                  },
+                  "required": [
+                    "refusals"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to read the store or to run a module.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "description": "A log that a move of a log's boundary created (docs/FORMATS.md, \"The logs\"; GET /logs/<log>'s `sealed` and the manifest's `log_seqs` name it). It serves as the log it continues.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          }
+        ]
+      }
+    },
+    "/logs/{log}/revert": {
+      "x-mux": "/logs/",
+      "post": {
+        "operationId": "revertStopsEntryMoved",
+        "summary": "Revert one entry of a log, as a new entry.",
+        "description": "Store mode only. cap-log answers the entry that writes back each record's state before entry `seq`. An entry of a sealed log is reverted in the log that continues its kinds: the answer names that log (`log`) and the sealed one (`reverts_log`), and the entry names the reverted entry by its hash. When sign-in is on, it needs the audit rule on the log's kinds' pointer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The entry to revert."
+                  }
+                },
+                "required": [
+                  "seq"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogWrite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not {\"seq\": N}.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in is on, and the request has no valid bearer token.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in is on, and the policy (cap-authz) gives no audit rule on the stops pointer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No store is configured, or the log has no entry `seq`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "cap-sync refuses the revert: a later entry changed one of its records, and the answer names it. A person decides.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to read the store or to run a module.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The log holds the published plans, which take no revert: a pick is corrected by republishing it, or retired.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "description": "A log that a move of a log's boundary created (docs/FORMATS.md, \"The logs\"; GET /logs/<log>'s `sealed` and the manifest's `log_seqs` name it). It serves as the log it continues.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          }
+        ]
+      }
+    },
+    "/logs/{log}/close-gap": {
+      "x-mux": "/logs/",
+      "post": {
+        "operationId": "closeStopsGapMoved",
+        "summary": "Close a gap in a log with an entry that names the cause.",
+        "description": "Store mode only. A missing entry below the head stops writes to the log. This writes an entry with no changes at the missing seq, with the cause as its note. A sealed log takes none (503). When sign-in is on, it needs the audit rule on the log's kinds' pointer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The missing entry."
+                  },
+                  "cause": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Why the entry is missing."
+                  }
+                },
+                "required": [
+                  "seq",
+                  "cause"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entry that closes the gap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogWrite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not {\"seq\": N, \"cause\": \"…\"}.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in is on, and the request has no valid bearer token.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in is on, and the policy (cap-authz) gives no audit rule on the stops pointer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No store is configured.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The log has no gap at `seq`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to read the store or to run a module.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store does not answer, the log has a gap, or the log is sealed (the text names the log that continues it). Nothing was written. The response carries Retry-After when the store does not answer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "description": "A log that a move of a log's boundary created (docs/FORMATS.md, \"The logs\"; GET /logs/<log>'s `sealed` and the manifest's `log_seqs` name it). It serves as the log it continues.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          }
+        ]
       }
     }
   },
@@ -6060,14 +6752,22 @@
         "properties": {
           "path": {
             "type": "string"
-          },
-          "query": {
-            "type": "object",
-            "description": "The query policy the path applies, by op (parameter to value)."
           }
         },
         "required": [
           "path"
+        ]
+      },
+      "RemoteService": {
+        "type": "object",
+        "description": "An external service on its own origin.",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ]
       },
       "ManifestAuth": {
@@ -6158,7 +6858,7 @@
           },
           "log_seqs": {
             "type": "object",
-            "description": "The seq of each log's fold whose documents this manifest pins, store mode: a page sends it with a write to that log as read_seq.",
+            "description": "The seq of each log's fold whose documents this manifest pins, store mode: a page sends it with a write to that log as read_seq. Deprecated: a log that a move of a log's boundary created is not named here; read `logs` and `kind_logs`.",
             "properties": {
               "stops": {
                 "type": "integer"
@@ -6176,7 +6876,8 @@
                 "type": "integer"
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "deprecated": true
           },
           "build_hash": {
             "type": "string"
@@ -6199,7 +6900,12 @@
             "description": "The external services this deployment offers. A service it does not list is off.",
             "properties": {
               "geocoder": {
-                "$ref": "#/components/schemas/Service"
+                "$ref": "#/components/schemas/RemoteService",
+                "description": "The regional geocoder's base URL (-geocoder): it answers /autocomplete, /search, and /reverse."
+              },
+              "basemap": {
+                "$ref": "#/components/schemas/RemoteService",
+                "description": "The regional tile service's TileJSON URL (-basemap)."
               },
               "attachments": {
                 "$ref": "#/components/schemas/Service"
@@ -6208,6 +6914,14 @@
                 "$ref": "#/components/schemas/Service"
               }
             }
+          },
+          "logs": {
+            "type": "object",
+            "description": "The seq of each log that holds a kind now, by log name, each an integer, store mode: the logs after any move of a log's boundary. A page sends a log's seq with a write to it as read_seq, and the others as read_seqs."
+          },
+          "kind_logs": {
+            "type": "object",
+            "description": "The log that holds each logged store kind now, by store kind, each a log name, store mode. A page writes a kind's ops to POST /logs/<that log>."
           }
         },
         "required": [
@@ -6287,6 +7001,23 @@
                 "reason"
               ]
             }
+          },
+          "sealed": {
+            "type": "object",
+            "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "continues": {
+                "type": "object",
+                "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+              }
+            },
+            "required": [
+              "seq",
+              "continues"
+            ]
           }
         },
         "required": [
@@ -6316,6 +7047,10 @@
           },
           "references": {
             "$ref": "#/components/schemas/BrokenReferences"
+          },
+          "reverts_log": {
+            "type": "string",
+            "description": "The sealed log whose entry this reverts, when the revert is written in the log that continues it (`log`)."
           }
         },
         "required": [
@@ -6389,6 +7124,23 @@
                 "reason"
               ]
             }
+          },
+          "sealed": {
+            "type": "object",
+            "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "continues": {
+                "type": "object",
+                "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+              }
+            },
+            "required": [
+              "seq",
+              "continues"
+            ]
           }
         },
         "required": [
@@ -6510,6 +7262,23 @@
           "frozen_versions_hash": {
             "type": "string",
             "description": "The frozen versions the fold holds."
+          },
+          "sealed": {
+            "type": "object",
+            "description": "Present once the log is sealed: its boundary moved, and it takes no write. `seq` is the seal's entry, and `continues` names the log that continues each kind.",
+            "properties": {
+              "seq": {
+                "type": "integer"
+              },
+              "continues": {
+                "type": "object",
+                "description": "The log that continues each kind of the sealed log, by kind, each a log name."
+              }
+            },
+            "required": [
+              "seq",
+              "continues"
+            ]
           }
         },
         "required": [

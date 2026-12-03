@@ -1,0 +1,7 @@
+{
+  "name": "transit-geocoder",
+  "private": true,
+  "devDependencies": {
+    "wrangler": "4.59.1"
+  }
+}

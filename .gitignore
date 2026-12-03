@@ -67,8 +67,11 @@ web/src/types/
 # web/src/types, so these never come back.
 crates/*/bindings/
 
-# The local geocoder (`just geocoder-build`): pelias/docker and its data
-.pelias/
+# The geocoder: the OSM extracts and the index (`just geocoder-index`),
+# the local D1 that `just geocoder` loads, and a deployment's own config
+services/geocoder/data/
+services/geocoder/.wrangler/
+services/geocoder/wrangler.deploy.toml
 
 # The QA driver's browser profile (tools/ui-shot.mjs): the plans a
 # walk forked, kept between runs

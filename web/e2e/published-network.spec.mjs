@@ -1,8 +1,10 @@
 // The published network (docs/architecture/server.md). Rider pages read each
 // document by the hash the manifest pins, the layout a static host serves too.
 // The server on :8083 publishes the fixture feed, the walking
-// fixture's streets, and the walk table. It runs no geocoder, so spots stay
-// "Dropped pin". The geocoder specs list one and answer /geocode themselves.
+// fixture's streets, and the walk table. It names the regional geocoder on
+// :8101 (services/geocoder over its test fixture, where Station Rd runs by
+// the bays). The specs of spots on the map take it out of the manifest, so
+// a spot stays "Dropped pin".
 
 import { test, expect } from "@playwright/test";
 import { fileURLToPath } from "node:url";
@@ -153,7 +155,20 @@ async function tapMap(page, lon, lat) {
   await page.mouse.click(at.x, at.y);
 }
 
+/// The deployment names no geocoder.
+async function withoutGeocoder(page) {
+  await page.route("**/manifest", async (route) => {
+    const manifest = await (await route.fetch()).json();
+    delete manifest.services?.geocoder;
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(manifest),
+    });
+  });
+}
+
 test.describe("ride now chooses a trip's end on the map", () => {
+  test.beforeEach(({ page }) => withoutGeocoder(page));
   test.use({ geolocation: { latitude: 45.5152, longitude: -73.5165 } });
 
   test("a spot tapped while choosing becomes the destination, walked to along the streets", async ({
@@ -208,42 +223,18 @@ test.describe("ride now chooses a trip's end on the map", () => {
   });
 });
 
-/// Answers with Pelias GeoJSON: an address east of the bays on Station Rd for
-/// any text, and the address nearest any spot.
+const GEOCODER = "http://127.0.0.1:8101";
+
+/// What the page asks the geocoder: each op with its parameters' names.
 async function geocoder(page) {
   const asked = [];
-  await page.route("**/manifest", async (route) => {
-    const manifest = await (await route.fetch()).json();
-    manifest.services = { geocoder: { path: "/geocode" } };
-    return route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify(manifest),
-    });
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.origin === GEOCODER)
+      asked.push(`${url.pathname}?${[...url.searchParams.keys()].sort().join("&")}`);
   });
-  const feature = (name, lon, lat) => ({
-    type: "Feature",
-    geometry: { type: "Point", coordinates: [lon, lat] },
-    properties: {
-      gid: `openaddresses:address:${name}`,
-      layer: "address",
-      name,
-      label: `${name}, Testville`,
-      locality: "Testville",
-    },
-  });
-  await page.route(/\/geocode\//, (route) => {
-    const url = new URL(route.request().url());
-    asked.push(
-      `${url.pathname}?${[...url.searchParams.keys()].sort().join("&")}`,
-    );
-    const features = url.pathname.endsWith("/reverse")
-      ? [feature("210 Station Rd", -73.5133, 45.5151)]
-      : [feature("200 Station Rd", -73.5134, 45.5151)];
-    return route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({ type: "FeatureCollection", features }),
-    });
-  });
+  const manifest = await (await page.request.get("/manifest")).json();
+  expect(manifest.services.geocoder).toEqual({ url: GEOCODER });
   return asked;
 }
 
@@ -268,17 +259,16 @@ test.describe("ride now searches addresses through the geocoder", () => {
     await search.fill("200 station rd");
     const listbox = page.getByRole("listbox");
     await expect(listbox).toContainText("Addresses and places");
-    await expect(listbox.getByTestId("address-result")).toContainText(
-      "200 Station Rd",
-    );
-    await expect(listbox.getByTestId("address-result")).toContainText(
-      "Testville",
-    );
+    // Nearest where the map looks first: the other town's 200 Station Rd
+    // comes second.
+    const results = listbox.getByTestId("address-result");
+    await expect(results.first()).toContainText("200 Station Rd");
+    await expect(results.first()).toContainText("Testville");
+    await expect(results.nth(1)).toContainText("Otherton");
     await expect(listbox).not.toContainText("No stop is named");
-    // The page sends only the text and where the map looks. The deployment sets
-    // the query policy.
+    // The page sends only the text and where the map looks.
     expect(asked).toContain(
-      "/geocode/autocomplete?focus.point.lat&focus.point.lon&text",
+      "/autocomplete?focus.point.lat&focus.point.lon&text",
     );
     await search.press("Enter");
 
@@ -312,7 +302,7 @@ test.describe("ride now searches addresses through the geocoder", () => {
     const to = page.getByLabel("To", { exact: true });
     await expect(to).toHaveAttribute("placeholder", "To — a stop or address");
     await to.fill("200 station");
-    await expect(page.getByTestId("address-result")).toContainText(
+    await expect(page.getByTestId("address-result").first()).toContainText(
       "200 Station Rd",
     );
     await to.press("Enter");

@@ -1,0 +1,52 @@
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.5134, 45.5151]}, "properties": {"addr:housenumber": "200", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.5133, 45.5151]}, "properties": {"addr:housenumber": "210", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.5132, 45.5151]}, "properties": {"addr:housenumber": "220", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.51310000000001, 45.5151]}, "properties": {"addr:housenumber": "230", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.513, 45.5151]}, "properties": {"addr:housenumber": "240", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.5129, 45.5151]}, "properties": {"addr:housenumber": "250", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.5128, 45.5151]}, "properties": {"addr:housenumber": "260", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.516, 45.514]}, "properties": {"addr:housenumber": "100", "addr:street": "Main St", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.516, 45.5142]}, "properties": {"addr:housenumber": "110", "addr:street": "Main St", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.516, 45.5144]}, "properties": {"addr:housenumber": "120", "addr:street": "Main St", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.516, 45.5146]}, "properties": {"addr:housenumber": "130", "addr:street": "Main St", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.515, 45.5145]}, "properties": {"addr:housenumber": "5", "addr:street": "Elm Ave"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.438, 45.515]}, "properties": {"addr:housenumber": "200", "addr:street": "Station Rd", "addr:city": "Otherton"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-73.517, 45.5152], [-73.51, 45.5152]]}, "properties": {"highway": "residential", "name": "Station Rd"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-73.5161, 45.513], [-73.5161, 45.516]]}, "properties": {"highway": "tertiary", "name": "Main St"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-73.517, 45.512], [-73.51, 45.512]]}, "properties": {"highway": "footway", "name": "Old Path"}}
+
+{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-73.5145, 45.5155], [-73.5141, 45.5155], [-73.5141, 45.5158], [-73.5145, 45.5158], [-73.5145, 45.5155]]]}, "properties": {"amenity": "library", "name": "Testville Library"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.514, 45.515]}, "properties": {"amenity": "cafe", "name": "Caf\u00e9 Gare"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.513, 45.5149]}, "properties": {"highway": "bus_stop", "public_transport": "platform", "name": "Station Rd Stop"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.512, 45.515]}, "properties": {"amenity": "bus_station", "name": "Testville Bus Station"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.515, 45.515]}, "properties": {"place": "town", "name": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.438, 45.515]}, "properties": {"place": "village", "name": "Otherton"}}
+
+{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-73.51345, 45.51513], [-73.51335, 45.51513], [-73.51335, 45.51517], [-73.51345, 45.51517], [-73.51345, 45.51513]]]}, "properties": {"building": "yes", "addr:housenumber": "200", "addr:street": "Station Rd", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.515, 45.5135]}, "properties": {"addr:housenumber": "1200", "addr:street": "Northeast Fourth Plain Boulevard", "addr:city": "Testville"}}
+
+{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-73.51282, 45.51508], [-73.51278, 45.51508], [-73.51278, 45.51512], [-73.51282, 45.51512], [-73.51282, 45.51508]]]}, "properties": {"building": "yes", "addr:housenumber": "210", "addr:street": "Station Rd", "addr:city": "Testville"}}
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-73.485, 45.5152], [-73.483, 45.5152], [-73.481, 45.5152]]}, "properties": {"highway": "residential", "name": "Station Rd"}}
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.483, 45.515]}, "properties": {"addr:housenumber": "900", "addr:street": "Station Rd", "addr:city": "Testville"}}

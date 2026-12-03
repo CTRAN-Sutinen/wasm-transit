@@ -449,9 +449,7 @@ const request = declaredGraph(
 /// The first module that assembles checks the network's pin.
 const NETWORK_READERS = ["directory", "board", "rt"] as const;
 
-let manifest:
-  | (DeploymentManifest & { services?: Record<string, { path: string }> })
-  | null = null;
+let manifest: DeploymentManifest | null = null;
 let byHand: ServedNetwork | null = null;
 /// The rider's feed URLs win over the deployment's.
 let deployedUrls: Partial<LiveUrls> = {};
@@ -495,8 +493,8 @@ const readers: Record<string, Reader<any>> = {
     adopt: (m) => {
       manifest = m;
       setAgencyZone(m?.timezone);
-      geocoderPath = m?.services?.geocoder?.path ?? null;
-      ride.geocoding = geocoderPath !== null;
+      geocoderUrl = m?.services?.geocoder?.url?.replace(/\/+$/, "") ?? null;
+      ride.geocoding = geocoderUrl !== null;
     },
   },
   "live-feeds": {
@@ -787,7 +785,7 @@ async function nearSpot(
     ride.near = { ...ride.near, label: name };
 }
 
-let geocoderPath: string | null = null;
+let geocoderUrl: string | null = null;
 let geocodeAsked = 0;
 
 type GeoFeature = {
@@ -805,12 +803,12 @@ async function geocoderAsk(
   op: "autocomplete" | "reverse",
   params: Record<string, string | number>,
 ): Promise<GeoFeature[] | null> {
-  if (!geocoderPath) return null;
+  if (!geocoderUrl) return null;
   const query = new URLSearchParams(
     Object.entries(params).map(([k, v]) => [k, String(v)]),
   );
   const answer = await askOracle<{ features?: GeoFeature[] }>(
-    `${geocoderPath}/${op}?${query}`,
+    `${geocoderUrl}/${op}?${query}`,
   );
   return answer ? (answer.features ?? []) : null;
 }

@@ -123,9 +123,10 @@ future schedule. Publishing a fork makes it a **pick**.
 when a project rule is broken. An example is a capability that uses
 another capability. See [crates/AGENTS.md](../../crates/AGENTS.md).
 
-**Geocoder.** An outside service that turns an address into a place
-on the map. The server can pass address searches to one. The
-software shows its answers as they come and does not store them.
+**Geocoder.** A service that turns an address into a place on the
+map. This software has a small one for the agency's region, built
+from OpenStreetMap. The apps show its answers as they come and do not
+store them.
 
 **GTFS.** The General Transit Feed Specification: the standard file
 format agencies use to publish their schedules. wasm-transit reads it

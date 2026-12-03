@@ -138,11 +138,7 @@ func main() {
 	} else {
 		log.Printf("auth OFF: no -oidc flags — writes are UNAUTHENTICATED (dev only; bind localhost)")
 	}
-	if *f.geocoderURL != "" {
-		if s.geocoder, err = proxy.LoadGeocoder(*f.geocoderURL, *f.geocoderPolicy); err != nil {
-			log.Fatalf("geocoder: %v", err)
-		}
-	}
+	s.geocoderURL = *f.geocoderURL
 	if *f.feedPath != "" {
 		s.feeder = &imports.FeedSource{Src: source.New(*f.feedPath, "source.feed", "gtfs_feed", s.store), Wasm: *f.wasmPath}
 		s.feeder.OnImport = func(feed *imports.Feed) {
@@ -279,18 +275,17 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("/feed", s.planner().HandleFeed)
 	mux.HandleFunc("/permissions", s.gate().RequireAuth(s.gate().HandlePermissions))
 	mux.HandleFunc("/blobs/", s.pointers().HandleBlob)
-	mux.HandleFunc("/geocode/", s.geocode)
 	mux.HandleFunc("/", s.static().HandleStatic)
 	return mux
 }
 
 type server struct {
-	dist      string
-	wasm      *WasmHost
-	feeder    *imports.FeedSource    // nil when no feed is configured
-	streets   *imports.StreetsSource // nil when no street layer is configured
-	publisher string
-	geocoder  *proxy.Geocoder // nil when no geocoder is configured
+	dist        string
+	wasm        *WasmHost
+	feeder      *imports.FeedSource    // nil when no feed is configured
+	streets     *imports.StreetsSource // nil when no street layer is configured
+	publisher   string
+	geocoderURL string
 	// The GTFS URL an export names for the pages to fetch. A
 	// server imports its own feed, so it is "".
 	feedURL    string
@@ -387,8 +382,8 @@ func (s *server) buildManifest() (manifest.Manifest, error) {
 	if loc := s.agencyZone(); loc != nil {
 		m.Timezone = loc.String()
 	}
-	if s.geocoder != nil {
-		m.Services = map[string]manifest.Service{"geocoder": s.geocoder.Service()}
+	if s.geocoderURL != "" {
+		m.Services = map[string]manifest.Service{"geocoder": {URL: s.geocoderURL}}
 	}
 	if s.basemapURL != "" {
 		if m.Services == nil {

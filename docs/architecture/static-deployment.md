@@ -32,12 +32,14 @@ and service design runs only there. `go test`'s
 `TestTheExportIsWhatTheServerServes` pins the bundle byte for byte
 against the server.
 
+The regional services (the tiles and the geocoder) are the same in
+either shape: the export names them (`BASEMAP`, `GEOCODER`), and a page
+reads each at its own origin.
+
 A static deployment has none of these:
 
 - The edit document. `edits` 404s, and the pages show no detours or
   cancels.
-- A geocoder. The manifest lists no service, and place search finds
-  stops.
 - The dev relay.
 - Every write.
 

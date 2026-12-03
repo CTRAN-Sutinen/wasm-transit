@@ -205,7 +205,7 @@ types:
 # web/src/types on every run (.cargo/config.toml pins the same path for
 # plain cargo runs; without either, ts-rs scatters them into
 # crates/*/bindings).
-test: _fresh _host-tests
+test: _fresh (_service-deps "geocoder") _host-tests
 
 # Refuse modules built from another tree, or under another profile than
 # PROFILE when one is named (tools/gates/fresh-modules.ts). Its broken
@@ -238,7 +238,7 @@ _target-limit:
 # program LTO, the bytes the registry publishes). Run it when a unit
 # is done, and before a release, after `build-release`; `registry`
 # builds release itself.
-test-release: (_fresh "release") _host-tests
+test-release: (_fresh "release") (_service-deps "geocoder") _host-tests
 
 # The host-side suites and gates over whichever modules were built
 # last (`test` and `test-release` build them first).
@@ -332,6 +332,9 @@ _host-tests:
     # fixtures run first.
     node --test tools/deps-gate.test.mjs
     node tools/deps-gate.mjs
+    # THE GEOCODER'S LAWS (services/geocoder/test/geocoder.test.mjs): the
+    # Worker under wrangler dev over a local D1 built from the fixture.
+    WRANGLER_SEND_METRICS=false node --test services/geocoder/test/geocoder.test.mjs
     # THE KIND TRACE (tools/kind-trace.mjs; `caps-run kind`): every kind
     # in the kind table traces to a Go handler, ops, and library functions
     # that exist. The broken fixtures run first.
@@ -436,12 +439,12 @@ schema-lock:
 # name, or every spec when none is given:
 #   just e2e e2e/ui-stops.spec.mjs
 #   just e2e e2e/ui-service-change.spec.mjs -g "a published pick"
-e2e *args: _fresh _tiles-deps
+e2e *args: _fresh (_service-deps "tiles") (_service-deps "geocoder")
     cd web && npx playwright test {{ args }}
 
 # Every spec over the release modules, after `build-release`. Run it
 # when a unit is done, and before a release.
-e2e-release: (_fresh "release") _tiles-deps
+e2e-release: (_fresh "release") (_service-deps "tiles") (_service-deps "geocoder")
     cd web && npx playwright test
 
 # Build, then both runners: the check before a change is called done.
@@ -551,7 +554,8 @@ build-ui ui: caps types
 # open page pinned to the old manifest still reads them). LIVE_FEEDS
 # names the deployment's own live-feeds.json (the agency's feeds, no
 # proxy), replacing the dev copy. BASEMAP names the tile service's
-# TileJSON (`just tiles-deploy`). The rider UIs (ride-now,
+# TileJSON (`just tiles-deploy`), and GEOCODER the geocoder's URL
+# (`just geocoder-deploy`). The rider UIs (ride-now,
 # stop-display) are the ones that run without a server.
 #
 #   just export ride-now out/ path/to/gtfs.zip [roads.geojson ["Publisher"]]
@@ -569,6 +573,7 @@ export ui out feed streets="" publisher="": (build-ui ui)
     if [ -n "{{ publisher }}" ]; then args+=(-publisher "{{ publisher }}"); fi
     if [ -n "$live" ]; then args+=(-live-feeds "$live"); fi
     if [ -n "${BASEMAP:-}" ]; then args+=(-basemap "$BASEMAP"); fi
+    if [ -n "${GEOCODER:-}" ]; then args+=(-geocoder "$GEOCODER"); fi
     exec go run . "${args[@]}"
 
 # One UI as a static deployment that follows the agency's GTFS URL:
@@ -593,6 +598,7 @@ export-feed-url ui out url streets="" publisher="": (build-ui ui)
     if [ -n "{{ publisher }}" ]; then args+=(-publisher "{{ publisher }}"); fi
     if [ -n "$live" ]; then args+=(-live-feeds "$live"); fi
     if [ -n "${BASEMAP:-}" ]; then args+=(-basemap "$BASEMAP"); fi
+    if [ -n "${GEOCODER:-}" ]; then args+=(-geocoder "$GEOCODER"); fi
     exec go run . "${args[@]}"
 
 # The sync store's offline tools (server/cmd/store; only verify runs a module):
@@ -626,7 +632,7 @@ store +args:
 # The server as one container image, built with ko (no Dockerfile):
 # the Go binary on a distroless base, with the server's module
 # (web/pkg/, with the kind table), the pages (web/dist), each UI's own bundle
-# (web/dist-ui/<id>, for -ui-dist), and the geocoder policy in
+# (web/dist-ui/<id>, for -ui-dist) in
 # server/kodata/, which ko copies into the image at $KO_DATA_PATH.
 # The flags' defaults find them there, and the listen address is
 # :8080, so the image runs with only its deployment's flags (-store,
@@ -651,7 +657,6 @@ server-image repo="" tag="latest": caps build (build-ui "ride-now") (build-ui "s
     for ui in ride-now stop-display stops service-change service-design; do
         cp -r "web/dist-ui/$ui" "server/kodata/dist-ui/$ui"
     done
-    cp server/geocoder.json server/kodata/
     cd server
     if [ -z "{{ repo }}" ]; then
         KO_DOCKER_REPO=transit-server ko build --bare --push=false \
@@ -719,7 +724,7 @@ store-contract URL="":
       go test -race -count=1 ./store/
 
 # Frontend dev loop: vite with hot reload on :5173 (proxies /rt — the
-# dev feed relay, -rt-proxy — and /geocode), with the sync server
+# dev feed relay, -rt-proxy), with the sync server
 # alongside on :8080 (logs:
 # /tmp/transit-server.log), on the same settings files as serve.
 dev: caps types
@@ -785,7 +790,7 @@ basemap bbox maxzoom="15":
 #
 #   just tiles
 #   just tiles web/e2e/fixtures/basemap-fixture.pmtiles 8100
-tiles archive="services/tiles/data/basemap.pmtiles" port="8787": _tiles-deps
+tiles archive="services/tiles/data/basemap.pmtiles" port="8787": (_service-deps "tiles")
     #!/usr/bin/env bash
     set -euo pipefail
     archive="$(realpath -m "{{ archive }}")"
@@ -803,7 +808,7 @@ tiles archive="services/tiles/data/basemap.pmtiles" port="8787": _tiles-deps
 # old archive stays, so a rollback is the old name.
 #
 #   just tiles-deploy
-tiles-deploy config="services/tiles/wrangler.deploy.toml": _tiles-deps
+tiles-deploy config="services/tiles/wrangler.deploy.toml": (_service-deps "tiles")
     #!/usr/bin/env bash
     set -euo pipefail
     config="$(realpath "{{ config }}")"
@@ -815,10 +820,10 @@ tiles-deploy config="services/tiles/wrangler.deploy.toml": _tiles-deps
     npx wrangler deploy -c "$config"
     echo "tiles: each deployment's basemap setting names https://<the Worker's domain>/$name.json"
 
-# The Worker's packages (services/tiles/package-lock.json), installed
-# when the lock is newer than the install.
-_tiles-deps:
-    cd services/tiles && { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund; }
+# A regional service's packages (services/<service>/package-lock.json),
+# installed when the lock is newer than the install.
+_service-deps service:
+    cd services/{{ service }} && { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund; }
 
 # Fetch the basemap's glyphs (fonts) and sprites (icons) once into
 # web/public/basemap-assets/ (gitignored, ~14 MB: protomaps/basemaps-assets
@@ -855,85 +860,71 @@ basemap-assets:
 # geocoder
 # ---------------------------------------------------------------
 
-# Address search is an external service, not a document: a local
-# Pelias (github.com/pelias/docker, its portland-metro project —
-# OSM, OpenAddresses, Who's On First, TIGER interpolation) in
-# .pelias/ (gitignored: pelias/docker at a pinned commit in docker/,
-# never written to; data/ ~6.5 GB). The server proxies it at /geocode when its
-# settings name it (geocoder = "http://127.0.0.1:4000" in server/local.toml):
+# Build the regional geocoder's index (services/geocoder/) from
+# OpenStreetMap: the Washington and Oregon extracts from Geofabrik
+# (about 620 MB, fetched once into services/geocoder/data/, gitignored;
+# delete them to fetch newer ones), cut to BBOX, then the addresses,
+# streets, venues, and towns written as services/geocoder/data/geocoder.sql,
+# which loads SQLite or D1 alike. Needs osmium.
 #
-#   just geocoder-build      # once: fetch, download, import (~1 h)
-#   just geocoder            # start it on 127.0.0.1:4000
-#   just serve
-#   just geocoder-stop       # stop every container
-#
-# Needs docker compose (or podman + podman-compose; rootless podman
-# gets a keep-id compose override and a docker.io short-name config
-# here). The
-# project's transit importer is skipped: stops come from the
-# network, never the geocoder.
-pelias_commit := "3dfa07d580416edd7a27c2d4ff5976c8c1cc6ebc"
-
-[private]
-pelias *args:
+#   just geocoder-index "-123.20,45.25,-122.10,45.95"
+geocoder-index bbox:
     #!/usr/bin/env bash
-    set -e
-    # .pelias/ holds pelias/docker at the pinned commit (docker/, a
-    # plain tarball extract — no nested git repository — never written
-    # to), its data (data/), and the files this recipe generates
-    # (podman/).
-    root="{{ justfile_directory() }}/.pelias"
-    clone="$root/docker"
-    if [ "$(cat "$clone/.commit" 2>/dev/null)" != "{{ pelias_commit }}" ]; then
-        rm -rf "$clone" && mkdir -p "$clone"
-        curl -fsSL "https://codeload.github.com/pelias/docker/tar.gz/{{ pelias_commit }}" \
-            | tar -xz -C "$clone" --strip-components=1
-        echo "{{ pelias_commit }}" > "$clone/.commit"
+    set -euo pipefail
+    mkdir -p services/geocoder/data
+    cd services/geocoder/data
+    for s in washington oregon; do
+        if [ ! -f "$s.osm.pbf" ]; then
+            curl -fL -C - -o "$s.osm.pbf.part" "https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf"
+            mv "$s.osm.pbf.part" "$s.osm.pbf"
+        fi
+    done
+    osmium merge washington.osm.pbf oregon.osm.pbf -o both.osm.pbf --overwrite
+    osmium extract -b "{{ bbox }}" -s smart both.osm.pbf -o region.osm.pbf --overwrite
+    osmium tags-filter region.osm.pbf nwr/addr:housenumber w/highway nwr/place \
+        nwr/amenity nwr/shop nwr/tourism nwr/leisure nwr/office nwr/healthcare \
+        -o places.osm.pbf --overwrite
+    osmium export places.osm.pbf -f geojsonseq -o places.geojsonseq --overwrite
+    node ../build.mjs places.geojsonseq geocoder.sql
+
+# The regional geocoder on this machine: the Worker that a deployment
+# runs (services/geocoder/), under wrangler dev, over a local D1
+# (services/geocoder/.wrangler/, gitignored) loaded from INDEX when it is
+# newer than the last load. It needs no Cloudflare account and no
+# network. server/dev.toml names it on http://127.0.0.1:8788. The local
+# D1 is a SQLite file, and sqlite3 loads it: wrangler's own local
+# `d1 execute` fails on an index this size (wrangler 4.59.1).
+#
+#   just geocoder
+geocoder index="services/geocoder/data/geocoder.sql" port="8788": (_service-deps "geocoder")
+    #!/usr/bin/env bash
+    set -euo pipefail
+    index="$(realpath -m "{{ index }}")"
+    [ -f "$index" ] || { echo "geocoder: no $index (just geocoder-index \"<bbox>\")"; exit 1; }
+    cd services/geocoder
+    export WRANGLER_SEND_METRICS=false
+    mkdir -p .wrangler
+    if [ ! .wrangler/loaded -nt "$index" ] || [ "$(cat .wrangler/loaded)" != "$index" ]; then
+        npx wrangler d1 execute DB --local --command "SELECT 1" > /dev/null
+        sqlite3 .wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite < "$index"
+        echo "$index" > .wrangler/loaded
     fi
-    project="$clone/projects/portland-metro"
-    mkdir -p "$root/data"
-    # The environment wins over the project's .env, in the pelias CLI
-    # and in compose alike.
-    export DATA_DIR="$root/data" COMPOSE_PROJECT_NAME=pelias
-    if command -v podman >/dev/null; then
-        # Rootless podman: unqualified images resolve on docker.io, and
-        # every container runs as the invoking user (keep-id, outside a
-        # pod — podman refuses keep-id in one) so the data bind mount
-        # is writable.
-        mkdir -p "$root/podman"
-        printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' > "$root/podman/registries.conf"
-        { echo 'x-podman: { in_pod: false }'; echo 'services:'
-          awk '/^services:/ { on = 1; next } /^[^ ]/ { on = 0 }
-               on && /^  [a-z-]+:$/ { print $0 " { userns_mode: keep-id }" }' "$project/docker-compose.yml"
-        } > "$root/podman/compose.override.yml"
-        export CONTAINERS_REGISTRIES_CONF="$root/podman/registries.conf"
-        export COMPOSE_FILE="$project/docker-compose.yml:$root/podman/compose.override.yml"
-    fi
-    cd "$project" && "$clone/pelias" {{ args }}
+    exec npx wrangler dev --ip 127.0.0.1 --port {{ port }}
 
-geocoder-build:
-    just pelias compose pull
-    just pelias elastic start
-    just pelias elastic wait
-    just pelias elastic create
-    just pelias download wof
-    just pelias download oa
-    just pelias download osm
-    just pelias download tiger
-    just pelias prepare polylines
-    just pelias prepare placeholder
-    just pelias prepare interpolation
-    just pelias import wof
-    just pelias import oa
-    just pelias import osm
-    just pelias import polylines
-    just pelias compose down
-
-geocoder:
-    just pelias compose up -d elasticsearch api libpostal placeholder pip interpolation
-
-geocoder-stop:
-    just pelias compose down
+# Deploy the geocoder: load services/geocoder/data/geocoder.sql into the
+# deployment's D1, then deploy the Worker. CONFIG is the deployment's
+# copy of services/geocoder/wrangler.toml, kept beside it
+# (DEPLOYMENTS.md, "The geocoder"). Address search answers nothing while
+# the load replaces the tables; riders still find stops and tap the map.
+#
+#   just geocoder-deploy
+geocoder-deploy config="services/geocoder/wrangler.deploy.toml": (_service-deps "geocoder")
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config="$(realpath "{{ config }}")"
+    cd services/geocoder
+    npx wrangler d1 execute DB --remote --file data/geocoder.sql -c "$config" --yes
+    npx wrangler deploy -c "$config"
 
 # Supply-chain audit: runs whatever is installed, reports what is
 # missing. Recommended installs:

@@ -23,6 +23,7 @@
     "alerts.fill",
     "divert.cancel",
     "divert.cancel_block",
+    "divert.retire",
     "directory.stop_detail"
   ],
   "components": [

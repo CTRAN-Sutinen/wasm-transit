@@ -64,7 +64,7 @@ work; a group is only a way to find them.
 
 | unit | what it is |
 |---|---|
-| [regional-geocoder.md](regional-geocoder.md) | a SQLite index of the region in D1 behind one Worker on its own hostname; Pelias and the `/geocode` proxy come out |
+| [regional-geocoder.md](regional-geocoder.md) | the geocoder's index built for the full region from the recipe's own source (Geofabrik), and the north county checked in ride-now |
 
 ### The agency's record
 

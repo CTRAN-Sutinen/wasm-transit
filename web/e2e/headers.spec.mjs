@@ -45,6 +45,9 @@ test("the server sends the baseline, a policy on each rider page, and gzip", asy
   expect(ride["content-security-policy"], "the tile service (-basemap)").toContain(
     "http://127.0.0.1:8100",
   );
+  expect(ride["content-security-policy"], "the geocoder (-geocoder)").toContain(
+    "http://127.0.0.1:8101",
+  );
   expect(ride["permissions-policy"]).toContain("geolocation=(self)");
   const display = (await request.get("/stop-display.html")).headers();
   expect(display["permissions-policy"]).toContain("geolocation=()");

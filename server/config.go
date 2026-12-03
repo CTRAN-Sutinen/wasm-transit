@@ -26,7 +26,7 @@ var pathSettings = map[string]bool{
 	"dist": true, "wasm": true, "feed": true,
 	"streets": true, "edits": true, "store-cache": true,
 	"oidc-key": true, "policy": true,
-	"geocoder-policy": true, "export": true, "live-feeds": true,
+	"export": true, "live-feeds": true,
 }
 
 func applyConfig(fs *flag.FlagSet, files []string) error {

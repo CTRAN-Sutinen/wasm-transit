@@ -253,11 +253,12 @@ and before a release.
    - the live feeds (the dev config names the `/rt` relay). A spec that
      proves direct fetches serves its own config;
    - the edit document;
-   - the geocoder (the manifest's `services` entry and `/geocode`).
+   - the regional services run for real: the geocoder's Worker on
+     `:8101` over its test fixture, and the tile Worker on `:8100`, both
+     named by the `:8083` server. A spec of the no-geocoder path takes
+     the geocoder out of the manifest.
 
-   No spec needs a running Pelias. The e2e servers list none, so the
-   no-geocoder path is the default. A runner gate stands in for an
-   oracle with a `data:` URL (`--ask`).
+   A runner gate stands in for an oracle with a `data:` URL (`--ask`).
    The specs pin the runtime's bounds too. A display left polling
    distinct rt snapshots plateaus the rt module's registry and linear
    memory. A module forced past its memory ceiling answers the same

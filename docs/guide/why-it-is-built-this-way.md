@@ -191,7 +191,7 @@ product, so an agency can deploy, update, and roll back each one on
 its own.
 
 **The cost.** Without a server there are no staff-entered detours or
-cancellations and no address search. A new schedule needs either a
+cancellations. A new schedule needs either a
 new export or, if the apps follow the agency's GTFS link, a daily
 check on each device. Following the link also means each device
 reads the GTFS file itself, which is slower than loading a network

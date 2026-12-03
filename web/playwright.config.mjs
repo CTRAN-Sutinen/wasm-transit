@@ -16,6 +16,8 @@ const offlineDist = path.join(os.tmpdir(), "transit-e2e-offline");
 const moveDist = path.join(os.tmpdir(), "transit-e2e-move");
 // The tile service's local bucket, loaded with the fixture archive.
 const tilesState = path.join(os.tmpdir(), "transit-e2e-tiles");
+// The geocoder's local D1, loaded with its test fixture's build.
+const geocoderState = path.join(os.tmpdir(), "transit-e2e-geocoder");
 
 // Each server has its own port, never reused, because a shared server
 // carries a live edit document and the suite must be hermetic. The :8084
@@ -35,6 +37,16 @@ export default defineConfig({
     serviceWorkers: "block",
   },
   webServer: [
+    // The regional geocoder (services/geocoder) that the :8083 server
+    // names: the Worker a deployment runs, over its test fixture.
+    {
+      command: `bash -c 'rm -rf "${geocoderState}" && mkdir -p "${geocoderState}" && export WRANGLER_SEND_METRICS=false && node build.mjs test/fixture.geojsonseq "${geocoderState}/fixture.sql" && npx wrangler d1 execute DB --local --file "${geocoderState}/fixture.sql" --persist-to "${geocoderState}" && exec npx wrangler dev --ip 127.0.0.1 --port 8101 --persist-to "${geocoderState}"'`,
+      cwd: "../services/geocoder",
+      url: "http://127.0.0.1:8101/autocomplete?text=station",
+      reuseExistingServer: false,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
     // The tile service (services/tiles) that the :8083 server names: the
     // Worker a deployment runs, over the fixture archive.
     {
@@ -55,7 +67,7 @@ export default defineConfig({
     },
     {
       command:
-        "go run . -addr 127.0.0.1:8083 -feed ../web/e2e/fixtures/sample-gtfs.zip -streets ../web/e2e/fixtures/walk-streets.geojson -basemap http://127.0.0.1:8100/basemap.json",
+        "go run . -addr 127.0.0.1:8083 -feed ../web/e2e/fixtures/sample-gtfs.zip -streets ../web/e2e/fixtures/walk-streets.geojson -basemap http://127.0.0.1:8100/basemap.json -geocoder http://127.0.0.1:8101",
       cwd: "../server",
       url: "http://127.0.0.1:8083",
       reuseExistingServer: false,

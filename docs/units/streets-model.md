@@ -36,7 +36,8 @@ question 4.
    exports.
 
 Geocoding is not this unit's: it is an external service the host
-calls (`docs/architecture/server.md`, `/geocode`).
+calls (`docs/architecture/web.md`, "The geocoder is a small index of
+the region").
 
 ## Done when
 

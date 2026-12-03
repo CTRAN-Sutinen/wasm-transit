@@ -238,26 +238,30 @@ func TestExportWritesTheHeadersFile(t *testing.T) {
 
 // A serverless deployment's policy names the agency's GTFS URL host.
 func TestExportHeadersNameTheFeedURL(t *testing.T) {
-	rules := static.DeploymentRules([]string{"stop-display.html"}, static.FeedOrigins(nil, "https://gtfs.agency.test/feed.zip"), static.TileOrigins(""))
+	rules := static.DeploymentRules([]string{"stop-display.html"}, static.FeedOrigins(nil, "https://gtfs.agency.test/feed.zip"), static.MapOrigins())
 	text := static.RenderHeadersFile(rules)
 	if !strings.Contains(text, "connect-src 'self' https://gtfs.agency.test;") {
 		t.Errorf("the policy does not name the feed URL's origin:\n%s", text)
 	}
 }
 
-// The map page reads the deployment's tile service (-basemap) at its own
-// origin. A page with no map reads no tiles.
-func TestThePolicyNamesTheTileService(t *testing.T) {
+// The map page reads the regional services the deployment names (-basemap,
+// -geocoder), each at its own origin. A page with no map reads neither.
+func TestThePolicyNamesTheRegionalServices(t *testing.T) {
 	s := headersServer(t)
 	s.basemapURL = "https://tiles.agency.test/basemap-20261202.json"
-	if csp := staticGet(s, "/ride-now.html", nil).Header().Get("Content-Security-Policy"); !strings.Contains(csp, "https://tiles.agency.test ") {
-		t.Errorf("ride-now.html CSP lacks the tile service:\n%s", csp)
+	s.geocoderURL = "https://geocode.agency.test"
+	ride := staticGet(s, "/ride-now.html", nil).Header().Get("Content-Security-Policy")
+	for _, want := range []string{"https://tiles.agency.test ", "https://geocode.agency.test "} {
+		if !strings.Contains(ride, want) {
+			t.Errorf("ride-now.html CSP lacks %q:\n%s", want, ride)
+		}
 	}
-	if csp := staticGet(s, "/stop-display.html", nil).Header().Get("Content-Security-Policy"); strings.Contains(csp, "tiles.agency.test") {
-		t.Errorf("stop-display.html CSP names the tile service:\n%s", csp)
+	if csp := staticGet(s, "/stop-display.html", nil).Header().Get("Content-Security-Policy"); strings.Contains(csp, "agency.test") {
+		t.Errorf("stop-display.html CSP names a regional service:\n%s", csp)
 	}
-	rules := static.DeploymentRules([]string{"ride-now.html"}, nil, static.TileOrigins(s.basemapURL))
-	if text := static.RenderHeadersFile(rules); !strings.Contains(text, "connect-src 'self' https://tiles.agency.test https://tiles.openfreemap.org") {
-		t.Errorf("the export's policy does not name the tile service:\n%s", text)
+	rules := static.DeploymentRules([]string{"ride-now.html"}, nil, static.MapOrigins(s.basemapURL, s.geocoderURL))
+	if text := static.RenderHeadersFile(rules); !strings.Contains(text, "connect-src 'self' https://tiles.agency.test https://geocode.agency.test https://tiles.openfreemap.org") {
+		t.Errorf("the export's policy does not name the regional services:\n%s", text)
 	}
 }

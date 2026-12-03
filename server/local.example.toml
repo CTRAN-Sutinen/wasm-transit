@@ -13,8 +13,10 @@ publisher = "C-TRAN"
 # (its credentials stay in the environment: AWS_ACCESS_KEY_ID=dev
 # AWS_SECRET_ACCESS_KEY=devsecret just serve)
 
-# A local Pelias geocoder (`just geocoder`).
-# geocoder = "http://127.0.0.1:4000"
+# The deployed regional services, in place of the local ones that
+# dev.toml names (`just tiles`, `just geocoder`).
+# basemap = "https://tiles.agency.example/basemap-20261202.json"
+# geocoder = "https://geocode.agency.example"
 
 # Sign-in. With an issuer set, writes need a signed-in
 # person the policy lets write; the pages sign in with client-id.

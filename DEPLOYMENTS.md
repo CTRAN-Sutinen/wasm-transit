@@ -341,6 +341,41 @@ steps 2 and 4 again, then export each app with the new address. The
 old file stays in the bucket, so going back is an export with the old
 address.
 
+### The geocoder (once per region)
+
+Address search is a service of its own, on its own address, shared by
+every app. It is a Cloudflare Worker that searches a small database
+(D1) of your region's addresses, streets, and places, built from
+OpenStreetMap. Without it, riders search by stop name, use their
+location, or tap the map.
+
+1. Make the database file: `just geocoder-index "<west>,<south>,<east>,<north>"`
+   (the same corners as the tile file). It downloads about 620 MB of
+   map data once, and writes `services/geocoder/data/geocoder.sql`. It
+   needs the `osmium` tool.
+2. In the Cloudflare dashboard, create a D1 database, for example
+   `transit-geocoder`. Note its ID.
+3. Copy `services/geocoder/wrangler.toml` to
+   `services/geocoder/wrangler.deploy.toml`, beside the first. In the
+   copy, set:
+   - `database_name` and `database_id` to your database's;
+   - `ALLOWED_ORIGINS` to the addresses of your apps, separated by
+     commas;
+   - to use your own domain, add
+     `routes = [{ pattern = "geocode.example.org", custom_domain = true }]`.
+4. Run `just geocoder-deploy`. It loads the database and deploys the
+   Worker.
+5. Give each export the Worker's address:
+   `GEOCODER=https://geocode.example.org just export …`. A server
+   takes it as `-geocoder`.
+
+Check it: `curl "https://geocode.example.org/autocomplete?text=main"`
+lists places.
+
+**New map data** (as often as addresses change): run steps 1 and 4
+again. Address search answers nothing while the database loads, for a
+few minutes; riders can still search by stop name.
+
 ## 5. Deploy
 
 Copy an app's export into its site folder, then deploy that app:
@@ -537,7 +572,6 @@ These need the server deployment ([DEPLOYMENTS-SERVER.md](DEPLOYMENTS-SERVER.md)
 | Feature | In a static deployment |
 |---|---|
 | Detours and trip cancellations entered by staff | Not shown. The pages ask for a detours file, get a 404, and carry on. Detours in the agency's own GTFS-realtime alerts still show. |
-| Address search | Off. Riders search by stop name, use their location, or tap the map. |
 | The planning tool (service design) | Not part of a static deployment: it needs the server. |
 | Schedules that take effect on a future date | Not available. The last export, or the zip at the GTFS URL (option B), is the schedule in force. A GTFS zip that already carries the next service change's dates covers this for most agencies. |
 | Reports from screens (which version each runs, whether it is healthy) | Not available. |

@@ -130,24 +130,19 @@ without the recipe, labels need an uplink.
 
 ## Address search
 
-Stop search is the network's; addresses and places come from a
-geocoder the server proxies at `/geocode` — a service, not data
-the app holds, so without one the search finds stops only. To run
-a local Pelias for the Portland–Vancouver area (Docker or podman
-with podman-compose; several GB of data, about an hour to build):
+Stop search is the network's; addresses, streets, and places come
+from the regional geocoder (`services/geocoder/`): a Worker over a
+SQLite index of the region, built from OpenStreetMap. It is a service,
+not data the app holds, so without one the search finds stops only.
+The manifest names it (`-geocoder`). To run it on this machine:
 
 ```
-just geocoder-build                          # once: download and import
-just geocoder                                # start it on 127.0.0.1:4000
-just serve                                   # with geocoder = "http://127.0.0.1:4000"
-                                             # in server/local.toml
-just geocoder-stop
+just geocoder-index "-123.20,45.25,-122.10,45.95"   # once: about 620 MB of OSM extracts
+just geocoder                                       # on 127.0.0.1:8788, which server/dev.toml names
 ```
 
-What the server asks Pelias for (which layers name a dropped pin,
-how far, how many results) is the deployment's policy,
-`server/geocoder.json` (`-geocoder-policy`); the manifest lists the
-geocoder and its policy under `services`.
+`just geocoder-deploy` puts the index in D1 and the Worker on
+Cloudflare (DEPLOYMENTS.md, "The geocoder").
 
 ## Authentication and the sync store
 

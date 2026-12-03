@@ -123,7 +123,7 @@ func (s *server) workOrderRoutes() *workorders.Orders {
 }
 
 func (s *server) static() *static.Static {
-	return static.New(func() *store.Store { return s.store }, s.dist, s.builds(), s.feedURL, s.basemapURL)
+	return static.New(func() *store.Store { return s.store }, s.dist, s.builds(), s.feedURL, s.basemapURL, s.geocoderURL)
 }
 
 // manifest serves /manifest at first use. A release that landed in -dist
@@ -141,9 +141,6 @@ func (s *server) manifest() *manifest.Publisher {
 func (s *server) attachmentRoutes() *attachments.Attachments {
 	return &attachments.Attachments{Bucket: func() store.Backend { return s.attachments }}
 }
-
-// geocode reads the geocoder at each call: nil answers 404.
-func (s *server) geocode(w http.ResponseWriter, r *http.Request) { s.geocoder.HandleGeocode(w, r) }
 
 // planner builds the plans at first use. It reads the store and cap-plans
 // at each call, so a test sets them first.

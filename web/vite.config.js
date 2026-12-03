@@ -208,7 +208,6 @@ export default defineConfig({
         "/alert-templates",
         "^/notes$",
         "/feed",
-        "/geocode",
       ].map(
         // TRANSIT_SERVER names another server (`just qa` runs its own).
         (route) => [

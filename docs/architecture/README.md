@@ -50,8 +50,8 @@ Both shapes are complete.
   host imports the agency's feed. It publishes the network, the
   streets, and the walk table. It also holds the shared data that only
   a server can hold: the edit document (detours and cancellations),
-  published picks and their start dates, the geocoder proxy, sign-in,
-  and the durable store.
+  published picks and their start dates, sign-in, and the durable
+  store.
 - **Without a server** ([static-deployment.md](static-deployment.md)).
   A rider UI is exported as static files for any web host. The schedule
   is built into the export, or the pages follow the agency's GTFS URL.
@@ -128,7 +128,7 @@ that is deployed on its own. A deployment puts each UI at its own URL.
 
 | UI | Runs without a server | Needs the server for |
 |---|---|---|
-| ride-now | Yes | Detours and cancellations, address search, picks dated ahead |
+| ride-now | Yes | Detours and cancellations, picks dated ahead |
 | stop-display | Yes | Detours and cancellations, picks dated ahead |
 | service-design | No | Loading the published network, publishing picks |
 | service-change | No | Loading the published network, publishing picks |

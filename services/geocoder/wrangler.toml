@@ -1,0 +1,20 @@
+# The regional geocoder: this Worker over the index in D1. `just
+# geocoder` runs it on this file with a local D1. A deployment copies it
+# to wrangler.deploy.toml (gitignored) and sets its own database,
+# domain, and page origins (DEPLOYMENTS.md, "The geocoder").
+name = "transit-geocoder"
+main = "src/index.ts"
+compatibility_date = "2024-09-02"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "transit-geocoder"
+database_id = "local"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]
+fallthrough = true
+
+[vars]
+ALLOWED_ORIGINS = "*"

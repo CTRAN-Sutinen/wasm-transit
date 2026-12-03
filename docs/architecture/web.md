@@ -405,7 +405,6 @@ the token names the person on a record.
 
 Parity covers the bus's answers. For things off the bus, an external
 service is sorted by what its answer becomes, not by how it is fetched.
-`/rt` and `/geocode` use the same proxy and are different kinds.
 
 | kind | its answer becomes | examples | rule |
 |---|---|---|---|
@@ -437,23 +436,23 @@ The contract:
   joins them. D-28's "rank stops and addresses together" is an example.
 - **Ops may echo an oracle's label and may not branch on it.** The
   router repeats a geocoded pin's name in the itinerary (D-37).
-- **The query policy is the deployment's** (which layers, how far, how
-  many): the server's policy file (`server/geocoder.json`,
-  `-geocoder-policy`). The server's proxy applies it and forwards only
-  the user's input from the page, so every host asks the same question.
+- **The query policy is the oracle's own** (which layers, how far, how
+  many). The regional geocoder holds it (`services/geocoder/src/`), and a
+  page sends only the user's input, so every host asks the same question.
 - **Discovery is the manifest's.** `/manifest`'s `services` lists each
-  service that the deployment offers (`{geocoder: {path, query}}`). A
-  service that it does not list is off, and the frames that need it say
-  so. The host never probes.
-- **Transport is the deployment's origin**, so a user's queries go no
-  further than the service that the deployment chose.
+  service that the deployment offers (`{geocoder: {url}}`). A service
+  that it does not list is off, and the frames that need it say so. The
+  host never probes.
+- **The deployment names the host**, so a user's queries go no further
+  than the service that the deployment chose. The map page's policy
+  admits that host and no other.
 - **Durability.** Nothing durable keeps a query or an oracle's id for a
-  result (Pelias's `gid`). Only the point and its label stay. The
+  result (the geocoder's `gid`). Only the point and its label stay. The
   oracle's data drifts, and a saved trip end must not drift with it.
 - **Failure.** If the oracle is down or slow, the user types a stop,
   taps the map, or shares a location. Nothing waits on the oracle.
-- **Parity.** caps-run asks an oracle the way a page does (`--ask`
-  through the deployment's path) and chains the answer into the ops.
+- **Parity.** caps-run asks an oracle the way a page does (`--ask` at
+  the URL that the manifest names) and chains the answer into the ops.
   The answers drift with the oracle's data, so sessions record them as
   reference, never as fixtures.
 
@@ -468,12 +467,19 @@ with the user, after you read **Because**.
 - **Because:** one op caller lets the gates prove parity and journal every op. A page that calls modules directly is outside both.
 - **Rejected:** migrating the original persona-tabbed app onto the engine; keeping it on the gate's allowlist.
 
-### The geocoder is an oracle the host calls (`/geocode`, `services.geocoder`, `ride-now` place search)
-- **Holds:** geocoding is an external service, not a document on the bus. Place search finds the network's stops and whatever the deployment's geocoder answers (addresses, streets, venues, places). The host follows the oracle contract in "External services" above.
-- **Because:** an op's answer depends only on the point, however the point was given (typed, tapped, located). So the geocoder only makes input easier. A gazetteer capability would rebuild a geocoder (interpolation, fuzzy matching, ranking, places) inside a module, and keeping places current is the hard part. The query policy is the deployment's, so every host asks the same question.
+### The geocoder is an oracle the host calls (`services.geocoder`, `ride-now` place search)
+- **Holds:** geocoding is an external service, not a document on the bus. Place search finds the network's stops and whatever the deployment's geocoder answers (addresses, streets, venues, towns). The host follows the oracle contract in "External services" above.
+- **Because:** an op's answer depends only on the point, however the point was given (typed, tapped, located). So the geocoder only makes input easier. A gazetteer capability would rebuild a geocoder inside a module, and keeping places current is the hard part. The query policy is the geocoder's, so every host asks the same question.
 - **Cost accepted:** no address search offline or where no geocoder runs. Typed addresses reach whoever runs the geocoder. Answers drift with its data, so nothing durable keeps a query, only the point and the name shown.
 - **Rejected:** a gazetteer document on the bus; leaving external answers to each host's judgment.
-- **Pinned:** `server/geocode_test.go`, `web/e2e/published-network.spec.mjs` ("ride now searches addresses through the geocoder"), the `--ask` runner gate.
+- **Pinned:** `server/services_test.go`, `web/e2e/published-network.spec.mjs` ("ride now searches addresses through the geocoder"), the `--ask` runner gate.
+
+### The geocoder is a small index of the region (`services/geocoder`)
+- **Holds:** one Worker on its own origin, shared by every UI and both deployment shapes, answers `autocomplete`, `search`, and `reverse` from a SQLite index of the region in D1. `build.mjs` writes the index as SQL from one OpenStreetMap extract: addresses, named streets (one searchable point for each name in each town, and a point every 50 m for reverse), venues, and towns, but never stops (the network finds them). A name is kept once within 150 m, because OSM tags many addresses on a node and again on the building. Search is FTS5 over the name and its words' other forms (Northeast and NE, Fourth and 4th, Road and Rd), never the town: every word typed must match, the last as a prefix in `autocomplete`, nearest the focus point first. Reverse answers the nearest address, venue, or street within 250 m (D-37). The same SQL loads a local D1 (`just geocoder`) and the deployment's.
+- **Because:** within one region, prefix search and distance from where the map looks cover what a rider types. A general geocoder (Pelias) needed Elasticsearch, libpostal, and several services, about 6.5 GB, and could not run where the static shape runs.
+- **Cost accepted:** no typo tolerance, no house-number interpolation (an address that OSM lacks is not found), and no intersections (QAF-87). Each is added when it is needed. A reload of the index answers nothing until it completes.
+- **Rejected:** Pelias; a hosted geocoder (a provider's terms and a per-request bill for the agency's riders).
+- **Pinned:** `services/geocoder/test/geocoder.test.mjs` (in `just test`), `web/e2e/published-network.spec.mjs`.
 
 ### Live feeds are named in a static file (`live-feeds.json`, kit's `readLiveFeeds`)
 - **Holds:** a deployment's GTFS-rt feeds are named in `live-feeds.json` beside the page, not in the manifest's `services`.
@@ -514,4 +520,4 @@ with the user, after you read **Because**.
 - **Because:** an archive read by Range requests caches poorly in a browser, and at about 90 MiB it is over Cloudflare's 25 MiB asset limit, so a static deployment drew OpenFreeMap. A Worker bound into one UI's deploy would meter every UI's tile requests against that UI, and would tie the tiles' updates to it.
 - **Cost accepted:** each tile a browser has not cached is a metered Worker request. A new archive is a new name in each deployment's settings.
 - **Rejected:** the archive served beside the pages by the Go server or a static host; R2 read by Range with no Worker; tiles unpacked into R2 as one object each; `pmtiles serve` for local runs (it is not the code that production runs, and sets neither the cache header nor the allowed origins).
-- **Pinned:** `web/e2e/tiles.spec.mjs`, `web/e2e/headers.spec.mjs` (the policy admits the service), `server/headers_test.go` (`TestThePolicyNamesTheTileService`), `server/geocode_test.go` (the manifest names the service by its URL).
+- **Pinned:** `web/e2e/tiles.spec.mjs`, `web/e2e/headers.spec.mjs` (the policy admits the service), `server/headers_test.go` (`TestThePolicyNamesTheRegionalServices`), `server/services_test.go` (the manifest names the service by its URL).

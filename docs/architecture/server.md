@@ -357,15 +357,6 @@ body or an answer only where the behavior needs it.
   `Access-Control-Allow-Origin`. It relays any URL for any caller, so
   the server binds 127.0.0.1 when it is on. A deployment's pages fetch
   the agency's feeds directly.
-- `/geocode/{autocomplete,search,reverse}` proxies the Pelias geocoder
-  that `-geocoder` names (`<url>/v1/<op>`). It forwards the user's input
-  only (`text`, the focus point, the reverse point), and adds the
-  deployment's query policy (`-geocoder-policy`, default
-  `server/geocoder.json`). It answers 404 when no geocoder is
-  configured. The geocoder is an oracle, never a document on the bus
-  ([web.md](web.md), "External services").
-  The justfile's `geocoder-build` and `geocoder` recipes run a local
-  Pelias.
 - `/manifest` holds the deployment's pins (`server/openapi.json` lists
   its fields), and the server omits the optional ones when they are
   empty. These need a word here:
@@ -382,10 +373,10 @@ body or an answer only where the behavior needs it.
   - `auth` says how a page signs in ("Authentication and
     authorization").
   - `services` lists the external services that the deployment offers:
-    one that the server proxies by its path
-    (`services.geocoder: {path, query}` with `-geocoder`), and one on
-    its own origin by its URL (`services.basemap: {url}` with
-    `-basemap`, the tile service's TileJSON).
+    one that the server answers by its path (`attachments`,
+    `work_orders`), and a regional service on its own origin by its URL
+    (`basemap: {url}` with `-basemap`, the tile service's TileJSON, and
+    `geocoder: {url}` with `-geocoder`).
 
   The server serves it `no-cache` with an ETag that names what it pins.
   The ETag is the store's manifest head. Without the store, it is a

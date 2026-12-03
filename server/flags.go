@@ -38,7 +38,6 @@ type settings struct {
 	policyFile     *string
 	geocoderURL    *string
 	rtProxy        *bool
-	geocoderPolicy *string
 	exportDir      *string
 	liveFeeds      *string
 	drain          *time.Duration
@@ -76,9 +75,8 @@ func serverFlags(fs *flag.FlagSet) *settings {
 		oidcScope:      fs.String("oidc-scope", "openid profile offline_access", "the scopes a page asks for, its access token's audience the server's -oidc-audience (for Entra: openid profile offline_access api://<server app>/<scope>)"),
 		oidcName:       fs.String("oidc-name-claim", "name", "dotted JWT claim path holding the person's name, recorded as a survey's surveyor: name (Entra's display name), preferred_username or upn (the UPN), email; a token without it records its sub"),
 		policyFile:     fs.String("policy", "", "the authorization policy document's source (JSON; a URL, bucket:<key>, or a dev path): seeds the store's policy pointer at first boot; with no -store it is the policy"),
-		geocoderURL:    fs.String("geocoder", "", "base URL of a Pelias geocoder (e.g. http://127.0.0.1:4000): enables /geocode/{autocomplete,search,reverse} and lists it in the manifest's services"),
+		geocoderURL:    fs.String("geocoder", "", "the base URL of the regional geocoder (services/geocoder; `just geocoder` runs it on http://127.0.0.1:8788): listed in the manifest's services as geocoder, and its origin is added to the map page's Content-Security-Policy. Without it, address search is off"),
 		rtProxy:        fs.Bool("rt-proxy", false, "serve /rt?url=, a relay to any http(s) feed for pages whose feeds send no CORS header — a DEV convenience: it relays for any caller, so bind localhost; a deployment's pages fetch the agency's feeds directly"),
-		geocoderPolicy: fs.String("geocoder-policy", dataPath("geocoder.json", "geocoder.json"), "the deployment's geocoder query policy (Pelias parameters per op), applied by the proxy"),
 		exportDir:      fs.String("export", "", "write the deployment as a static bundle into this directory (absent or empty) and exit: -dist's pages, the manifest, and every published document as blobs/<hash> and blobs/<hash>.gz — the paths this server answers (export.go)"),
 		liveFeeds:      fs.String("live-feeds", "", "with -export: the deployment's live-feeds.json (its agency feeds, no proxy), replacing -dist's dev copy"),
 		drain:          fs.Duration("drain", 5*time.Second, "on SIGTERM or SIGINT: how long /readyz answers 503 \"draining\" before the listener closes, so a load balancer stops sending first; then requests in flight get up to 30s to finish"),

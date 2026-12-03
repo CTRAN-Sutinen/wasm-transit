@@ -65,11 +65,9 @@ basemap = "http://127.0.0.1:8787/basemap.json"
 
 # --- Address search -----------------------------------------------------
 
-# A Pelias geocoder's base URL (`just geocoder` runs one on :4000):
-# turns on /geocode and address search on the pages.
-# geocoder = "http://127.0.0.1:4000"
-# What the server asks Pelias for (layers, distance, result counts).
-# geocoder-policy = "geocoder.json"
+# The regional geocoder (`just geocoder` runs it here): address search
+# on the pages. Search finds stops alone when it does not answer.
+geocoder = "http://127.0.0.1:8788"
 
 # --- Live feeds ---------------------------------------------------------
 

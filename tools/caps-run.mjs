@@ -92,11 +92,11 @@
 // a file. Steps run in command-line order, loads and ops alike, and
 // results print as JSON, one per line, in that order.
 //
-// --ask URL asks an oracle through the deployment's path, as a page does.
-// An oracle is an external service whose answer is an input that the user
-// could have given by hand (docs/architecture/web.md, "External
-// services"): `--ask 'http://127.0.0.1:8080/geocode/
-// autocomplete?text=peacehealth'`. Its JSON answer joins the session as a
+// --ask URL asks an oracle at the URL that the deployment's manifest
+// names, as a page does. An oracle is an external service whose answer is
+// an input that the user could have given by hand (docs/architecture/
+// web.md, "External services"): `--ask 'http://127.0.0.1:8788/
+// autocomplete?text=peacehealth'` asks the local geocoder (`just geocoder`). Its JSON answer joins the session as a
 // result (`$ask.features.0.geometry.coordinates.1`), so "the rider typed
 // X and picked the first" chains into the ops.
 //

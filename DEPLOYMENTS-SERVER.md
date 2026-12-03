@@ -185,7 +185,7 @@ The options you are most likely to use:
 | `-feed` | Where the GTFS file is: a web address, or `bucket:<name>` for the object `inputs/<name>` in the bucket. |
 | `-streets` | Where the street map file is, in the same forms. Turns on walking directions. |
 | `-publisher` | The agency's name, shown as the source of the schedule. |
-| `-geocoder` | The address of a Pelias geocoder. Turns on address search. |
+| `-geocoder` | The address of the geocoder (from `just geocoder-deploy`; [DEPLOYMENTS.md](DEPLOYMENTS.md), "The geocoder"). Turns on address search. |
 | `-basemap` | The address of the map's tile service (its `.json` address, from `just tiles-deploy`; [DEPLOYMENTS.md](DEPLOYMENTS.md), "The map's tile service"). Without it, the map uses OpenFreeMap. |
 | `-oidc-…`, `-policy` | Sign-in ([section 6](#6-turn-on-sign-in)). |
 | `-drain` | How long to wait before stopping ([section 7](#7-run-it-behind-a-load-balancer)). The default is 5 seconds. |
@@ -518,7 +518,7 @@ the first list must match exactly, because `/stops` is data and
   `/attachments`, `/builds`,
   `/permissions`, `/healthz`, `/readyz`;
 - everything under: `/blobs/`, `/pointers/`, `/logs/`, `/attachments/`,
-  `/geocode/`, `/basemap-assets/`.
+  `/basemap-assets/`.
 
 With nginx, where `transit-server` is the server's upstream:
 
@@ -526,7 +526,7 @@ With nginx, where `transit-server` is the server's upstream:
 location ~ ^/(manifest|edits|feed|network|network/document|network/boundary|streets|walks|plans|plans/retire|stops|stop-requests|stop-requests/work-order|service-alerts|alert-templates|attachments|builds|permissions|healthz|readyz)$ {
     proxy_pass http://transit-server;
 }
-location ~ ^/(blobs|pointers|logs|attachments|geocode|basemap-assets)/ {
+location ~ ^/(blobs|pointers|logs|attachments|basemap-assets)/ {
     proxy_pass http://transit-server;
 }
 location / {
@@ -539,7 +539,7 @@ assets (`ASSETS`) and the server's address in `SERVER`:
 
 ```js
 const exact = new Set(["/manifest", "/edits", "/feed", "/network", "/network/document", "/network/boundary", "/streets", "/walks", "/plans", "/plans/retire", "/stops", "/stop-requests", "/stop-requests/work-order", "/service-alerts", "/alert-templates", "/attachments", "/builds", "/permissions", "/healthz", "/readyz"]);
-const under = ["/blobs/", "/pointers/", "/logs/", "/attachments/", "/geocode/", "/basemap-assets/"];
+const under = ["/blobs/", "/pointers/", "/logs/", "/attachments/", "/basemap-assets/"];
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
