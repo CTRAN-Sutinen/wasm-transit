@@ -13,7 +13,11 @@ Getting there, and the alerts in force.
 - It boots from the published network or a hand-loaded zip, then loads
   the published streets and walks in the background. Until they land,
   or where none is published, walks are straight lines. A hand-loaded
-  zip walks no streets.
+  zip walks no streets. The walk table is the one over the network in
+  force: once a published pick takes effect, the server derives the
+  pick's (`/walks?network=`). A table over another network is never
+  used. A trip the router cannot plan says so in plain words, and the
+  router's reason stays out of sight.
 - Addresses come from the geocoder the manifest lists. The host sends
   only the typed text and a near point, shows the answer as given, and
   keeps no query ([web.md](../web.md), "External services").

@@ -1962,6 +1962,22 @@
           {
             "properties": {
               "edit": {
+                "const": "retire_route",
+                "type": "string"
+              },
+              "route": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "route"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
                 "const": "upsert_pattern",
                 "type": "string"
               },
@@ -3427,6 +3443,32 @@
               "from_secs",
               "to_secs",
               "delta_secs"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "interpolate_stop_times",
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              },
+              "round_secs": {
+                "default": null,
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "edit",
+              "pattern",
+              "round_secs"
             ],
             "type": "object"
           },

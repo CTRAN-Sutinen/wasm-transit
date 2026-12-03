@@ -1,7 +1,7 @@
 // The page's journal replays to the same output hashes (src/core/journal.ts;
 // tools/caps-run/journal.ts; docs/architecture/web.md, "The journal"). With --single,
 // the live document never left the page's assembly, so the board calls that
-// read it cannot repeat (QAF-49).
+// read it cannot repeat.
 
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";

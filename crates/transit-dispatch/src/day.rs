@@ -46,6 +46,35 @@ pub fn day_key(network_hash: &str, edits_hash: Option<&str>, date: &str) -> Stri
     format!("{network_hash}|{}|{date}", edits_hash.unwrap_or("-"))
 }
 
+/// The key of a combination's day. The members are sorted and each named once,
+/// so the same set always has one key.
+pub fn members_key(network_hash: &str, members: &[String]) -> String {
+    let mut set: Vec<&String> = members.iter().collect();
+    set.sort();
+    set.dedup();
+    format!(
+        "{network_hash}|members|{}",
+        serde_json::to_string(&set).expect("a list of strings serializes")
+    )
+}
+
+/// A combination's day names no date, so it has no edits. Each member must be
+/// a service type of the network.
+pub fn members_day(network: &Network, members: &[String]) -> Result<Day, String> {
+    if members.is_empty() {
+        return Err("members names no service type".into());
+    }
+    if let Some(unknown) = members
+        .iter()
+        .find(|m| !network.service_types.contains_key(m.as_str()))
+    {
+        return Err(format!("the network has no service type {unknown}"));
+    }
+    let trips = transit_network::materialize_members(network, members)
+        .map_err(|e| format!("the network does not materialize: {e}"))?;
+    Ok(Day { trips, edits: None })
+}
+
 /// Read a request's date before any document, so a date that does not parse
 /// is the caller's error and not a missing document.
 pub fn day_date(date: &str) -> Result<Date, String> {

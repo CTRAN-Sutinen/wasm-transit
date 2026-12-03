@@ -144,22 +144,9 @@ It does not stop any step.
 
 IDs continue `docs/QA-FINDINGS.md`'s sequence.
 
-- **QAF-114 DEFECT** — The server's walk table is always derived over
-  the `-feed` import's network (`server/imports/streets.go`, the `walks` op on
-  `feed.networkHash`), never over the pick in force. Once a published
-  pick that changes the network takes effect, ride now's trip planner
-  refuses the walk table, and **no trip can be planned** for any rider.
-  Pin: step 3.2; also Van Mall TC → Fisher's Landing TC, leave now.
-- **QAF-115 UI COPY** — Ride now shows the router's refusal to the
-  rider word for word, hashes and all, overflowing the panel.
-  Pin: step 3.2 screenshot.
 - **QAF-116 CONTRACT GAP** — A stop event may carry a request it
   predates: Permitted on 2026-10-01 was accepted naming request
   9901-20261113, requested 2026-11-13. Completing that request before
   its requested date is refused, so the two checks disagree.
   Pin: step 1, a request left at today's date while its stage events
   are backdated.
-- **QAF-117 UI** — The stop display's center layout, at a stop that is
-  not a station, tags every departure with the stop's own name where a
-  bay would go.
-  Pin: step 4, `?stop=9906&layout=center`.

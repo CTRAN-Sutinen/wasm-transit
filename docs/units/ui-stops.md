@@ -49,7 +49,9 @@ a plan only says which stops its service visits.
    length, and the planner uses `adjust_running_time` (D-143). The trace, the
    streets to confirm, and the commit are on the bus (cap-streets
    `route`'s `to_confirm`, `crates/transit-streets/tests/bus_profile_law_test.rs`;
-   author `draw_alignment`). What is left is the gesture.
+   author `draw_alignment`). The re-time of the stops between timepoints
+   is the `interpolate_stop_times` edit (cap-author/OPS.md); the stage does
+   not call it yet. What is left is the stage's use of both edits.
 
 ## Done when
 

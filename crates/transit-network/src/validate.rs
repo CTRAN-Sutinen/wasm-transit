@@ -351,6 +351,7 @@ pub fn validation_issues_under(
                         } else {
                             None
                         };
+                        let next_route = ends.get(r.trip.as_str()).map(|(route, _)| route.to_string()).unwrap_or_default();
                         let issue = if start <= pstart {
                             Some(NetworkError::BlockOutOfOrder {
                                 block: block_id.clone(),
@@ -363,6 +364,7 @@ pub fn validation_issues_under(
                                 arrival_secs: arrival,
                                 next: r.trip.clone(),
                                 start_secs: start,
+                                route: next_route,
                             })
                         } else if let Some((required_secs, source)) =
                             required.filter(|&(secs, _)| arrival.saturating_add(secs) > start)
@@ -373,6 +375,9 @@ pub fn validation_issues_under(
                                 gap_secs: start - arrival,
                                 required_secs,
                                 required_by: source,
+                                next: r.trip.clone(),
+                                start_secs: start,
+                                route: next_route,
                             })
                         } else {
                             None

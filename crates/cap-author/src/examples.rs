@@ -116,6 +116,7 @@ fn edit_kinds() -> Vec<serde_json::Value> {
         json!({ "edit": "set_span", "route": "10", "direction": "0", "service_type": "WK", "last_secs": 36000, "headway_secs": 1800 }),
         json!({ "edit": "adjust_running_time", "route": "10", "direction": "0", "service_type": "WK",
             "from_secs": 28800, "to_secs": 32400, "delta_secs": 120 }),
+        json!({ "edit": "interpolate_stop_times", "pattern": "pat-10-0-1", "round_secs": 60 }),
         json!({ "edit": "insert_direction_stop", "route": "10", "direction": "0", "stop": "D", "after": "A" }),
         json!({ "edit": "remove_direction_stop", "route": "10", "direction": "0", "stop": "D" }),
         json!({ "edit": "add_block", "id": "B2" }),
@@ -127,6 +128,7 @@ fn edit_kinds() -> Vec<serde_json::Value> {
         json!({ "edit": "upsert_pattern", "id": "pat-50", "pattern": { "route": "50", "name": "50 Main", "stops": [
             { "stop": "A", "distance_m": 0.0, "timepoint": true }, { "stop": "B", "distance_m": 800.0, "timepoint": true } ],
             "timing": [ { "start_secs": 0, "end_secs": 86400, "at_timepoints": [0, 240] } ] } }),
+        json!({ "edit": "retire_route", "route": "50" }),
         json!({ "edit": "upsert_service_type", "id": "XMAS", "service_type": { "name": "Christmas", "rule": {
             "days": { "mon": false, "tue": false, "wed": false, "thu": false, "fri": false, "sat": false, "sun": false },
             "ranges": [], "exceptions": [ { "date": "2026-12-25", "state": "added" } ] } } }),

@@ -103,6 +103,7 @@
                   ? "hero"
                   : "band"}
               bays={display.layout === "center"}
+              here={display.stop?.id}
             />
           </div>
         {/each}

@@ -66,6 +66,9 @@ pub enum NetworkEdit {
     RemoveRoute {
         id: String,
     },
+    RetireRoute {
+        route: String,
+    },
     UpsertPattern {
         id: String,
         pattern: Pattern,
@@ -412,6 +415,12 @@ pub enum NetworkEdit {
         to_secs: u32,
         delta_secs: i32,
     },
+    InterpolateStopTimes {
+        pattern: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        round_secs: Option<u32>,
+    },
     InsertDirectionStop {
         route: String,
         #[serde(default)]
@@ -612,6 +621,7 @@ pub fn apply_edits_reporting(
                 redraw,
                 id,
             } => draw_alignment(&mut next, pattern, points, *redraw, id, &mut touched),
+            NetworkEdit::RetireRoute { route } => retire_route(&mut next, route, &mut touched),
             _ => apply_one(&mut next, edit),
         }
         .map_err(|reason| EditError { index, reason })?;
@@ -624,6 +634,72 @@ pub fn apply_edits_reporting(
         created,
         touched,
     })
+}
+
+fn remove_trip(net: &mut Network, trip: &str) -> Result<(), String> {
+    exists(net.trip(trip).is_some(), "trip", trip)?;
+    timetable_edit::remove_trips(net, &[trip.to_string()].into_iter().collect());
+    Ok(())
+}
+
+/// The route's trips go one at a time, as `remove_trip` takes them. Its
+/// pattern trips, patterns and the route follow. A fare rule, an attribution
+/// or a translation that still names the route refuses the whole edit.
+fn retire_route(
+    net: &mut Network,
+    route: &str,
+    touched: &mut Vec<TouchedEntity>,
+) -> Result<Option<CreatedEntity>, String> {
+    exists(net.routes.contains_key(route), "route", route)?;
+    if let Some(rule) = net
+        .fares
+        .zone_fare_rules
+        .iter()
+        .find(|r| r.route.as_deref() == Some(route))
+    {
+        return Err(format!(
+            "route {route} is named by a zone fare rule for fare {}",
+            rule.fare
+        ));
+    }
+    if net
+        .attributions
+        .iter()
+        .any(|a| matches!(&a.scope, Some(AttributionScope::Route(r)) if r == route))
+    {
+        return Err(format!("route {route} is named by an attribution"));
+    }
+    if net
+        .translations
+        .iter()
+        .any(|t| t.table == "routes" && t.record.as_deref() == Some(route))
+    {
+        return Err(format!("route {route} has a translation"));
+    }
+    let patterns: std::collections::BTreeSet<String> = net
+        .patterns
+        .iter()
+        .filter(|(_, p)| p.route == route)
+        .map(|(id, _)| id.clone())
+        .collect();
+    let trips: std::collections::BTreeSet<String> = net
+        .pattern_trips
+        .values()
+        .filter(|pt| patterns.contains(&pt.pattern))
+        .flat_map(|pt| pt.trips.iter().map(|t| t.id.clone()))
+        .collect();
+    for trip in &trips {
+        remove_trip(net, trip)?;
+    }
+    net.pattern_trips
+        .retain(|_, pt| !patterns.contains(&pt.pattern));
+    net.patterns.retain(|id, _| !patterns.contains(id));
+    net.routes.remove(route);
+    touched.push(TouchedEntity {
+        kind: "route".into(),
+        id: route.into(),
+    });
+    Ok(None)
 }
 
 fn draw_alignment(
@@ -1016,10 +1092,7 @@ fn apply_one(net: &mut Network, edit: &NetworkEdit) -> Result<Option<CreatedEnti
                 start_secs: *to_secs,
             };
         }
-        NetworkEdit::RemoveTrip { trip } => {
-            exists(net.trip(trip).is_some(), "trip", trip)?;
-            timetable_edit::remove_trips(net, &[trip.clone()].into_iter().collect());
-        }
+        NetworkEdit::RemoveTrip { trip } => remove_trip(net, trip)?,
         NetworkEdit::RemovePatternTrips { id } => {
             let pt = net
                 .pattern_trips
@@ -1097,7 +1170,9 @@ fn apply_one(net: &mut Network, edit: &NetworkEdit) -> Result<Option<CreatedEnti
         NetworkEdit::SetPublisher { publisher } => net.publisher = publisher.clone(),
         NetworkEdit::SetFares { fares } => net.fares = fares.clone(),
         _ => {
-            unreachable!("gestures apply in apply_gesture; draw_alignment in apply_edits_reporting")
+            unreachable!(
+                "gestures apply in apply_gesture; draw_alignment and retire_route in apply_edits_reporting"
+            )
         }
     }
     Ok(None)

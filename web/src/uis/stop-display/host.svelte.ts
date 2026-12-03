@@ -161,7 +161,7 @@ const request = declaredGraph(
     },
     rt_live: {
       clear: () => (live = null),
-      // The display never reads the live document. The board reads it by hash because rt created it in the linked module, so it never crosses to the page (QAF-49).
+      // The display never reads the live document. The board reads it by hash because rt created it in the linked module, so it never crosses to the page.
       apply: (a, _, args) => {
         live = produced("live", a.live ?? undefined, "rt", a.live_hash, {
           remint: { op: "live", args },

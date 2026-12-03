@@ -432,6 +432,7 @@ fn live_resolves_the_snapshot_into_model_vocabulary() {
         live_hash,
         live: day,
         summary,
+        ..
     } = live(None).unwrap()
     else {
         panic!("live")
@@ -469,7 +470,7 @@ fn live_resolves_the_snapshot_into_model_vocabulary() {
     assert_eq!(summary.counts.very_late, 1);
 
     // A host whose readers are linked beside rt declines the document and reads
-    // it by hash, with the same document and summary (QAF-49).
+    // it by hash, with the same document and summary.
     let bare = cap_rt::dispatch(cap_rt::Request::Live {
         network_hash: network_hash.clone(),
         boundary_hash: Some(boundary_hash.clone()),
@@ -485,6 +486,7 @@ fn live_resolves_the_snapshot_into_model_vocabulary() {
         live_hash: same,
         live: none,
         summary: again,
+        ..
     } = bare
     else {
         panic!("live")
@@ -586,6 +588,77 @@ fn live_carries_the_alerts_in_force() {
     assert_eq!(live.alerts.len(), 1);
     assert_eq!(live.alerts[0].header, "Route 10 detour");
     assert_eq!(live.alerts[0].scopes[0].route.as_deref(), Some("10"));
+}
+
+/// A host that declines the document still gets the vehicles and the alerts,
+/// as the document holds them. The default answer carries neither field.
+#[test]
+fn live_declined_document_carries_vehicles_and_alerts() {
+    let (network_hash, boundary_hash) = load_fixture();
+    let cap_rt::Response::Decode { rt_hash, .. } = cap_rt::dispatch(cap_rt::Request::Decode {
+        bytes: include_bytes!("../../../web/e2e/fixtures/sample-rt.pb").to_vec(),
+    })
+    .unwrap() else {
+        panic!("decode")
+    };
+    let doc = serde_json::json!({ "kind": "service_alerts", "schema_version": 2, "alerts": {
+        "a1": { "status": "published", "header": [{ "text": "Route 10 detour" }], "informed": [{ "route": "10" }] }
+    }});
+    let loaded: serde_json::Value = serde_json::from_str(&dispatch_json(
+        &serde_json::json!({ "op": "load_service_alerts", "alerts": doc }).to_string(),
+    ))
+    .unwrap();
+    let alerts_hash = loaded["ok"]["alerts_hash"].as_str().unwrap().to_string();
+    let Response::EncodeAlerts {
+        rt_hash: alerts_hash,
+        ..
+    } = dispatch(Request::EncodeAlerts {
+        network_hash: network_hash.clone(),
+        alerts_hash,
+        timestamp: 1_800_000_000,
+    })
+    .unwrap()
+    else {
+        panic!("encode_alerts")
+    };
+
+    let ask = |with_document| {
+        cap_rt::dispatch(cap_rt::Request::Live {
+            network_hash: network_hash.clone(),
+            boundary_hash: Some(boundary_hash.clone()),
+            rt_hash: Some(rt_hash.clone()),
+            vp_hash: Some(rt_hash.clone()),
+            alerts_hash: Some(alerts_hash.clone()),
+            window: None,
+            late_limit: None,
+            with_document,
+        })
+        .unwrap()
+    };
+
+    let full = ask(None);
+    let json = serde_json::to_value(&full).unwrap();
+    assert!(json.get("vehicles").is_none() && json.get("alerts").is_none());
+    let cap_rt::Response::Live {
+        live: Some(day), ..
+    } = full
+    else {
+        panic!("the document by default")
+    };
+    assert!(!day.vehicles.is_empty() && !day.alerts.is_empty());
+
+    let cap_rt::Response::Live {
+        live: declined,
+        vehicles,
+        alerts,
+        ..
+    } = ask(Some(false))
+    else {
+        panic!("live")
+    };
+    assert!(declined.is_none());
+    assert_eq!(vehicles.as_ref(), Some(&day.vehicles));
+    assert_eq!(alerts.as_ref(), Some(&day.alerts));
 }
 
 /// `live` reads the encoded feed as a rider's app would. A direction with no

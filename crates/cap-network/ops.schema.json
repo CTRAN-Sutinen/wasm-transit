@@ -2110,6 +2110,9 @@
                   "next": {
                     "type": "string"
                   },
+                  "route": {
+                    "type": "string"
+                  },
                   "start_secs": {
                     "format": "uint32",
                     "minimum": 0,
@@ -2124,7 +2127,8 @@
                   "trip",
                   "arrival_secs",
                   "next",
-                  "start_secs"
+                  "start_secs",
+                  "route"
                 ],
                 "type": "object"
               }
@@ -2153,10 +2157,21 @@
                     "minimum": 0,
                     "type": "integer"
                   },
+                  "next": {
+                    "type": "string"
+                  },
                   "required_by": {
                     "$ref": "#/$defs/RecoverySource"
                   },
                   "required_secs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "route": {
+                    "type": "string"
+                  },
+                  "start_secs": {
                     "format": "uint32",
                     "minimum": 0,
                     "type": "integer"
@@ -2167,7 +2182,10 @@
                   "after_trip",
                   "gap_secs",
                   "required_secs",
-                  "required_by"
+                  "required_by",
+                  "next",
+                  "start_secs",
+                  "route"
                 ],
                 "type": "object"
               }

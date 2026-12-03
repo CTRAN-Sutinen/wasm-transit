@@ -142,6 +142,28 @@ pub fn trip_instance(network: &Network, trip: &str, start_secs: u32) -> Option<M
     })
 }
 
+/// The base trips of every pattern trips whose service type is in `members`,
+/// on no date. Dated edits do not apply. Sorted as [`materialize`] sorts.
+pub fn materialize_members(
+    network: &Network,
+    members: &[String],
+) -> Result<Vec<MaterializedTrip>, NetworkError> {
+    let family: std::collections::BTreeSet<&str> = members.iter().map(String::as_str).collect();
+    let mut trips = Vec::new();
+    for (pattern_trips_id, service) in &network.pattern_trips {
+        if family.contains(service.service_type.as_str()) {
+            trips.extend(materialize_service(network, pattern_trips_id)?);
+        }
+    }
+    trips.sort_by(|a, b| {
+        a.start_secs
+            .cmp(&b.start_secs)
+            .then_with(|| a.pattern_trips.cmp(&b.pattern_trips))
+            .then_with(|| a.trip.cmp(&b.trip))
+    });
+    Ok(trips)
+}
+
 /// Sorted by start time, then pattern trips id, then trip id.
 pub fn materialize(network: &Network, date: Date) -> Result<Vec<MaterializedTrip>, NetworkError> {
     let mut trips = Vec::new();

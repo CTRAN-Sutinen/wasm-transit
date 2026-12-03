@@ -550,3 +550,39 @@ test.describe("a published pick", () => {
     }
   });
 });
+
+test("a route renamed, a trip removed, and the route retired", async ({
+  page,
+}) => {
+  await startPlan(page);
+  await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+  const rail = page.getByTestId("route-rail");
+  await rail.getByRole("radio", { name: /^10/ }).click();
+  await page.getByTestId("edit-toggle").click();
+
+  const edit = page.getByTestId("route-edit");
+  await edit.getByLabel("Name", { exact: true }).fill("Ten Express");
+  await edit.getByLabel("Long name", { exact: true }).fill("Ten Express Line");
+  await page.getByTestId("route-rename").click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(page.getByTestId("route-header")).toContainText("Ten Express");
+  await expect(page.getByTestId("route-header")).toContainText("Ten Express Line");
+
+  const line = page.getByTestId("string-line");
+  const trips = async () =>
+    Number((await line.textContent()).match(/(\d+) trips?/)[1]);
+  const before = await trips();
+  await line
+    .getByRole("button", { name: /Trip t10 at 8:00/ })
+    .dispatchEvent("pointerdown", { clientX: 0, pointerId: 1 });
+  await line.locator("svg").dispatchEvent("pointerup", { pointerId: 1 });
+  await page.getByTestId("gesture-trip").getByTestId("remove-trip").click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect.poll(trips).toBe(before - 1);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByTestId("route-retire").click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole("radio", { name: /Ten Express/ })).toHaveCount(0);
+});

@@ -134,7 +134,7 @@ The response also carries the summary that a status panel reads:
 - Vehicles by status.
 - The late list, worst first. `late_limit` sets its length (default 15). It lists late buses when positions exist, and late trips (predictions) when they do not.
 
-The live document registers where the op mints it. A module that links the board or the router reads it by `live_hash` at once. A host there may decline the document itself: `with_document: false` answers `live` as null. A module of its own registers the document with the kernel's `load_live`.
+The live document registers where the op mints it. A module that links the board or the router reads it by `live_hash` at once. A host there may decline the document itself: `with_document: false` answers `live` as null and carries the document's `vehicles` and `alerts` beside the summary, so the host still shows both. A module of its own registers the document with the kernel's `load_live`.
 
 ## encode_alerts
 

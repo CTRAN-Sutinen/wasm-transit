@@ -71,6 +71,8 @@ import type { Itinerary } from "../../types/Itinerary";
 import type { LegPath } from "../../types/LegPath";
 import type { LiveDay } from "../../types/LiveDay";
 import type { LiveSummary } from "../../types/LiveSummary";
+import type { LiveVehicle } from "../../types/LiveVehicle";
+import type { LiveAlert } from "../../types/LiveAlert";
 import type { Network } from "../../types/Network";
 import type { StopBoard } from "../../types/StopBoard";
 import type { WatchBoardStop } from "../../types/cap_board/WatchBoardStop";
@@ -220,10 +222,22 @@ let live: Doc<LiveDay> | null = null;
 const snapshots = emptySnapshots();
 let streets: Doc | null = null;
 let walks: Doc | null = null;
+
+// The deployment derives its walk table over one network. A pick in force
+// that is another network walks in straight lines (D-32) rather than
+// refusing every trip.
+function walksOver(net: Doc | null): Doc | null {
+  const table = walks?.value as { network_hash?: string } | undefined;
+  return net && table?.network_hash === net.pin ? walks : null;
+}
 /// The ends and the time are fixed when asked. A "now" plan asks again on every poll.
 let trip: { from: Place; to: Place; date: string; when: When } | null = null;
 
-type Live = { live: LiveDay; summary: LiveSummary };
+type Live = {
+  vehicles: LiveVehicle[];
+  alerts: LiveAlert[];
+  summary: LiveSummary;
+};
 
 const HERE_ID = "@here";
 
@@ -315,16 +329,16 @@ const request = declaredGraph(
         live = null;
         ride.live = null;
       },
-      // The page reads the document's vehicles and alerts. The board and the router read the same document by hash, because rt created it in the linked module.
-      apply: (a, touch) => {
-        const day = a.live;
-        if (!day) throw new Error("the live answer carries no document");
-        live = produced("live", day, "rt", a.live_hash);
-        ride.live = { live: day, summary: a.summary };
+      // The board and the router read the document by hash, because rt created it in the linked module.
+      apply: (a, touch, args) => {
+        live = produced("live", a.live ?? undefined, "rt", a.live_hash, {
+          remint: { op: "live", args },
+        });
+        const vehicles: LiveVehicle[] = a.vehicles ?? [];
+        ride.live = { vehicles, alerts: a.alerts ?? [], summary: a.summary };
         // A picked bus that moved on to its next trip is followed onto it.
         const v = ride.vehicle;
-        const now =
-          v && day.vehicles.find((x: { key: string }) => x.key === v.key);
+        const now = v && vehicles.find((x) => x.key === v.key);
         if (v && now && (now.trip !== v.trip || now.route !== v.route)) {
           ride.vehicle = { key: v.key, trip: now.trip, route: now.route };
           touch("vehicle");
@@ -417,7 +431,7 @@ const request = declaredGraph(
     live: () => live,
     watchlist: () => watchlist,
     streets: () => streets,
-    walks: () => walks,
+    walks: () => walksOver(network),
     trips: () => snapshots.trips,
     vehicles: () => snapshots.vehicles,
     alerts: () => snapshots.alerts,
@@ -545,7 +559,7 @@ const readers: Record<string, Reader<any>> = {
   walks: {
     read: async ({ signal }) => {
       if (!manifest || !(await available("router"))) return null;
-      const doc = await servedWalks({ manifest, signal });
+      const doc = await servedWalks({ manifest, signal }, network?.pin);
       return doc ? { value: doc, key: doc.pin ?? "" } : null;
     },
     adopt: async (doc: Doc | null) => {

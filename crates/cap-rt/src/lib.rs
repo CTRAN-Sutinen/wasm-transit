@@ -124,6 +124,12 @@ pub enum Response {
         live_hash: String,
         live: Option<LiveDay>,
         summary: LiveSummary,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        vehicles: Option<Vec<transit_live::LiveVehicle>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        alerts: Option<Vec<transit_live::LiveAlert>>,
     },
     RouteBuses {
         buses: Vec<transit_rt::RouteBus>,
@@ -248,11 +254,19 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             );
             let summary = transit_live::summarize(&live, late_limit.unwrap_or(15) as usize);
             let (live_hash, live) = kind::<transit_live::LiveDay>().register(live)?;
-            let live = with_document.unwrap_or(true).then(|| (*live).clone());
+            let with_document = with_document.unwrap_or(true);
+            let (vehicles, alerts) = if with_document {
+                (None, None)
+            } else {
+                (Some(live.vehicles.clone()), Some(live.alerts.clone()))
+            };
+            let live = with_document.then(|| (*live).clone());
             Ok(Response::Live {
                 live_hash,
                 live,
                 summary,
+                vehicles,
+                alerts,
             })
         }
         Request::RouteBuses {

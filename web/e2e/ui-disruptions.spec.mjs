@@ -434,6 +434,8 @@ test("dispatch: the gaps first, trips and a block cancelled, and notes on a rout
   expect(await write("Shelter glass broken.")).toContain(
     '"target":{"kind":"stop","stop":"C"}',
   );
+  // A note names its stop as riders do, not by id.
+  await expect(notes).toContainText("Stop Main & 3rd");
 });
 
 // Main & 2nd (B) is served by routes 10 and 20. A stop with a route is that

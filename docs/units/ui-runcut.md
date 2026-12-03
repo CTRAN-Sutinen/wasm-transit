@@ -26,7 +26,7 @@ It follows the generated-UI procedure (`docs/architecture/generated-uis.md`). Th
 | # | op(s) | state |
 |---|---|---|
 | 1 | runcut `blocks`, `block_trips`; runs `pieces`, `cut` | op exists: where a block is cut, at its reliefs under the rules |
-| 2 | runcut `fleet_summary`, `suggest_blocks` | op exists: a proposal's vehicle need is `suggest_blocks`' added_vehicles; fleet summary per service type, QAF-3 |
+| 2 | runcut `fleet_summary`, `suggest_blocks` | op exists: a proposal's vehicle need is `suggest_blocks`' added_vehicles; fleet summary per date or per service combination (`members`) |
 | 3 | author `apply` issues (`scheduling_constraints_hash`), runcut `recovery` | op exists: a wait is judged against the recovery required there, and the recovery view shows required vs slack |
 | 4 | author `apply` (`add_block`, `add_block_trip`, `remove_block_trip`, `set_layover`), runcut `suggest_blocks` | op exists: a suggested chaining, adopted through its edits |
 | 5 | none | gap: deadhead estimation over cap-streets (`docs/ROADMAP.md` 2, 6) |

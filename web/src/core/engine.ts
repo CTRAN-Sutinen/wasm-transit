@@ -889,16 +889,29 @@ export async function servedStreets(
   return doc;
 }
 
+// The manifest names the walk table over the deployment's feed. A pick in
+// force is another network, and the server derives its table on request.
 export async function servedWalks(
   opts: ReadOptions = {},
+  network: string | null = null,
 ): Promise<Doc<WalkTable> | null> {
-  const pin = (await manifestOf(opts)).walks_hash;
-  if (!pin) return null;
-  const doc = new Doc<WalkTable>(
-    "walks",
-    { value: await blobJson<WalkTable>(pin, opts.signal) },
-    { pin },
-  );
+  const manifest = await manifestOf(opts);
+  if (!manifest.walks_hash) return null;
+  let pin: string = manifest.walks_hash;
+  let value: WalkTable;
+  if (network && network !== manifest.network_hash) {
+    const resp = await getOk(
+      `walks?network=${encodeURIComponent(network)}`,
+      opts.signal,
+      { absent: [404] },
+    );
+    if (!resp) return null;
+    value = (await resp.json()) as WalkTable;
+    pin = resp.headers.get("ETag")?.replace(/"/g, "") || pin;
+  } else {
+    value = await blobJson<WalkTable>(pin, opts.signal);
+  }
+  const doc = new Doc<WalkTable>("walks", { value }, { pin });
   await load("router", doc);
   return doc;
 }

@@ -71,6 +71,7 @@ The answer has:
 - the departures.
 - the max gap, and the departure it follows.
 - the per-hour profile: departures, max gap, and median gap, for the gaps that start in the hour. A gap belongs to the hour it starts in.
+- `by_route`: the same profile for each route that serves the stop, in route id order, over that route's departures alone. The routes' departures sum to the stop's.
 
 Gaps run between consecutive distinct departure times. Two routes that leave together make no gap. Final-stop visits are arrivals, never departures.
 

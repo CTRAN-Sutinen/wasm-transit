@@ -225,16 +225,16 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
   }
 
   /// The base import is never edited in place. Changing an unframed plan asks for a fork first.
-  async function change(edits: NetworkEdit[]): Promise<void> {
+  async function change(edits: NetworkEdit[]): Promise<boolean> {
     const doc = active();
-    if (!doc) return;
+    if (!doc) return false;
     const refusal = refuse(doc);
     if (refusal !== null) {
       say(refusal, true);
-      return;
+      return false;
     }
     const applied = await apply(doc, edits);
-    if (!applied) return;
+    if (!applied) return false;
     (undo[page.activeKey] ??= []).push(doc);
     redo[page.activeKey] = [];
     await adopt(
@@ -242,6 +242,7 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
       { issues: applied.issues, warnings: applied.warnings },
       "Changed.",
     );
+    return true;
   }
 
   async function undoChange(): Promise<void> {
@@ -307,6 +308,23 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
     },
     retime: (trip: string, to_secs: number) =>
       change([{ edit: "retime_trip", trip, to_secs }]),
+    removeTrip: (trip: string) =>
+      change([{ edit: "remove_trip", trip }]).then((ok) => {
+        if (ok) page.selectedTrip = "";
+        return ok;
+      }),
+    renameRoute: (route: string, name: string, longName: string) => {
+      const current = active()?.routes[route];
+      if (!current) return Promise.resolve(false);
+      return change([
+        {
+          edit: "upsert_route",
+          id: route,
+          route: { ...current, name, long_name: longName || undefined },
+        },
+      ]);
+    },
+    retireRoute: (route: string) => change([{ edit: "retire_route", route }]),
     insertStop: (stop: string, after: string) =>
       change([
         {

@@ -168,7 +168,9 @@ There is one row for each trip, ordered by start. A row has these fields:
 - `run_secs`: its running time end to end. This is the last stop's arrival less its start, and each trip has its own.
 - Its departure at each column. It is null where the trip's pattern does not stop.
 
-The columns are every stop that those patterns visit, in route order. A column is flagged when it is a timepoint. The legend lists the patterns, most trips first. It marks the headway-band ones.
+The columns are every stop that those patterns visit, in route order. A column is flagged when it is a timepoint. The legend lists every pattern of the direction, most trips first. A pattern that the members run no trip on is listed with 0 trips, so a trip can be added to it, and it adds no column. The legend marks the headway-band ones.
+
+`copies` lists, sorted, the service types outside the members that run one-start trips on one of these patterns at exactly the starts the members run there. It is empty when none does, and it describes this network only, whatever the baseline.
 
 `compare_hash` names a loaded baseline. With it, a trip's id is its identity:
 

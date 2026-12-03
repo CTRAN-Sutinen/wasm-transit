@@ -12,11 +12,13 @@
     group,
     variant,
     bays = false,
+    here,
   }: {
     group: DepartureGroup;
     /// "hero" and "band" size to the size container that their placement gives them.
     variant: "row" | "hero" | "band";
     bays?: boolean;
+    here?: string;
   } = $props();
 
   const bg = $derived(routeColor(group.route_color) ?? "var(--accent)");
@@ -57,7 +59,7 @@
                 ●
               </span>{/if}
             {statusText(d.status, d.delay_secs)}
-            {#if bays}<span class="bay">
+            {#if bays && (d.platform || d.stop !== here)}<span class="bay">
                 {d.platform ? `Bay ${d.platform}` : d.stop_name}
               </span>{/if}
           </span>

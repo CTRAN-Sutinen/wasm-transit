@@ -231,7 +231,9 @@
   {:else if from.id === to.id}
     <p class="hint">Those are the same place.</p>
   {:else if error}
-    <p class="off">Couldn’t plan this trip right now ({error}).</p>
+    <p class="off" data-testid="plan-error" data-error={error}>
+      Couldn’t plan this trip right now.
+    </p>
   {:else if !plan}
     <div class="skeleton" role="progressbar" aria-label="planning the trip">
       <span></span><span></span>

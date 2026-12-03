@@ -10,6 +10,7 @@
 //!    Endpoints stay.
 //! 6. What a gesture cannot do is a named error.
 
+use proptest::prelude::*;
 use transit_network::{
     apply_edits, materialize, validation_issues, Departs, HeadwayBand, Network, NetworkEdit,
     NetworkWarning, TripRef,
@@ -144,16 +145,71 @@ fn the_span_trims_and_extends_at_the_edge_headway() {
     let refuse = |e| refused(&net, e);
     assert!(refuse(span(Some(26 * H), None)).contains("leaves this direction no trip"));
     // A bound is the new last departure, in even steps nearest the edge
-    // headway. 25:40 is within half a headway of 25:30, so it adds no trip.
+    // headway. 26:00 is half an hour past 25:30, so it adds one trip.
     let later = apply(&net, vec![span(None, Some(26 * H))]);
     assert_eq!(
         starts(&later, "10-weekday"),
         [28_800, 30_600, 91_800, 93_600]
     );
-    assert_eq!(
-        starts(&apply(&net, vec![span(None, Some(92_400))]), "10-weekday"),
-        [28_800, 30_600, 91_800]
+    // 25:40 is within half a headway of 25:30, so it is refused, not dropped.
+    assert!(refuse(span(None, Some(92_400))).contains(
+        "the last trip leaves at 25:30, within half a headway (15 min) of 25:40, so no trip is added"
+    ));
+}
+
+#[test]
+fn a_bound_within_half_a_headway_is_refused_with_the_edge_trip() {
+    let net = apply(
+        &network(),
+        vec![NetworkEdit::RetimeTrip {
+            trip: "10-weekday@28800".into(),
+            to_secs: 6 * H + 24 * 60,
+        }],
     );
+    let early = NetworkEdit::SetSpan {
+        route: "10".into(),
+        direction: None,
+        service_type: "weekday".into(),
+        first_secs: Some(6 * H),
+        last_secs: None,
+        headway_secs: Some(H),
+    };
+    assert_eq!(
+        refused(&net, early),
+        "the first trip leaves at 06:24, within half a headway (30 min) of 06:00, so no trip is added; give headway_secs, or move the trip with retime_trip"
+    );
+}
+
+proptest! {
+    /// A bound beyond the edge trip is refused, or the new edge trip departs
+    /// at the bound (cap-author/OPS.md, set_span).
+    #[test]
+    fn a_bound_beyond_the_edge_is_refused_or_met(
+        headway in prop::option::of(300u32..=3 * H),
+        late in any::<bool>(),
+        offset in 1u32..=3 * H,
+    ) {
+        let net = network();
+        let (first, last) = (28_800u32, 91_800u32);
+        let bound = if late { last + offset } else { first.saturating_sub(offset) };
+        prop_assume!(late || bound < first);
+        let edit = if late {
+            NetworkEdit::SetSpan { route: "10".into(), direction: None, service_type: "weekday".into(), first_secs: None, last_secs: Some(bound), headway_secs: headway }
+        } else {
+            NetworkEdit::SetSpan { route: "10".into(), direction: None, service_type: "weekday".into(), first_secs: Some(bound), last_secs: None, headway_secs: headway }
+        };
+        match apply_edits(&net, &[edit]) {
+            Err(_) => {}
+            Ok(next) => {
+                let got = starts(&next, "10-weekday");
+                if late {
+                    prop_assert_eq!(got.last().copied(), Some(bound));
+                } else {
+                    prop_assert_eq!(got.first().copied(), Some(bound));
+                }
+            }
+        }
+    }
 }
 
 #[test]

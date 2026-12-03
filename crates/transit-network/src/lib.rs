@@ -78,8 +78,8 @@ pub use listing::{
     TimetableStop, TimetableTrip, VariantStop,
 };
 pub use materialize::{
-    materialize, materialize_service, produce_times, trip_arrival_end_secs, trip_instance,
-    MaterializedTrip, StopTime,
+    materialize, materialize_members, materialize_service, produce_times, trip_arrival_end_secs,
+    trip_instance, MaterializedTrip, StopTime,
 };
 pub use model::{
     Alignment, AlignmentId, AlignmentPoint, Anchor, Block, CalendarException, CalendarRule, Coord,

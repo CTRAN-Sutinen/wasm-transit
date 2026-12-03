@@ -55,6 +55,13 @@ pub(super) fn apply(
             *to_secs,
             *delta_secs,
         )?,
+        NetworkEdit::InterpolateStopTimes {
+            pattern,
+            round_secs,
+        } => {
+            timetable_edit::interpolate_stop_times(net, pattern, round_secs.unwrap_or(60))?;
+            None
+        }
         NetworkEdit::ToggleTimepoint { pattern, index } => {
             let before = net.patterns.get(pattern).cloned();
             let p = get_mut(&mut net.patterns, pattern, "pattern")?;

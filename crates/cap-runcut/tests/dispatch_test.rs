@@ -130,7 +130,8 @@ fn the_fleet_summary_folds_the_day_into_one_answer() {
     let summary = match dispatch(Request::FleetSummary {
         network_hash: network_hash.clone(),
         edits_hash: None,
-        date: DATE.into(),
+        date: Some(DATE.into()),
+        members: None,
     })
     .unwrap()
     {
@@ -172,7 +173,8 @@ fn the_fleet_summary_folds_the_day_into_one_answer() {
     let parked = match dispatch(Request::FleetSummary {
         network_hash,
         edits_hash: None,
-        date: "2026-10-24".into(),
+        date: Some("2026-10-24".into()),
+        members: None,
     })
     .unwrap()
     {
@@ -620,7 +622,8 @@ fn a_suggestion_adopts_into_the_fleet_it_names() {
     let fleet = match dispatch(Request::FleetSummary {
         network_hash: adopted_hash,
         edits_hash: None,
-        date: DATE.into(),
+        date: Some(DATE.into()),
+        members: None,
     })
     .unwrap()
     {
@@ -629,4 +632,53 @@ fn a_suggestion_adopts_into_the_fleet_it_names() {
     };
     assert_eq!(fleet.peak_vehicles, suggestion.peak_vehicles);
     assert_eq!(suggestion.added_vehicles, suggestion.peak_vehicles);
+}
+
+/// fleet_summary takes a date or its members, never both or neither. The
+/// members that run on the date make that date's fleet.
+#[test]
+fn the_fleet_summary_takes_a_date_or_its_members() {
+    let network_hash = load_network();
+    let date = transit_date::Date::read(DATE).unwrap();
+    let running: Vec<String> = derived_network()
+        .service_types
+        .iter()
+        .filter(|(_, st)| st.rule.runs_on(date))
+        .map(|(id, _)| id.clone())
+        .collect();
+    assert!(!running.is_empty(), "the fixture runs on its Friday");
+
+    let ask = |date: Option<&str>, members: Option<Vec<String>>, edits_hash: Option<String>| {
+        dispatch(Request::FleetSummary {
+            network_hash: network_hash.clone(),
+            edits_hash,
+            date: date.map(String::from),
+            members,
+        })
+    };
+    let Response::FleetSummary { summary: by_date } = ask(Some(DATE), None, None).unwrap() else {
+        panic!("fleet_summary")
+    };
+    let Response::FleetSummary {
+        summary: by_members,
+    } = ask(None, Some(running), None).unwrap()
+    else {
+        panic!("fleet_summary")
+    };
+    assert_eq!(by_members, by_date, "the members that run on the date");
+
+    assert!(
+        ask(Some(DATE), Some(vec!["WK".into()]), None).is_err(),
+        "both"
+    );
+    assert!(ask(None, None, None).is_err(), "neither");
+    assert!(ask(None, Some(vec![]), None).is_err(), "no member");
+    assert!(
+        ask(None, Some(vec!["no-such-type".into()]), None).is_err(),
+        "an unknown service type"
+    );
+    assert!(
+        ask(None, Some(vec!["WK".into()]), Some("0".repeat(64))).is_err(),
+        "edits are dated, so they do not apply to members"
+    );
 }

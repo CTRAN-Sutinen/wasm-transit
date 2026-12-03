@@ -344,6 +344,17 @@
         "operationId": "getWalks",
         "summary": "Get the walk table over the published streets and network.",
         "description": "The ETag is the walk table hash. The body is gzipped (Content-Encoding) when Accept-Encoding names gzip. The handler accepts any method.",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "description": "A published pick's network hash. The walk table is derived over that network, read from the store, on its first request. Absent, or the feed's network hash, answers the table the manifest pins.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The walk table.",
@@ -361,7 +372,7 @@
             "description": "The If-None-Match header names the current ETag."
           },
           "404": {
-            "description": "No feed or no street layer is configured.",
+            "description": "No feed or no street layer is configured, or the store holds no network with that hash.",
             "content": {
               "text/plain": {
                 "schema": {

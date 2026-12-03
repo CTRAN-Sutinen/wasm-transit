@@ -14,6 +14,7 @@
     members,
     editType,
     alsoIn,
+    copies = [],
     onedittype,
     stops,
     allStops = [],
@@ -26,12 +27,14 @@
     onretime,
     oninsertstop,
     onremovestop,
+    onremovetrip,
   }: {
     framed: boolean;
     locked?: string;
     members: string[];
     editType: string;
     alsoIn: string[];
+    copies?: string[];
     onedittype: (type: string) => void;
     stops: TimetableStop[];
     allStops?: { value: string; label: string; sub?: string }[];
@@ -44,6 +47,7 @@
     onretime: (trip: string, toSecs: number) => void;
     oninsertstop: (stop: string, after: string) => void;
     onremovestop: (stop: string) => void;
+    onremovetrip?: (trip: string) => void;
   } = $props();
 
   let first = $state("");
@@ -110,6 +114,11 @@
           {#each alsoIn as g (g)}<li>{g}</li>{/each}
         </ul>
       {/if}
+    {/if}
+    {#if copies.length > 0}
+      <p class="muted" data-testid="copy-warning">
+        {copies.join(", ")} {copies.length === 1 ? "carries" : "carry"} a copy of these trips. This change leaves {copies.length === 1 ? "it" : "them"} as {copies.length === 1 ? "it is" : "they are"}.
+      </p>
     {/if}
   </div>
   <fieldset disabled={!framed}>
@@ -236,7 +245,20 @@
             >
               Move
             </Button>
+            {#if onremovetrip}
+              <Button
+                variant="quiet"
+                size="sm"
+                data-testid="remove-trip"
+                onclick={() => onremovetrip(selectedTrip.trip)}
+              >
+                Remove trip
+              </Button>
+            {/if}
           </span>
+          {#if onremovetrip}
+            <p class="muted">Remove takes the trip out of its block too.</p>
+          {/if}
         {:else}
           <p class="muted">
             Pick a line on the string-line — or drag it — to move that trip

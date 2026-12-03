@@ -69,16 +69,33 @@
   const feedCancels = $derived(rows((d) => !!d.trip && d.from === "feed"));
   const ownCancels = $derived(rows((d) => !!d.trip && d.from === "edits"));
 
+  const stopName = (id: string) =>
+    stops.find((st) => st.stop_id === id)?.name ?? id;
+
+  // The day's disruptions name a cancelled trip by its route and first stop.
+  function tripAbout(trip: string, start: number): string {
+    const row = (day?.routes ?? [])
+      .flatMap((r) => r.disruptions.map((d) => ({ route: r.name, d })))
+      .find(
+        ({ d }) =>
+          d.trip === trip && (d.start_secs == null || d.start_secs === start),
+      );
+    const when = timeText(start);
+    if (!row) return `Trip ${trip} at ${when}`;
+    const from = row.d.first_stop?.name;
+    return `Route ${row.route}, the ${when} trip${from ? ` from ${from}` : ""}`;
+  }
+
   function about(target: NoteTarget): string {
     switch (target.kind) {
       case "trip":
-        return `Trip ${target.trip} at ${timeText(target.start_secs)}`;
+        return tripAbout(target.trip, target.start_secs);
       case "edit":
         return `Record ${target.id}`;
       case "alert":
         return `Alert ${target.id}`;
       case "stop":
-        return `Stop ${target.stop}`;
+        return `Stop ${stopName(target.stop)}`;
       case "route":
         return `Route ${routeName(target.route)}`;
       case "block":

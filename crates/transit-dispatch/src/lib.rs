@@ -23,7 +23,7 @@
 //!   departures (tests/alert_reach_law_test).
 
 pub mod day;
-pub use day::{day, day_date, day_key, day_of, Day, DayEdits};
+pub use day::{day, day_date, day_key, day_of, members_day, members_key, Day, DayEdits};
 
 pub mod board;
 pub use board::{

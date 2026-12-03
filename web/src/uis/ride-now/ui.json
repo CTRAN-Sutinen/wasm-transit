@@ -79,12 +79,12 @@
     {
       "id": "walks",
       "name": "the walks",
-      "from": "the walk table the manifest pins (blobs/<hash>)",
+      "from": "the walk table over the network in force: the one the manifest pins (blobs/<hash>), or GET walks?network=<hash> for a published pick",
       "every_s": 300,
       "limit_s": 60,
       "keeps": "last",
       "feeds": ["walks"],
-      "after": ["manifest"],
+      "after": ["manifest", "network"],
       "fails_as": ["The server, or the device's network"]
     },
     {
@@ -247,7 +247,8 @@
           "boundary_hash": "$boundary",
           "rt_hash?": "$trips",
           "vp_hash?": "$vehicles",
-          "alerts_hash?": "$alerts"
+          "alerts_hash?": "$alerts",
+          "with_document": false
         }
       },
       {

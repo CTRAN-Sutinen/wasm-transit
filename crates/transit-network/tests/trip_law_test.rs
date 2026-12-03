@@ -772,6 +772,52 @@ proptest! {
         let issues = validation_issues(&next);
         prop_assert!(issues.is_empty(), "{:?}", issues);
     }
+
+    /// A retired route, its patterns and its trips are gone. Every other route
+    /// keeps its trips, and the network gains no issue (cap-author/OPS.md, "Trips").
+    #[test]
+    fn a_retired_route_is_gone_and_the_rest_stand(net in net_strategy(), pick in any::<prop::sample::Index>()) {
+        let mut net = net;
+        prop_assume!(!net.patterns.is_empty());
+        net.routes.insert("r1".into(), Route { mode: Mode::Bus, ..Default::default() });
+        let last = net.patterns.keys().last().cloned().unwrap();
+        net.patterns.get_mut(&last).unwrap().route = "r1".into();
+        let routes: Vec<String> = net.routes.keys().cloned().collect();
+        let route = routes[pick.index(routes.len())].clone();
+
+        let gone_patterns: BTreeSet<String> = net.patterns.iter().filter(|(_, p)| p.route == route).map(|(id, _)| id.clone()).collect();
+        let gone_trips: BTreeSet<String> = net.pattern_trips.values()
+            .filter(|pt| gone_patterns.contains(&pt.pattern))
+            .flat_map(|pt| pt.trips.iter().map(|t| t.id.clone()))
+            .collect();
+        let before: BTreeSet<String> = validation_issues(&net).iter().map(|i| format!("{i:?}")).collect();
+
+        let next = apply_edits(&net, &[NetworkEdit::RetireRoute { route: route.clone() }]).expect("the route is retired");
+        prop_assert!(!next.routes.contains_key(&route));
+        prop_assert!(gone_patterns.iter().all(|p| !next.patterns.contains_key(p)), "a pattern of {} remains", route);
+        for pt in next.pattern_trips.values() {
+            prop_assert!(!gone_patterns.contains(&pt.pattern), "pattern trips of {} remain", pt.pattern);
+            prop_assert!(pt.trips.iter().all(|t| !gone_trips.contains(&t.id)), "a trip of {} remains", route);
+        }
+        for (id, block) in &next.blocks {
+            prop_assert!(block.trips.iter().all(|r| !gone_trips.contains(&r.trip)), "{}: still names a trip of {}", id, route);
+        }
+        for (key, pt) in &net.pattern_trips {
+            if gone_patterns.contains(&pt.pattern) {
+                continue;
+            }
+            prop_assert_eq!(next.pattern_trips.get(key), Some(pt), "{} changed", key);
+        }
+        for (id, block) in &net.blocks {
+            let kept: Vec<&TripRef> = block.trips.iter().filter(|r| !gone_trips.contains(&r.trip)).collect();
+            match next.blocks.get(id) {
+                Some(b) => prop_assert_eq!(b.trips.iter().collect::<Vec<_>>(), kept, "{} did not close up", id),
+                None => prop_assert!(kept.is_empty(), "{} went with trips left", id),
+            }
+        }
+        let after: BTreeSet<String> = validation_issues(&next).iter().map(|i| format!("{i:?}")).collect();
+        prop_assert!(after.is_subset(&before), "new issues: {:?}", after.difference(&before).collect::<Vec<_>>());
+    }
 }
 
 #[derive(Clone, Debug)]

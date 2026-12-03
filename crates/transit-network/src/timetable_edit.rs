@@ -394,17 +394,23 @@ pub(crate) fn set_span(
     let pattern_of = |pt: &str| net.pattern_trips[pt].pattern.clone();
     let mut removed: Vec<String> = Vec::new();
     let mut added: Vec<(String, u32)> = Vec::new();
+    let clock = |s: u32| format!("{:02}:{:02}", s / 3600, s % 3600 / 60);
     if let Some(l) = last_secs {
         if l < last.2 {
             removed.extend(all.iter().filter(|r| r.2 > l).map(|r| r.1.clone()));
         } else {
             let tail = &starts[starts.len().saturating_sub(4)..];
             let h = edge_headway(tail.windows(2).map(|w| w[1] - w[0]).collect())?;
-            added.extend(
-                steps(last.2, l, h)
-                    .into_iter()
-                    .map(|t| (pattern_of(&last.0), t)),
-            );
+            let new = steps(last.2, l, h);
+            if new.is_empty() && l > last.2 {
+                return Err(format!(
+                    "the last trip leaves at {}, within half a headway ({} min) of {}, so no trip is added; give headway_secs, or move the trip with retime_trip",
+                    clock(last.2),
+                    h / 2 / 60,
+                    clock(l)
+                ));
+            }
+            added.extend(new.into_iter().map(|t| (pattern_of(&last.0), t)));
         }
     }
     if let Some(f) = first_secs {
@@ -413,11 +419,16 @@ pub(crate) fn set_span(
         } else {
             let head = &starts[..starts.len().min(4)];
             let h = edge_headway(head.windows(2).map(|w| w[1] - w[0]).collect())?;
-            added.extend(
-                steps(first.2, f, h)
-                    .into_iter()
-                    .map(|t| (pattern_of(&first.0), t)),
-            );
+            let new = steps(first.2, f, h);
+            if new.is_empty() && f < first.2 {
+                return Err(format!(
+                    "the first trip leaves at {}, within half a headway ({} min) of {}, so no trip is added; give headway_secs, or move the trip with retime_trip",
+                    clock(first.2),
+                    h / 2 / 60,
+                    clock(f)
+                ));
+            }
+            added.extend(new.into_iter().map(|t| (pattern_of(&first.0), t)));
         }
     }
     if removed.len() == all.len() {
@@ -500,6 +511,126 @@ pub(crate) fn adjust_running_time(
         }
     }
     Ok(None)
+}
+
+/// One gap between two timepoints: the visits in it, each with its distance
+/// from the earlier timepoint, and the distance between the two.
+struct Gap {
+    earlier: usize,
+    later: usize,
+    width: f64,
+    visits: Vec<(usize, f64)>,
+}
+
+/// Every trip that runs `pattern`, of every service type and every kind, has
+/// its visits between two timepoints re-timed by distance. A visit with no
+/// time gets one. A visit with a dwell keeps it.
+pub(crate) fn interpolate_stop_times(
+    net: &mut Network,
+    pattern: &str,
+    round_secs: u32,
+) -> Result<(), String> {
+    let p = net
+        .patterns
+        .get(pattern)
+        .ok_or_else(|| format!("unknown pattern {pattern}"))?;
+    let distance = |i: usize| -> Result<f64, String> {
+        let d = p.stops[i].distance_m;
+        if d.is_finite() {
+            Ok(d)
+        } else {
+            Err(format!(
+                "pattern {pattern} has no distance at stop {}",
+                p.stops[i].stop
+            ))
+        }
+    };
+    let timepoints = p.timepoint_positions();
+    let mut gaps = Vec::new();
+    for pair in timepoints.windows(2) {
+        let (earlier, later) = (pair[0], pair[1]);
+        if later == earlier + 1 {
+            continue;
+        }
+        let (d0, d1) = (distance(earlier)?, distance(later)?);
+        if d1 <= d0 {
+            return Err(format!(
+                "pattern {pattern} has no distance between timepoints {} and {}, so stop {} between them cannot be placed",
+                p.stops[earlier].stop,
+                p.stops[later].stop,
+                p.stops[earlier + 1].stop
+            ));
+        }
+        let mut visits = Vec::new();
+        for i in earlier + 1..later {
+            visits.push((i, (distance(i)? - d0).clamp(0.0, d1 - d0)));
+        }
+        gaps.push(Gap {
+            earlier,
+            later,
+            width: d1 - d0,
+            visits,
+        });
+    }
+    let stops = p.stops.len();
+    let round = round_secs.max(1);
+    for trip in pattern_trips_mut(net, pattern) {
+        if trip.times.len() != stops {
+            return Err(format!(
+                "trip {} has {} times for {stops} stops",
+                trip.id,
+                trip.times.len()
+            ));
+        }
+        interpolate_trip(trip, &gaps, round)?;
+    }
+    Ok(())
+}
+
+fn interpolate_trip(trip: &mut Trip, gaps: &[Gap], round: u32) -> Result<(), String> {
+    for gap in gaps {
+        let from = trip.times[gap.earlier]
+            .departure_secs
+            .or(trip.times[gap.earlier].arrival_secs)
+            .ok_or_else(|| format!("trip {} has no time at timepoint {}", trip.id, gap.earlier))?;
+        let to = trip.times[gap.later]
+            .arrival_secs
+            .or(trip.times[gap.later].departure_secs)
+            .ok_or_else(|| format!("trip {} has no time at timepoint {}", trip.id, gap.later))?;
+        if to < from {
+            return Err(format!(
+                "trip {} runs backward between timepoints {} and {}",
+                trip.id, gap.earlier, gap.later
+            ));
+        }
+        let span = (to - from) as f64;
+        for &(i, along) in &gap.visits {
+            let raw = from + ((span * along) / gap.width).floor() as u32;
+            let t = (raw / round * round).max(from);
+            set_visit_time(&mut trip.times[i], t)
+                .map_err(|()| format!("trip {} would run before its service day at stop {i}", trip.id))?;
+        }
+    }
+    Ok(())
+}
+
+/// A visit with no time gets one time, the way a timepoint stores it. A dwell
+/// moves with the time it has, so both sides shift by the same amount.
+fn set_visit_time(o: &mut StopOffset, t: u32) -> Result<(), ()> {
+    match (o.arrival_secs, o.departure_secs) {
+        (None, None) => {
+            o.arrival_secs = Some(t);
+            o.departure_secs = Some(t);
+        }
+        (arrival, departure) => {
+            let reference = arrival.or(departure).expect("one side is scheduled");
+            let by = t as i64 - reference as i64;
+            let shift = |v: u32| u32::try_from(v as i64 + by).map_err(|_| ());
+            o.arrival_secs = arrival.map(shift).transpose()?;
+            o.departure_secs = departure.map(shift).transpose()?;
+        }
+    }
+    Ok(())
 }
 
 /// The caller has already added the visit to the stops of the pattern.

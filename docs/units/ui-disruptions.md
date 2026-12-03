@@ -34,8 +34,6 @@ knows that the feed does not carry yet (D-213, 2026-12-02).
 - **Notes about more things.** `NoteTarget` gains a route, a block,
   and the day, with the notes kind's version and schema lock moved
   (`docs/FORMATS.md`).
-- **Late now leaves Dispatch.** The route view in Status keeps each
-  bus's adherence. QAF-127 goes with it.
 - Detours stay as below.
 
 The block-cancel op and the note targets do not touch `web/`. The page
@@ -96,9 +94,6 @@ server does not answer.
 
 ## Other open items
 
-- Dispatch's late list shows a bus twice when its block's next trip is
-  also late (QAF-127).
-- Dispatch's notes name their subject by id (QAF-128).
 - Partial cancels.
 
 ## Done when

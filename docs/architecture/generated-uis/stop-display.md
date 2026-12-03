@@ -3,6 +3,8 @@
 `stop-display` (`src/uis/stop-display/`) is the screen at a stop: a
 passenger information display over one `grouped_board` answer, in three
 full-screen layouts (a transit center, a single route, several routes).
+The transit-center layout tags a departure with its bay, or with its
+stop when that is not the stop shown.
 The alerts slot is always on screen. The stop and the layout live in the
 URL, so a screen reopens on its stop. It boots from the published
 network or a zip, reads the edits and the deployment's live feeds, and

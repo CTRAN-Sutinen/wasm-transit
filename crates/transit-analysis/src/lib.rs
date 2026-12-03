@@ -53,7 +53,7 @@ pub use calendar::{
 };
 
 mod stops;
-pub use stops::{stop_gaps, StopGaps, StopHourGaps, StopWait};
+pub use stops::{stop_gaps, RouteStopGaps, StopGaps, StopHourGaps, StopWait};
 
 mod transfers;
 pub use transfers::{

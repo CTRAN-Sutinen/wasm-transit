@@ -10,7 +10,7 @@ The answer has these parts:
 
 - `network_hash`: the hash of the next document. The document is already registered.
 - `network`: the next document.
-- `issues`: problems that gate export. A block's wait is `layover_infeasible {gap_secs, required_secs, required_by}` when it is shorter than the recovery required there. A layover's own authored length is slack. It is never the requirement. The required recovery comes from the first source that applies:
+- `issues`: problems that gate export. A block's wait is `layover_infeasible {gap_secs, required_secs, required_by, next, start_secs, route}` when it is shorter than the recovery required there. `next` is the trip after the wait, `start_secs` its start, and `route` its route. A layover's own authored length is slack. It is never the requirement. The required recovery comes from the first source that applies:
   - With `scheduling_constraints_hash`, the scheduling constraints' most specific recovery rule. `required_by` is `policy`, and the rule wins.
   - Otherwise, for a pair that has an authored layover, the smallest authored layover at that terminal. `required_by` is `terminal`.
 - `warnings`: problems that never gate. They are unassigned trips, and a pick with no service in its period.
@@ -42,6 +42,7 @@ Whole entities:
 - `remove_stop`, `remove_route`, `remove_pattern`, `remove_service_type`, `remove_pattern_trips`, `remove_block`, `remove_alignment`, `remove_operator`: remove the entity. A removal is refused while something references the entity.
   - A block that names a trip of the pattern trips refuses their removal, unless another row of pattern trips holds a trip with that id. So a trip moves to another row by an upsert of the new row, then the removal of the old one.
   - A pattern names its alignment. A route, a zone fare, or an attribution names its operator.
+- `retire_route {route}`: retire the route in one edit. Each trip of its patterns goes as `remove_trip` takes it, then its pattern trips, its patterns, and the route. It is refused while a zone fare rule, an attribution, or a translation names the route. The route is reported as touched.
 
 The feed's records:
 
@@ -53,6 +54,7 @@ Trips:
 - `retime_trip {trip, to_secs}`: move a one-start trip to start at `to_secs`. The trip keeps its id, its running times, and its blocks. Blocks name the trip by id.
 - `add_trip {pattern_trips, start_secs, id?}`: add a one-start trip at any start. It copies the times of the nearest one-start trip on the same pattern, under any service type, the earlier on a tie. The pattern's timing profile times it only when the pattern has no such trip. Without `id`, the id is `{pattern_trips}@{start}`. The id is reported in `created`.
 - `remove_trip {trip}`: remove the trip everywhere. Its pattern trips go when they are empty. Its block closes up, and goes when it is empty.
+- `interpolate_stop_times {pattern, round_secs?}`: re-time each visit between two timepoints of `pattern` on every trip that runs it, one-start and frequency trips alike, to its distance's time between them. The time is floored to `round_secs` (default 60; 0 or 1 keeps the seconds) and is never before the earlier timepoint. Timepoints, visits outside the first and last timepoint, and dwells stay as they are. It is refused when a stop between two timepoints has no distance to run between them, or when a distance is missing. A redraw moves no time, so this is the explicit re-time after a line is redrawn.
 
 Add one thing. Each of these is one thing a planner does, and each carries its own coherence rule. Without an `id`, the edit mints the first free id of its kind (`s1`, `r1`, `pat1`, `cal1`, `svc1`, or `b1`). The id is reported in `created`.
 
@@ -129,7 +131,7 @@ Timetable gestures. These address a route and a direction, and a service type fo
   - Open slots become new trips with new ids. They run on `pattern`, else on the pattern of the trip before. The pattern's profile times them. They are unassigned.
   - Surplus trips go.
   - Frequency trips are left alone.
-- `set_span {route, direction, service_type, first_secs?, last_secs?, headway_secs?}`: set the first and last trip. Trips before `first_secs` or after `last_secs` go. A bound past the first or last trip is reached at `headway_secs`, else at the edge's median gap. The new trips run on the edge trip's pattern.
+- `set_span {route, direction, service_type, first_secs?, last_secs?, headway_secs?}`: set the first and last trip. Trips before `first_secs` or after `last_secs` go. A bound past the first or last trip is reached at `headway_secs`, else at the edge's median gap. The new trips run on the edge trip's pattern. A bound within half a headway of the edge trip is refused.
 - `adjust_running_time {route, direction, service_type, from_secs, to_secs, delta_secs}`: the direction's one-start trips under that service type, departing from `from_secs` until before `to_secs`, run `delta_secs` longer. A negative value makes them shorter. The change is in proportion along each trip. Each trip keeps its id and its start. Other service types, frequency trips, and the profiles are not changed.
 - `insert_direction_stop {route, direction, stop, after}`: visit `stop` right after the stop `after`, on every pattern of the direction that visits `after` before its end.
 - `remove_direction_stop {route, direction, stop}`: stop visiting `stop`, on every pattern of the direction. It is refused when the stop is an endpoint.

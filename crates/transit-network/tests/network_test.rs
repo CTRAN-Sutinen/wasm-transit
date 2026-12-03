@@ -573,6 +573,56 @@ fn rejects_broken_runcut() {
     ));
 }
 
+fn route_of_trip(net: &Network, trip: &str) -> String {
+    let pt = net
+        .pattern_trips
+        .values()
+        .find(|pt| pt.trips.iter().any(|t| t.id == trip))
+        .unwrap();
+    net.patterns[&pt.pattern].route.to_string()
+}
+
+#[test]
+fn block_issues_name_the_route_and_the_trip_after_the_wait() {
+    use NetworkError::*;
+    let net = valid_network();
+    let next = net.blocks["b1"].trips[1].trip.clone();
+    let mut bad = valid_network();
+    bad.pattern_trips.get_mut("5-weekday").unwrap().trips[1].departs = Departs::At {
+        start_secs: 7 * 3600 + 60,
+    };
+    match first_issue(&bad) {
+        BlockInfeasible { route, next: n, .. } => {
+            assert_eq!(n, next);
+            assert_eq!(route, route_of_trip(&net, &next));
+        }
+        other => panic!("expected BlockInfeasible, got {other:?}"),
+    }
+
+    let mut short = valid_network();
+    short.blocks.get_mut("b1").unwrap().layovers[0].secs = 3 * 3600;
+    match first_issue(&short) {
+        LayoverInfeasible {
+            next: n,
+            start_secs,
+            route,
+            ..
+        } => {
+            assert_eq!(n, next);
+            assert_eq!(route, route_of_trip(&net, &next));
+            let starts: Vec<u32> = net.pattern_trips["5-weekday"]
+                .trips
+                .iter()
+                .find(|t| t.id == next)
+                .unwrap()
+                .departs
+                .instances();
+            assert!(starts.contains(&start_secs), "{start_secs} not in {starts:?}");
+        }
+        other => panic!("expected LayoverInfeasible, got {other:?}"),
+    }
+}
+
 /// A block is a block id plus a service day (GTFS). Trips of service types
 /// that never share a day may overlap in time.
 #[test]

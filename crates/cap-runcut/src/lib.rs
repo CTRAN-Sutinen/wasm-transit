@@ -26,7 +26,10 @@ pub enum Request {
         network_hash: String,
         #[serde(default)]
         edits_hash: Option<String>,
-        date: String,
+        #[serde(default)]
+        date: Option<String>,
+        #[serde(default)]
+        members: Option<Vec<String>>,
     },
     BlockTrips {
         network_hash: String,
@@ -123,8 +126,19 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             network_hash,
             edits_hash,
             date,
+            members,
         } => {
-            let day = day(&network_hash, edits_hash.as_deref(), &date)?;
+            let day = match (date, members) {
+                (Some(date), None) => day(&network_hash, edits_hash.as_deref(), &date)?,
+                (None, Some(members)) => {
+                    members_day(&network_hash, edits_hash.as_deref(), &members)?
+                }
+                _ => {
+                    return Err(
+                        "fleet_summary takes a date or members, and exactly one of them".into(),
+                    )
+                }
+            };
             let network = kind::<transit_network::Network>().require(&network_hash)?;
             Ok(Response::FleetSummary {
                 summary: transit_dispatch::fleet_summary(&network, &day.trips),
@@ -255,6 +269,21 @@ cap_abi::capability! {
         ("work_rules", &[transit_runs::SCHEMA_VERSION]),
         ("scheduling_constraints", &[transit_runs::CONSTRAINTS_VERSION]),
     ],
+}
+
+fn members_day(
+    network_hash: &str,
+    edits_hash: Option<&str>,
+    members: &[String],
+) -> Result<std::sync::Arc<transit_dispatch::Day>, cap_abi::Refusal> {
+    if edits_hash.is_some() {
+        return Err("members names no date, so edits_hash does not apply".into());
+    }
+    let key = transit_dispatch::members_key(network_hash, members);
+    let network = kind::<transit_network::Network>().require(network_hash)?;
+    cap_abi::kernel::derive(&cap_abi::kernel::DAY, &key, &[network_hash], || {
+        transit_dispatch::members_day(&network, members)
+    })
 }
 
 fn day(

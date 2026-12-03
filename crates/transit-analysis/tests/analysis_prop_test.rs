@@ -508,6 +508,64 @@ proptest! {
         }
     }
 
+    /// `stop_gaps` splits the stop's departures by route, in route order, and
+    /// one route alone reads as the stop's own profile.
+    #[test]
+    fn stop_gaps_split_by_route(trips in proptest::collection::vec(gen_trip(), 0..=14)) {
+        let date = Date::from_ymd_opt(2026, 1, 5).unwrap(); // a Monday
+        let import = |trips: &[GenTrip]| {
+            let feed = transit_codec::Feed::from_zip_bytes(&gen_feed(trips)).expect("parse");
+            transit_codec::import(&feed).network
+        };
+        let net = import(&trips);
+
+        let materialized = transit_network::materialize(&net, date).expect("materialize");
+        let mut raw: BTreeMap<(String, String), u32> = BTreeMap::new();
+        for trip in &materialized {
+            for st in trip.stop_times.iter().rev().skip(1) {
+                *raw.entry((st.stop.clone(), trip.route.clone())).or_default() += 1;
+            }
+        }
+
+        for stop_id in ["s0", "s1", "s2", "s3", "s4", "s5", "nope"] {
+            let gaps = transit_analysis::stop_gaps(&net, date, stop_id);
+            let ids: Vec<&str> = gaps.by_route.iter().map(|r| r.route_id.as_str()).collect();
+            prop_assert!(ids.windows(2).all(|w| w[0] < w[1]), "{} routes in order", stop_id);
+            let served = raw.keys().filter(|(s, _)| s == stop_id).count();
+            prop_assert_eq!(gaps.by_route.len(), served, "{} routes served", stop_id);
+            let sum: u32 = gaps.by_route.iter().map(|r| r.departures).sum();
+            prop_assert_eq!(sum, gaps.departures, "{} route departures sum", stop_id);
+            for route in &gaps.by_route {
+                let expected = raw[&(stop_id.to_string(), route.route_id.clone())];
+                prop_assert_eq!(route.departures, expected, "{} {} departures", stop_id, route.route_id);
+            }
+        }
+
+        let single: Vec<GenTrip> = trips.iter().cloned().map(|t| GenTrip { route: 0, ..t }).collect();
+        let single_net = import(&single);
+        for stop_id in ["s0", "s1", "s2", "s3", "s4", "s5"] {
+            let whole = transit_analysis::stop_gaps(&single_net, date, stop_id);
+            if whole.departures == 0 {
+                prop_assert!(whole.by_route.is_empty(), "{} has no route", stop_id);
+                continue;
+            }
+            prop_assert_eq!(whole.by_route.len(), 1, "{} one route", stop_id);
+            let r = &whole.by_route[0];
+            prop_assert_eq!(r.departures, whole.departures, "{} departures", stop_id);
+            prop_assert_eq!(r.first_departure_secs, whole.first_departure_secs, "{} first", stop_id);
+            prop_assert_eq!(r.last_departure_secs, whole.last_departure_secs, "{} last", stop_id);
+            prop_assert_eq!(r.max_gap_secs, whole.max_gap_secs, "{} max gap", stop_id);
+            prop_assert_eq!(r.max_gap_after_secs, whole.max_gap_after_secs, "{} max gap after", stop_id);
+            prop_assert_eq!(r.hourly.len(), whole.hourly.len(), "{} hour rows", stop_id);
+            for (a, b) in r.hourly.iter().zip(&whole.hourly) {
+                prop_assert_eq!(a.hour, b.hour, "{} hour", stop_id);
+                prop_assert_eq!(a.departures, b.departures, "{} hour {} departures", stop_id, a.hour);
+                prop_assert_eq!(a.max_gap_secs, b.max_gap_secs, "{} hour {} max", stop_id, a.hour);
+                prop_assert_eq!(a.median_gap_secs, b.median_gap_secs, "{} hour {} median", stop_id, a.hour);
+            }
+        }
+    }
+
     /// A station's `stop_gaps` pools the departures of the stops that name it
     /// as parent. A bay or a plain stop reads itself alone.
     #[test]

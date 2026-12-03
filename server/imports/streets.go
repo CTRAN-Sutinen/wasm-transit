@@ -9,6 +9,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -75,6 +76,62 @@ type StreetsSource struct {
 	networkHash string
 	loaded      *Streets
 	Derivations int
+	// A published pick's network is not the -feed import's. Its walk
+	// table is derived on its first request, and kept by network hash.
+	pickWalks map[string]Doc
+}
+
+var errNoPickNetwork = errors.New("no published network has that hash")
+
+// WalksOver derives the walk table over a network the store holds (a
+// published pick's), with the streets document already loaded.
+func (f *StreetsSource) WalksOver(streets Doc, networkHash string) (Doc, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if d, ok := f.pickWalks[networkHash]; ok {
+		return d, nil
+	}
+	st := f.Src.Store()
+	if st == nil {
+		return Doc{}, errNoPickNetwork
+	}
+	network, _, err := st.GetBlob(networkHash)
+	if err != nil {
+		return Doc{}, errNoPickNetwork
+	}
+	ctx := context.Background()
+	inst, err := wasmhost.New(ctx, f.Wasm)
+	if err != nil {
+		return Doc{}, fmt.Errorf("the server's module: %w", err)
+	}
+	defer inst.Close(ctx)
+	h := inst.As("streets")
+	if err := h.InvokeBytes(ctx, wasmhost.OpLoadStreets, streets.Body, nil); err != nil {
+		return Doc{}, fmt.Errorf("load_streets: %w", err)
+	}
+	var loaded struct {
+		NetworkHash string `json:"network_hash"`
+	}
+	if err := h.InvokeBytes(ctx, wasmhost.OpLoadNetwork, network, &loaded); err != nil {
+		return Doc{}, fmt.Errorf("load_network: %w", err)
+	}
+	if loaded.NetworkHash != networkHash {
+		return Doc{}, errNoPickNetwork
+	}
+	walked, _, err := ops.NewStreets(h).WalksRaw(ctx, ops.StreetsWalksArgs{StreetsHash: streets.Hash, NetworkHash: networkHash})
+	if err != nil {
+		return Doc{}, fmt.Errorf("walks: %w", err)
+	}
+	d := NewDoc(walked.WalksHash, walked.Walks)
+	if f.pickWalks == nil {
+		f.pickWalks = map[string]Doc{}
+	}
+	f.pickWalks[networkHash] = d
+	f.Derivations++
+	if _, err := st.PutBlob(d.Body, store.Envelope{Kind: "walks", SchemaVersion: 1, ProducedBy: "cap-streets@" + h.Hash()}, d.Hash); err != nil {
+		log.Printf("walks over %s: not stored: %v", networkHash, err)
+	}
+	return d, nil
 }
 
 func FileStreets(path, wasm string) *StreetsSource {
@@ -242,5 +299,24 @@ func (p *Published) HandleWalks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("walk table unavailable: %v", err), http.StatusInternalServerError)
 		return
 	}
-	loaded.Walks.serve(w, r)
+	network := r.URL.Query().Get("network")
+	feed, err := p.Feed.Load()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("walk table unavailable: %v", err), http.StatusInternalServerError)
+		return
+	}
+	if network == "" || network == feed.NetworkHash {
+		loaded.Walks.serve(w, r)
+		return
+	}
+	over, err := p.Streets.WalksOver(loaded.Streets, network)
+	if errors.Is(err, errNoPickNetwork) {
+		http.Error(w, fmt.Sprintf("no walk table: %v", err), http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, fmt.Sprintf("walk table unavailable: %v", err), http.StatusInternalServerError)
+		return
+	}
+	over.serve(w, r)
 }

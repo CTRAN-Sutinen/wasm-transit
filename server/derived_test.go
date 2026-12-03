@@ -175,3 +175,42 @@ func TestOnlyTheServersDerivationsWriteTheDerivedPointers(t *testing.T) {
 		}
 	}
 }
+
+// A published pick is another network than the -feed import's, so its
+// walk table is derived over the pick's network, read from the store.
+func TestAPickWalksOverItsOwnNetwork(t *testing.T) {
+	layer := writeLayer(t)
+	s := derivedServer(t, store.NewMemory(), layer)
+	streets, err := s.published().PublishedStreets()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := derivedServerOf(t, store.NewMemory(), overnightFeed, layer)
+	pick, err := other.feeder.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.PutBlob(pick.Document, store.Envelope{Kind: "network", SchemaVersion: 1}, pick.NetworkHash); err != nil {
+		t.Fatal(err)
+	}
+	over, err := s.streets.WalksOver(streets.Streets, pick.NetworkHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		NetworkHash string `json:"network_hash"`
+		StreetsHash string `json:"streets_hash"`
+	}
+	if err := json.Unmarshal(over.Body, &table); err != nil {
+		t.Fatal(err)
+	}
+	if table.NetworkHash != pick.NetworkHash || table.StreetsHash != streets.Streets.Hash {
+		t.Fatalf("the pick's table walks %s × %s, want %s × %s", table.StreetsHash, table.NetworkHash, streets.Streets.Hash, pick.NetworkHash)
+	}
+	if again, _ := s.streets.WalksOver(streets.Streets, pick.NetworkHash); again.Hash != over.Hash {
+		t.Fatal("the pick's table is derived once")
+	}
+	if _, err := s.streets.WalksOver(streets.Streets, "sha256:"+strings.Repeat("0", 64)); err == nil {
+		t.Fatal("a hash the store does not hold has no walk table")
+	}
+}

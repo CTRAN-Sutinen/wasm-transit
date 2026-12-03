@@ -14,9 +14,9 @@ Format, grouped by theme:
 ```
 
 IDs are never reused; the next new finding is **QAF-141**. The
-standing route 99 test keeps its own findings (QAF-114..117) in
+standing route 99 test keeps its own findings (QAF-116) in
 `qa/route-99/README.md`, and the C-TRAN 2045 service-change sessions
-theirs (QAF-118..120) in `LRP/SESSIONS.md`. A
+theirs in `LRP/SESSIONS.md`. A
 session that re-confirms a finding adds one line under it
 (`Re-confirmed: <date>, <what>`) — a finding confirmed three times
 is the next unit (`docs/units/`). A finding whose fix waits on the
@@ -75,42 +75,9 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   build: the import and the directory's reads stop naming a direction
   after its majority headsign, and the timetable lists each pattern's
   headsign.
-- **QAF-44 MODEL GAP** — service types duplicate rather than
-  relate: 4-NYE carries a full copy of 1-WKDY's pattern trips
-  (identical starts on all four 006 patterns), so a weekday change
-  is mirrored by hand and silently misses New Year's Eve. No
-  "same as, except" relation exists; the gesture panel's warning (D-95)
-  names the types that RUN with the edited one, but 4-NYE never runs
-  with 1-WKDY (they share no date), so nothing tells the planner the
-  copy exists. What is left: a read that names the types carrying
-  copies of the trips a gesture changes.
-  Pin: the document's `4-NYE:pat-006-*` pattern trips equal
-  `1-WKDY:pat-006-*` start for start.
-  Re-confirmed: 2026-11-17, service change — spans moved on 009 and
-  092 under 1-WKDY leave 4-NYE's copies as they were; the Proposal's
-  card says only "Also runs as 4-NYE + 4-NYE/31 (1 d, 0 routes
-  changed)" (`LRP/SESSIONS.md`, session 1).
 
 ## Resources and comparison (the planner's core loop)
 
-- **QAF-121 OP GAP** — No op answers how often each route serves one
-  stop, hour by hour. `stop_gaps` folds every route at the stop into one
-  profile. `route_frequency` reads each route at its own headway stop,
-  not at the stop asked. So the question "how often does each route
-  serve Fisher's Landing at midday?" gets the stop's total (13
-  departures an hour, a median gap of 3 minutes) but not the split by
-  route. It is likely a facet of `stop_gaps`: the same question, by
-  route (`crates/AGENTS.md`, "The cut").
-  Pin: after an import of the C-TRAN feed in session `s`,
-  `caps-run analysis --session s --op '{"op":"stop_gaps","network_hash":"$net.network_hash","stop_id":"106","date":"$TODAY"}'`.
-- **QAF-3 OP GAP** — the fleet summary answers a DATE (`runcut
-  fleet_summary`; a proposal's vehicle need is `suggest_blocks`'
-  `added_vehicles`), never one service type: a planner asking
-  "what does the weekday network need" picks a date and gets
-  whatever combination of service types runs on it.
-  Pin: 2026-10-27 `fleet_summary` on the weekday import — 97 blocks,
-  77 peak at 16:50, 1003.78 platform h = 803.61 revenue + 200.18
-  layover (revenue cross-checks `network_stats` exactly).
 - **QAF-20 OP GAP** — the scenario diff is half there: per route
   (analysis `service_type_compare`) and per timetable (directory
   `timetable {compare_hash}`) are answered, and analysis
@@ -118,27 +85,12 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   served and frequent) between two sides the host names (D-99). What
   is missing is which of one plan's service combinations answers to
   which of the other's when a fork renames or splits a type (D-43's
-  matching rule), so no UI asks it yet; fleet deltas have no op
-  (QAF-3).
+  matching rule), so no UI asks it yet; fleet deltas have no op.
   Pin: the service-design coverage frame and ProposalScore's
   "Coverage gained and lost" say so; no op takes two network hashes
   for fleet.
   Blocked: D-43 (the matching rule).
 
-- **QAF-101 OP GAP** — a block issue names ids and a position, not
-  the place a planner fixes it: `block_infeasible` carries the block
-  and its two trips but no route, so a UI cannot open the route it
-  is on; `layover_infeasible` carries `after_trip` (a position in the
-  block) and no trip id or start, so a UI cannot offer to hold the
-  next trip the way it does for `block_infeasible`. On C-TRAN the
-  two chain: a held trip shortens the layover after it, and the
-  second issue has no gesture.
-  Pin: `caps-run author` on the C-TRAN import, forked: `apply`
-  `adjust_running_time` 006 direction 0, 1-WKDY, 15:00–18:00, +180 s
-  answers two `block_infeasible` (blocks 1-WKDY601, 1-WKDY602);
-  `retime_trip` 755845 to 58560 then answers `layover_infeasible`
-  (600 s where 780 is required). In the UI: Route 006, Edit, Running
-  time; Proposal, "Hold trip 755845 until 16:16".
 - **QAF-103 OP GAP** — a near miss is counted, and a count punishes
   more service: added trips make more arrivals that just miss
   something, so `missed_connections` rows and `network_findings`'
@@ -184,12 +136,13 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   the whole-day "frequent" answer. The weekday read 3.2% frequent as
   1-WKDY alone (per service id, import `2beddcb3…`) and 3.1% as the
   combination 1-WKDY + 1-WKDY/31 (import `c6847464…`), though a
-  combination only adds trips. Not confirmed as one cause: the two
-  reads differ in import and grouping, and the suspected mechanism is
-  the whole-day test reading headway over a stop's first-to-last
-  span, so an extra early or late departure can stretch it. A law
-  (more trips at a stop never make it less frequent, or the test says
-  why) decides it.
+  combination only adds trips. The whole-day test is the mean gap over
+  a stop's first-to-last span, `(last − first) / (n − 1)`
+  (`served_by` in `crates/transit-analysis/src/coverage.rs`). A
+  departure added outside the span, further out than the stop's mean
+  gap, raises that mean, so more service can make a stop not frequent.
+  A fix redefines "frequent all day" so that adding a departure never
+  lowers it.
   Pin: 2026-11-06 analysis `type_coverage` members [1-WKDY, 1-WKDY/31]
   on C-TRAN (`c6847464…`, `clark-population.geojson`, 400 m, 900 s,
   min 2) — frequent 15,882 of 516,959, 82 stops.
@@ -228,54 +181,7 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   2027-01-10 with "Runs through" empty, then Change dates, Runs
   through 2027-05-31 — 1-WKDY says "This key has no range", the bar
   shows no day types.
-- **QAF-136 OP GAP** — no gesture re-times the stops between
-  timepoints after a shape change. In C-TRAN's exports, 99.4% of the
-  times between timepoints are the timepoints' times interpolated by
-  stop distance, rounded down to the minute. A shape edit moves the
-  distances, so Trapeze re-times those stops: 765, 42, and 38 trips
-  across the three Fall 2024 revisions, with no timepoint moved. The
-  only edit that reproduces them is `upsert_pattern_trips`, one whole
-  pattern-trips row at a time.
-  Pin: 2026-12-02, the Fall 2024 revisions in `testdata/GTFS.zip`,
-  imported and compared trip by trip (the trip ids carry over). Every
-  trip time that changed between revisions is at a stop that is not a
-  timepoint.
 
-
-## Live operations
-
-- **QAF-49 OP GAP** — ride-now receives the whole live document
-  (388 KB per C-TRAN snapshot, re-minted every poll) to read two
-  things from it: the vehicles on the map and the alerts banner. Its
-  board and router read the document by hash inside the page's
-  assembly (it never crosses back), and the stop display declines it
-  (`with_document: false`), so this is ride-now's alone: each
-  snapshot's answer lands in the engine's answer cache, and the page
-  heap climbs until the cache's 256 entries fill (C-TRAN, 2026-11-05:
-  21.9 → 25.7 MB across ride-now's 36-poll soak). The vehicles and
-  alerts it shows want an op's answer (rt's) instead of the
-  document.
-  Pin: `JSON.stringify(live).length` on a C-TRAN snapshot; ride-now's
-  "Memory over time" table in `just perf`.
-
-- **QAF-127 UI GAP** — `late_trips` lists trips, and a bus late on its
-  trip is late on its block's next trip too, so one bus is two rows (bus
-  2262 on route 006, 1:20 and 1:41, 2026-11-19 at 13:31). The live
-  summary's late list is one row for each bus, with no names. The
-  Dispatch view's "Late now" reads `late_trips` for now, so it lists
-  bus CTRAN4009 twice (route 030, 3:54 and 5:00, 2026-11-19 at 16:41).
-  The fix is a `by: "vehicle"` option on `late_trips`: one row for each
-  bus, with the names kept.
-  Pin: rt `late_trips` on C-TRAN, 2026-11-19 at 13:31 (39 trips for the
-  live summary's 25 late buses).
-- **QAF-128 UI GAP** — notes `between` names each note's target by id
-  only (a trip id and start, an edit record id, a stop id). The
-  Dispatch view's notes say "Trip 754455 at 4:29 PM", not the route
-  and the trip's first stop. Naming the target is a join with the
-  day's disruptions, which no op answers yet. A note opens its
-  disruption, which names it.
-  Pin: notes `between` over a note on C-TRAN's feed cancel of trip
-  754455, 2026-11-19 at 16:40.
 
 ## Beyond blocks (runs, work rules)
 
@@ -334,8 +240,11 @@ work rules, and the bid over them.
 
 - **QAF-132 DEFECT** — a fork made in the first moments after service
   change opens is lost without a word. The form clears and the plan
-  list never shows the fork. The cause is not found yet. A first load
-  of the plans that lands after the fork may replace the plan set.
+  list never shows the fork. The likely cause: the plan set's first
+  load and the fork each ask `plans timeline`, and the first load's
+  answer could land last and replace the list. `syncPlanRows` in
+  `web/src/uis/service-change/host.svelte.ts` now keeps only the
+  latest call's answer. Not yet confirmed on C-TRAN.
   Pin: seen on C-TRAN, 2026-11-20. To reproduce: open
   `service-change.html` in a fresh profile, and at once open
   "Plan & calendar", fill a name and a date, and press Fork. The same

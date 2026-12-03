@@ -60,10 +60,9 @@ export function issueWords(item: object): { kind: string; detail: string } {
         detail: `Block ${f.block}: trip ${f.trip} arrives at ${clock(secs("arrival_secs"))}, after its next trip ${f.next} leaves at ${clock(secs("start_secs"))}. One bus cannot run both.`,
       };
     case "layover_infeasible":
-      // `after_trip` is the trip's place in the block, counted from 0.
       return {
         kind,
-        detail: `Block ${f.block}: the wait after trip number ${Number(f.after_trip) + 1} of the block is ${mins(secs("gap_secs"))} min; ${mins(secs("required_secs"))} min is required there.`,
+        detail: `Block ${f.block}: the wait before trip ${f.next} (leaves ${clock(secs("start_secs"))}) is ${mins(secs("gap_secs"))} min; ${mins(secs("required_secs"))} min is required there.`,
       };
     case "stop_not_in_service": {
       // The stops document's status over the plan's dates.

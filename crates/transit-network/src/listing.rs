@@ -88,6 +88,8 @@ pub struct Timetable {
     pub patterns: Vec<TimetablePattern>,
     pub trips: Vec<TimetableTrip>,
     pub removed: Vec<RemovedTrip>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -587,6 +589,13 @@ fn pooled_timetable(
             .iter()
             .any(|t| matches!(t.departs, Departs::Every { .. }));
     }
+    // A pattern with no trips under the members is listed too, so a trip
+    // can be added where the route does not run yet. It adds no column.
+    for (pid, p) in &network.patterns {
+        if p.route == route && p.direction.as_deref() == direction {
+            by_pattern.entry(pid.as_str()).or_default();
+        }
+    }
     let mut order: Vec<&str> = by_pattern.keys().copied().collect();
     order.sort_by(|a, b| {
         by_pattern[b]
@@ -600,7 +609,7 @@ fn pooled_timetable(
     // other pattern slotted in after the last stop that it shares. This greedy
     // rule makes the columns a supersequence of the stops of every pattern.
     let mut columns: Vec<&str> = Vec::new();
-    for pid in &order {
+    for pid in order.iter().filter(|pid| !by_pattern[**pid].1.is_empty()) {
         let mut at: Option<usize> = None;
         for ps in &network.patterns[*pid].stops {
             let from = at.map_or(0, |i| i + 1);
@@ -636,7 +645,7 @@ fn pooled_timetable(
         .flat_map(|(bid, b)| b.trips.iter().map(move |t| (t.trip.as_str(), bid.as_str())))
         .collect();
     let mut trips: Vec<TimetableTrip> = Vec::new();
-    for pid in &order {
+    for pid in order.iter().filter(|pid| !by_pattern[**pid].1.is_empty()) {
         let slots = embed(pid);
         for trip in &by_pattern[pid].1 {
             let mut times = vec![None; columns.len()];
@@ -679,7 +688,7 @@ fn pooled_timetable(
                 .stops
                 .get(*stop)
                 .map_or(stop.to_string(), |s| s.name.clone()),
-            timepoint: order.iter().any(|pid| {
+            timepoint: order.iter().filter(|pid| !by_pattern[**pid].1.is_empty()).any(|pid| {
                 network.patterns[*pid]
                     .stops
                     .iter()
@@ -700,6 +709,7 @@ fn pooled_timetable(
             }
         })
         .collect();
+    let copies = copies_of(network, &by_pattern, &family);
     Some(Timetable {
         route: route.to_string(),
         route_name: r.label().to_string(),
@@ -712,7 +722,50 @@ fn pooled_timetable(
         patterns,
         trips,
         removed: Vec::new(),
+        copies,
     })
+}
+
+/// The service types outside `family` whose one-start trips on a pattern of
+/// `by_pattern` start exactly when the family's one-start trips on it do.
+fn copies_of(
+    network: &Network,
+    by_pattern: &std::collections::BTreeMap<
+        &str,
+        (Vec<String>, Vec<crate::MaterializedTrip>, bool),
+    >,
+    family: &std::collections::BTreeSet<&str>,
+) -> Vec<String> {
+    use std::collections::{BTreeMap, BTreeSet};
+    let mut member_starts: BTreeMap<&str, BTreeSet<u32>> = BTreeMap::new();
+    let mut others: Vec<(&str, &str, BTreeSet<u32>)> = Vec::new();
+    for pt in network.pattern_trips.values() {
+        let pattern = pt.pattern.as_str();
+        if !by_pattern.contains_key(pattern) {
+            continue;
+        }
+        let starts: BTreeSet<u32> = pt
+            .trips
+            .iter()
+            .filter_map(|t| match t.departs {
+                Departs::At { start_secs } => Some(start_secs),
+                Departs::Every { .. } => None,
+            })
+            .collect();
+        if family.contains(pt.service_type.as_str()) {
+            member_starts.entry(pattern).or_default().extend(starts);
+        } else {
+            others.push((pattern, pt.service_type.as_str(), starts));
+        }
+    }
+    let copies: BTreeSet<String> = others
+        .into_iter()
+        .filter(|(pattern, _, starts)| {
+            !starts.is_empty() && member_starts.get(pattern) == Some(starts)
+        })
+        .map(|(_, service_type, _)| service_type.to_string())
+        .collect();
+    copies.into_iter().collect()
 }
 
 pub fn timetable_against(

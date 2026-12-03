@@ -70,7 +70,8 @@
       >
         <b>{r.name}</b>
         <span class="muted">
-          {r.from} → {r.to} · {r.stops} stops · {r.trips} trips{r.headway
+          {r.trips ? `${r.from} → ${r.to} · ${r.stops} stops · ` : ""}{r.trips}
+          trips{r.headway
             ? " · frequency"
             : ""}
         </span>

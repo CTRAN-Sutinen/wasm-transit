@@ -297,8 +297,14 @@ function readTimeline() {
   });
 }
 
+let planRowsAsked = 0;
+
+// The plan set's reader and a fork both sync. An answer that lands after a
+// later call's would drop the plan that call added.
 async function syncPlanRows(): Promise<void> {
+  const asked = ++planRowsAsked;
   const { rows, periods } = await readTimeline();
+  if (asked !== planRowsAsked) return;
   const keyOf = new Map(rows.map((r) => [r.id, r.key ?? pickKey(r.id)]));
   const follows = new Map(
     periods.slice(1).map((p, i) => [p.id, keyOf.get(periods[i].id) ?? ""]),
@@ -1125,9 +1131,9 @@ export const calendar = {
     ),
 };
 
-export function adoptBlocks(): Promise<void> {
+export async function adoptBlocks(): Promise<void> {
   const edits = sc.suggestion?.edits ?? [];
-  return edits.length ? change(edits) : Promise.resolve();
+  if (edits.length) await change(edits);
 }
 
 export async function publishPlan(): Promise<void> {

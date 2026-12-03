@@ -403,6 +403,7 @@
                       members={group?.members ?? []}
                       editType={sd.editType}
                       {alsoIn}
+                      copies={sd.timetable.copies ?? []}
                       onedittype={setEditType}
                       stops={sd.timetable.stops}
                       allStops={stopOptions}

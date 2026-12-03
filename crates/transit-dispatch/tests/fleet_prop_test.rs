@@ -10,6 +10,7 @@
 //!    vehicles. An empty day answers zero fleet.
 //! 4. Each running block has an outline: its span, trip count, and longest
 //!    internal gap.
+//! 5. The members that run on a date make that date's fleet.
 
 use proptest::prelude::*;
 use transit_date::Date;
@@ -268,5 +269,50 @@ proptest! {
         prop_assert_eq!(quiet.peak_at_secs, None);
         prop_assert_eq!(quiet.platform_hours, 0.0);
         prop_assert!(quiet.spans.is_empty());
+    }
+
+    /// Members name service types, not a date: the types that run on a date,
+    /// given as members, make that date's fleet.
+    #[test]
+    fn members_that_run_on_a_date_are_that_date(
+        slots in proptest::collection::vec(0u16..96, 0..=10),
+        block_sizes in proptest::collection::vec(1u8..=3, 0..=6),
+        unassigned_tail in 0u8..3,
+    ) {
+        let starts: Vec<u32> = {
+            let mut s: Vec<u32> = slots.into_iter().map(|x| x as u32 * 600).collect();
+            s.sort_unstable();
+            s.dedup();
+            s
+        };
+        let mut net = build_network(starts, block_sizes, unassigned_tail);
+        let saturdays = CalendarRule {
+            days: WeekdaySet { sat: true, ..WeekdaySet::none() },
+            ranges: vec![DateRange {
+                start: Date::from_ymd_opt(2026, 1, 1).unwrap(),
+                end: Date::from_ymd_opt(2026, 12, 31).unwrap(),
+                extra: Default::default(),
+            }],
+            exceptions: vec![],
+            extra: Default::default(),
+        };
+        net.service_types.insert(
+            "SAT".into(),
+            ServiceType { name: "Saturday".into(), rule: saturdays, extra: Default::default() },
+        );
+        let weekday = net.pattern_trips["s0"].clone();
+        net.pattern_trips.insert("s1".into(), PatternTrips { service_type: "SAT".into(), ..weekday });
+
+        for date in [day(), Date::from_ymd_opt(2026, 1, 10).unwrap()] {
+            let running: Vec<String> = net
+                .service_types
+                .iter()
+                .filter(|(_, st)| st.rule.runs_on(date))
+                .map(|(id, _)| id.clone())
+                .collect();
+            let by_date = fleet_summary(&net, &materialize(&net, date).expect("materialize"));
+            let members = transit_network::materialize_members(&net, &running).expect("materialize");
+            prop_assert_eq!(fleet_summary(&net, &members), by_date, "the members running on {}", date);
+        }
     }
 }

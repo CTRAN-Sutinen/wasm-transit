@@ -548,6 +548,44 @@ fn a_timetable_is_one_direction_on_one_service_type_across_its_patterns() {
 }
 
 #[test]
+fn a_pattern_with_no_trips_under_the_members_is_listed_and_adds_no_column() {
+    let moved = apply_edits(
+        &with_a_bay_variant(),
+        &[NetworkEdit::UpdatePattern {
+            id: "10-bay".into(),
+            name: None,
+            route: None,
+            direction: Some("in".into()),
+        }],
+    )
+    .unwrap();
+    let bay_rows: Vec<String> = moved
+        .pattern_trips
+        .iter()
+        .filter(|(_, pt)| pt.pattern == "10-bay")
+        .map(|(id, _)| id.clone())
+        .collect();
+    let edits: Vec<NetworkEdit> = bay_rows
+        .into_iter()
+        .map(|id| NetworkEdit::RemovePatternTrips { id })
+        .collect();
+    let net = apply_edits(&moved, &edits).unwrap();
+    let t = timetable(&net, "10", Some("in"), &["weekday".to_string()]).unwrap();
+    let legend: Vec<_> = t
+        .patterns
+        .iter()
+        .map(|p| (p.pattern.as_str(), p.trips))
+        .collect();
+    assert_eq!(legend, [("10-inbound", 3), ("10-bay", 0)]);
+    assert_eq!(
+        t.stops.iter().map(|s| s.stop.as_str()).collect::<Vec<_>>(),
+        ["A", "B", "C"],
+        "only patterns with trips make columns"
+    );
+    assert!(t.trips.iter().all(|r| r.pattern == "10-inbound"));
+}
+
+#[test]
 fn a_timetable_against_its_baseline_marks_what_changed() {
     // A moved trip keeps its id, so it reads retimed from its old start.
     let base = network();
@@ -696,4 +734,83 @@ fn a_visit_names_its_neighbours_and_the_distance_to_each() {
         .visits
         .iter()
         .any(|v| v.previous.is_some() && v.next.is_some()));
+}
+
+/// Route 10 inbound, committed as direction "in" with no bay variant.
+fn inbound() -> Network {
+    apply_edits(
+        &network(),
+        &[
+            NetworkEdit::SetDirection {
+                route: "10".into(),
+                id: "in".into(),
+                name: "To Downtown".into(),
+            },
+            NetworkEdit::UpdatePattern {
+                id: "10-inbound".into(),
+                name: None,
+                route: None,
+                direction: Some("in".into()),
+            },
+        ],
+    )
+    .unwrap()
+}
+
+/// A service type that runs no day with "weekday" and carries the weekday
+/// trips' starts on 10-inbound. `nudged` moves its first start one minute.
+fn with_a_new_type_copying_weekday(net: &Network, nudged: bool) -> Network {
+    let mut trips = net.pattern_trips["10-weekday"].trips.clone();
+    for t in &mut trips {
+        t.id = t.id.replace("weekday", "nye");
+    }
+    if nudged {
+        if let Departs::At { start_secs } = &mut trips[0].departs {
+            *start_secs += 60;
+        }
+    }
+    apply_edits(
+        net,
+        &[
+            NetworkEdit::AddServiceType {
+                id: Some("nye".into()),
+                from: "2027-01-01".into(),
+            },
+            NetworkEdit::UpsertPatternTrips {
+                id: "10-nye".into(),
+                pattern_trips: PatternTrips {
+                    pattern: "10-inbound".into(),
+                    service_type: "nye".into(),
+                    trips,
+                    extra: Default::default(),
+                },
+            },
+        ],
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_type_that_repeats_a_members_starts_is_named_as_its_copy() {
+    // A copy is a second full set of a member's trips, so a change to the member is not mirrored by it.
+    let net = with_a_new_type_copying_weekday(&inbound(), false);
+    let t = timetable(&net, "10", Some("in"), &["weekday".to_string()]).unwrap();
+    assert_eq!(t.copies, ["nye"]);
+}
+
+#[test]
+fn a_copy_that_changes_one_start_is_no_longer_named() {
+    // Only a copy that carries the same starts is a copy.
+    let net = with_a_new_type_copying_weekday(&inbound(), true);
+    let t = timetable(&net, "10", Some("in"), &["weekday".to_string()]).unwrap();
+    assert!(t.copies.is_empty());
+}
+
+#[test]
+fn a_member_is_never_named_as_a_copy() {
+    // A member runs the trips it is named for, so it is never a copy of itself or of the other member.
+    let net = with_a_new_type_copying_weekday(&inbound(), false);
+    let t = timetable(&net, "10", Some("in"), &["nye".to_string()]).unwrap();
+    assert_eq!(t.copies, ["weekday"]);
+    assert!(!t.copies.contains(&"nye".to_string()));
 }

@@ -1,4 +1,4 @@
-//! The rt registry evicts old snapshots without host steering (QAF-49). An
+//! The rt registry evicts old snapshots without host steering. An
 //! agency makes new snapshots every poll, so a session must plateau. This test
 //! has its own binary, because the registries are process-global and eviction
 //! would race the dispatch tests.

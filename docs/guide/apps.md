@@ -55,7 +55,8 @@ days, holidays included), scan how often each route runs hour by
 hour, look up any stop (where it is, what it is, and every route
 that stops there), add a new route (its stops picked in order,
 including new stops from the Stops app, and its trips by how often
-they run), change one route's day, check the buses and hours the change
+they run), change one route's day (its trips one at a time too, and
+its name, or retire it), check the buses and hours the change
 needs (each bus's day drawn as a bar, with its trips one click away),
 and review the whole proposal for weekdays, Saturdays and
 Sundays, against a plan you choose there.

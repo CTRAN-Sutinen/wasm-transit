@@ -391,7 +391,12 @@ body or an answer only where the behavior needs it.
 - `/walks` serves the walk table over the published streets and network
   (both `-streets` and `-feed`). The server derives it again when either
   changes. It is gzipped, and its ETag is the walks hash. The pages read
-  it by the manifest's `walks_hash` (`servedWalks`).
+  it by the manifest's `walks_hash` (`servedWalks`). A published pick is
+  another network, so `/walks?network=<hash>` derives the table over the
+  pick's network, read from the store, on its first request, and keeps
+  it. A page whose network in force is a pick reads that one. A page
+  never gives the router a table over another network: it walks in
+  straight lines instead.
 - `/network` serves the import's answer for the configured zip
   (`-feed`) as is: the network, its boundary, the import's notes, and
   the network hash. It is gzipped when the client takes it. Its ETag is

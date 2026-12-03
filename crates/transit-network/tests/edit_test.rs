@@ -55,6 +55,95 @@ fn a_change_is_atomic() {
 }
 
 #[test]
+fn retiring_a_route_takes_its_trips_patterns_and_blocks_and_reports_it() {
+    let net = network();
+    let applied = transit_network::apply_edits_reporting(
+        &net,
+        &[NetworkEdit::RetireRoute { route: "10".into() }],
+    )
+    .expect("the route is retired");
+    let next = applied.network;
+    assert_eq!(
+        applied.touched,
+        [transit_network::edit::TouchedEntity {
+            kind: "route".into(),
+            id: "10".into(),
+        }]
+    );
+    assert!(!next.routes.contains_key("10"));
+    assert!(next.patterns.values().all(|p| p.route != "10"));
+    let route_trips: Vec<&str> = net
+        .pattern_trips
+        .values()
+        .filter(|pt| net.patterns[&pt.pattern].route == "10")
+        .flat_map(|pt| pt.trips.iter().map(|t| t.id.as_str()))
+        .collect();
+    assert!(!route_trips.is_empty());
+    assert!(next
+        .pattern_trips
+        .values()
+        .all(|pt| next.patterns.get(&pt.pattern).is_some()));
+    assert!(next
+        .pattern_trips
+        .values()
+        .flat_map(|pt| pt.trips.iter())
+        .all(|t| !route_trips.contains(&t.id.as_str())));
+    assert!(next
+        .blocks
+        .values()
+        .flat_map(|b| b.trips.iter())
+        .all(|r| !route_trips.contains(&r.trip.as_str())));
+    assert!(
+        validation_issues(&next).is_empty(),
+        "{:?}",
+        validation_issues(&next)
+    );
+}
+
+#[test]
+fn retiring_a_route_refuses_while_a_fare_rule_attribution_or_translation_names_it() {
+    let refused = |net: &Network| {
+        apply_edits(net, &[NetworkEdit::RetireRoute { route: "10".into() }])
+            .expect_err("the route is named")
+            .reason
+    };
+    let mut fare = network();
+    fare.fares
+        .zone_fare_rules
+        .push(transit_network::fares::ZoneFareRule {
+            fare: "local".into(),
+            route: Some("10".into()),
+            ..Default::default()
+        });
+    assert_eq!(
+        refused(&fare),
+        "route 10 is named by a zone fare rule for fare local"
+    );
+    let mut attributed = network();
+    attributed
+        .attributions
+        .push(transit_network::operators::Attribution {
+            scope: Some(transit_network::operators::AttributionScope::Route(
+                "10".into(),
+            )),
+            ..Default::default()
+        });
+    assert_eq!(refused(&attributed), "route 10 is named by an attribution");
+    let mut translated = network();
+    translated
+        .translations
+        .push(transit_network::operators::Translation {
+            table: "routes".into(),
+            field: "route_long_name".into(),
+            language: "fr".into(),
+            text: "Dix".into(),
+            record: Some("10".into()),
+            ..Default::default()
+        });
+    assert_eq!(refused(&translated), "route 10 has a translation");
+}
+
+#[test]
 fn removal_refuses_while_referenced() {
     let net = network();
     let refused = |edit: NetworkEdit, needle: &str| {

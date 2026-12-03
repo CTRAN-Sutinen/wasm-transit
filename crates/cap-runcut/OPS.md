@@ -19,6 +19,8 @@ A block whose every trip is off is a vehicle still in the garage. The list does 
 
 Summarize the day's fleet in one answer: the running blocks, the peak concurrent vehicles, the first time the peak is reached, and the platform, revenue, and layover hours. This one answer replaces one `block_trips` call for each block plus host-side concurrency glue.
 
+`members` answers a service combination instead of a date: it lists the service types that run together, and the day is their trips with no date, so `edits_hash` is refused. Give exactly one of `date` and `members`.
+
 A vehicle is out from its block's first running start to its last running arrival. The spans are half-open, so a bus that arrives as another departs is one vehicle, not two.
 
 The hours and the peak are these:

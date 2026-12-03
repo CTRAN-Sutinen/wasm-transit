@@ -83,6 +83,7 @@
   import PickList from "./PickList.svelte";
   import RouteRail from "./RouteRail.svelte";
   import PatternList from "./PatternList.svelte";
+  import RouteEdit from "./RouteEdit.svelte";
   import PickTimeline from "../../system/renderers/PickTimeline.svelte";
   import Combobox from "../../system/primitives/Combobox.svelte";
   import Button from "../../system/primitives/Button.svelte";
@@ -106,6 +107,9 @@
   const routeRow = $derived(
     sc.routes.find((r) => r.route_id === sc.route) ?? null,
   );
+  async function retireRoute(): Promise<void> {
+    if (await gestures.retireRoute(sc.route)) await closeRoute();
+  }
   const stopOptions = $derived(
     sc.stops.map((s) => ({ value: s.stop_id, label: s.name, sub: s.stop_id })),
   );
@@ -437,6 +441,17 @@
           onedit={toggleEdit}
           shortcut=""
         />
+        {#if sc.editing && framed}
+          {#key sc.route}
+            <RouteEdit
+              name={routeRow?.name ?? sc.route}
+              longName={routeRow?.long_name ?? ""}
+              onrename={(name, longName) =>
+                gestures.renameRoute(sc.route, name, longName)}
+              onretire={retireRoute}
+            />
+          {/key}
+        {/if}
         <div class="route">
           <div class="work">
             {#if sc.frames.Route}{@render failure("Route", "The route")}{/if}
@@ -481,6 +496,7 @@
                     members={groupMembers()}
                     editType={sc.editType}
                     {alsoIn}
+                    copies={sc.timetable.copies ?? []}
                     onedittype={setEditType}
                     stops={sc.timetable.stops}
                     allStops={stopOptions}
@@ -493,6 +509,7 @@
                     onretime={gestures.retime}
                     oninsertstop={gestures.insertStop}
                     onremovestop={gestures.removeStop}
+                    onremovetrip={gestures.removeTrip}
                   />
                 {/key}
               {/if}

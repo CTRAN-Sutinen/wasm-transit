@@ -43,10 +43,27 @@
   }
 
   function hold(issue: object): { trip: string; until: number } | null {
-    const f = (
-      issue as { block_infeasible?: { next: string; arrival_secs: number } }
-    ).block_infeasible;
-    return f ? { trip: f.next, until: f.arrival_secs } : null;
+    const i = issue as {
+      block_infeasible?: { next: string; arrival_secs: number };
+      layover_infeasible?: {
+        next: string;
+        start_secs: number;
+        gap_secs: number;
+        required_secs: number;
+      };
+    };
+    if (i.block_infeasible) {
+      const f = i.block_infeasible;
+      return { trip: f.next, until: f.arrival_secs };
+    }
+    if (i.layover_infeasible) {
+      const f = i.layover_infeasible;
+      return {
+        trip: f.next,
+        until: f.start_secs + (f.required_secs - f.gap_secs),
+      };
+    }
+    return null;
   }
 
   const words = issueWords;

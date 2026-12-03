@@ -33,9 +33,7 @@ variation as information, never as an error.
   built. The gesture panel shows it as unavailable today (QAF-90).
 - **A held trip's layover ripple.** A block whose trip arrives after
   its next trip leaves offers to hold that trip. The hold moves the
-  rest of the block, and the route's blocks show the ripple. The
-  recovery issue a hold can leave names a position in the block, not
-  its trips (QAF-101).
+  rest of the block, and the route's blocks show the ripple.
 - **The pattern strip.** A line diagram of a route's branches, stops,
   and timepoints. A click picks a stop.
 - **A pattern drawn along the streets.** The ops exist (author

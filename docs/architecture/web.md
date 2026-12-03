@@ -159,8 +159,9 @@ does not link answers alone.
 - `produced` adopts a document that an op answered (an import, an
   `apply`, the live document) as registered where it was made, for every
   capability linked there.
-- A page can decline to receive a document, as the stop display does
-  with its live document (`with_document: false`). Such a document
+- A page can decline to receive a document, as the stop display and
+  ride-now do with their live document (`with_document: false`; ride-now
+  reads the vehicles and alerts beside it). Such a document
   carries the ask that creates it again (`remint`). `together` says
   whether capabilities share an instance, so a host can decline a
   document.

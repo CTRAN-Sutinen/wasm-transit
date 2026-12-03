@@ -66,7 +66,7 @@ serves the pick in force as GTFS (`GET /feed`).
   differentiated piece: no GTFS toolchain does this.
 - It authors layovers.
 - It answers the question every runcut ends in: **peak vehicle
-  requirement** per service type (QAF-3).
+  requirement** per service type.
 
 **Why.** Blocks exist but are imported, not cut. This is the planner's
 daily work. The deadhead integration (design domain × geometry domain,

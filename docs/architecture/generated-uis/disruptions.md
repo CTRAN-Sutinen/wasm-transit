@@ -4,7 +4,8 @@
 and whether an alert explains it (cap-disruptions, D-213), for
 dispatch, communications, and customer service. Its views are Status
 (the day by route), Alerts (the gaps and the agency's alerts), and
-Dispatch (late trips, detours, cancels, and today's notes), beside a map
+Dispatch (the gaps without an alert, cancels, detours, and today's
+notes, each named as riders name it), beside a map
 that is always on screen.
 
 - Status narrows to a route or a stop. A route lists its buses (rt

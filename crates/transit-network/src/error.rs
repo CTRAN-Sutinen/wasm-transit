@@ -165,6 +165,7 @@ pub enum NetworkError {
         arrival_secs: u32,
         next: String,
         start_secs: u32,
+        route: String,
     },
 
     /// The wait after trip `after_trip` is shorter than the recovery required
@@ -176,6 +177,9 @@ pub enum NetworkError {
         gap_secs: u32,
         required_secs: u32,
         required_by: RecoverySource,
+        next: String,
+        start_secs: u32,
+        route: String,
     },
 
     DuplicateBlockTrip {
@@ -223,7 +227,7 @@ impl std::fmt::Display for NetworkError {
             NetworkError::EmptyBlock { block } => write!(f, "block {block} is empty"),
             NetworkError::BlockOutOfOrder { block, trip } => write!(f, "block {block} trip {trip} does not start after the trip before it on a day both run"),
             NetworkError::LayoverAfterLastTrip { block, after_trip } => write!(f, "block {block} layover after trip {after_trip} is out of range"),
-            NetworkError::BlockInfeasible { block, trip, arrival_secs, next, start_secs } => write!(f, "block {block} trip {trip} arrives at {arrival_secs}, after trip {next} departs at {start_secs}"),
+            NetworkError::BlockInfeasible { block, trip, arrival_secs, next, start_secs, .. } => write!(f, "block {block} trip {trip} arrives at {arrival_secs}, after trip {next} departs at {start_secs}"),
             NetworkError::LayoverInfeasible { block, after_trip, gap_secs, required_secs, .. } => write!(f, "block {block}: {gap_secs} s after trip {after_trip}, under the {required_secs} s recovery required there"),
             NetworkError::DuplicateBlockTrip { trip, a, b } => write!(f, "trip {trip} appears in both block {a} and block {b}"),
             NetworkError::UnknownPatternTrips { pattern_trips } => write!(f, "unknown pattern trips {pattern_trips}"),

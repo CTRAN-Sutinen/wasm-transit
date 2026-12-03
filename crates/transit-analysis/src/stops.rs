@@ -32,37 +32,33 @@ pub struct StopGaps {
     pub max_gap_secs: Option<u32>,
     pub max_gap_after_secs: Option<u32>,
     pub hourly: Vec<StopHourGaps>,
+    pub by_route: Vec<RouteStopGaps>,
 }
 
-pub fn stop_gaps(net: &Network, date: Date, stop_id: &str) -> StopGaps {
-    let pooled: BTreeSet<&str> = std::iter::once(stop_id)
-        .chain(
-            net.stops
-                .iter()
-                .filter(|(_, s)| s.parent.as_deref() == Some(stop_id))
-                .map(|(id, _)| id.as_str()),
-        )
-        .collect();
-    let mut departures: Vec<u32> = Vec::new();
-    for (service_id, service) in &net.pattern_trips {
-        if !net
-            .service_types
-            .get(&service.service_type)
-            .is_some_and(|st| st.rule.runs_on(date))
-        {
-            continue;
-        }
-        let Ok(materialized) = transit_network::materialize_service(net, service_id) else {
-            continue;
-        };
-        for trip in materialized {
-            for st in &trip.stop_times[..trip.stop_times.len() - 1] {
-                if pooled.contains(st.stop.as_str()) {
-                    departures.push(st.departure_secs);
-                }
-            }
-        }
-    }
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct RouteStopGaps {
+    pub route_id: String,
+    pub route_name: String,
+    pub departures: u32,
+    pub first_departure_secs: Option<u32>,
+    pub last_departure_secs: Option<u32>,
+    pub max_gap_secs: Option<u32>,
+    pub max_gap_after_secs: Option<u32>,
+    pub hourly: Vec<StopHourGaps>,
+}
+
+struct Profile {
+    departures: u32,
+    first_departure_secs: Option<u32>,
+    last_departure_secs: Option<u32>,
+    max_gap_secs: Option<u32>,
+    max_gap_after_secs: Option<u32>,
+    hourly: Vec<StopHourGaps>,
+}
+
+fn profile(departures: &[u32]) -> Profile {
     let distinct: BTreeSet<u32> = departures.iter().copied().collect();
     let spine: Vec<u32> = distinct.into_iter().collect();
     let mut max_gap = None;
@@ -99,6 +95,70 @@ pub fn stop_gaps(net: &Network, date: Date, stop_id: &str) -> StopGaps {
             }
         })
         .collect();
+    Profile {
+        departures: departures.len() as u32,
+        first_departure_secs: spine.first().copied(),
+        last_departure_secs: spine.last().copied(),
+        max_gap_secs: max_gap,
+        max_gap_after_secs: max_after,
+        hourly,
+    }
+}
+
+pub fn stop_gaps(net: &Network, date: Date, stop_id: &str) -> StopGaps {
+    let pooled: BTreeSet<&str> = std::iter::once(stop_id)
+        .chain(
+            net.stops
+                .iter()
+                .filter(|(_, s)| s.parent.as_deref() == Some(stop_id))
+                .map(|(id, _)| id.as_str()),
+        )
+        .collect();
+    let mut by_route: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+    for (service_id, service) in &net.pattern_trips {
+        if !net
+            .service_types
+            .get(&service.service_type)
+            .is_some_and(|st| st.rule.runs_on(date))
+        {
+            continue;
+        }
+        let Ok(materialized) = transit_network::materialize_service(net, service_id) else {
+            continue;
+        };
+        for trip in materialized {
+            let served: Vec<u32> = trip.stop_times[..trip.stop_times.len() - 1]
+                .iter()
+                .filter(|st| pooled.contains(st.stop.as_str()))
+                .map(|st| st.departure_secs)
+                .collect();
+            if !served.is_empty() {
+                by_route.entry(trip.route).or_default().extend(served);
+            }
+        }
+    }
+    let all: Vec<u32> = by_route.values().flatten().copied().collect();
+    let whole = profile(&all);
+    let by_route = by_route
+        .iter()
+        .map(|(route_id, departures)| {
+            let p = profile(departures);
+            RouteStopGaps {
+                route_id: route_id.clone(),
+                route_name: net
+                    .routes
+                    .get(route_id)
+                    .map(|r| r.name.clone())
+                    .unwrap_or_default(),
+                departures: p.departures,
+                first_departure_secs: p.first_departure_secs,
+                last_departure_secs: p.last_departure_secs,
+                max_gap_secs: p.max_gap_secs,
+                max_gap_after_secs: p.max_gap_after_secs,
+                hourly: p.hourly,
+            }
+        })
+        .collect();
     StopGaps {
         stop_id: stop_id.to_string(),
         name: net
@@ -106,12 +166,13 @@ pub fn stop_gaps(net: &Network, date: Date, stop_id: &str) -> StopGaps {
             .get(stop_id)
             .map(|s| s.name.clone())
             .unwrap_or_default(),
-        departures: departures.len() as u32,
-        first_departure_secs: spine.first().copied(),
-        last_departure_secs: spine.last().copied(),
-        max_gap_secs: max_gap,
-        max_gap_after_secs: max_after,
-        hourly,
+        departures: whole.departures,
+        first_departure_secs: whole.first_departure_secs,
+        last_departure_secs: whole.last_departure_secs,
+        max_gap_secs: whole.max_gap_secs,
+        max_gap_after_secs: whole.max_gap_after_secs,
+        hourly: whole.hourly,
+        by_route,
     }
 }
 

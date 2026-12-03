@@ -35,9 +35,9 @@ export default async function (page, { shot, status, settle }) {
   const now = await h.spanNow();
   const said = await status();
   check("1.3 009 to 99th St TC runs to 21:45", now.includes("to 21:45"), now);
-  // A bound within half a headway of the edge is dropped, and the status
-  // then says only "Changed".
-  check("1.3 the 6:00 first trip toward 99th St TC applies, or the page says why not (QAF-119)",
+  // A bound within half a headway of the edge trip is refused, and the
+  // status says why.
+  check("1.3 the 6:00 first trip toward 99th St TC applies, or the page says why not",
     now.includes("Now 6:00") || /first|half/i.test(said), `${now} / ${said}`);
   await shot("009", { full: true });
 

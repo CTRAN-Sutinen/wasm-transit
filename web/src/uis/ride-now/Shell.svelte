@@ -48,7 +48,7 @@
   import Field from "../../system/primitives/Field.svelte";
 
   const FOUND = 25;
-  const alerts = $derived(ride.live?.live.alerts ?? []);
+  const alerts = $derived(ride.live?.alerts ?? []);
   const saved = $derived(
     !!ride.stop && ride.saved.some((s) => s.id === ride.stop?.id),
   );
@@ -59,14 +59,14 @@
   );
   const bus = $derived(
     ride.vehicle
-      ? (ride.live?.live.vehicles.find((v) => v.key === ride.vehicle?.key) ??
+      ? (ride.live?.vehicles.find((v) => v.key === ride.vehicle?.key) ??
           null)
       : null,
   );
   const following = $derived(ride.view === "bus" && ride.follow);
   const departureBus = $derived(
     ride.departure
-      ? (ride.live?.live.vehicles.find(
+      ? (ride.live?.vehicles.find(
           (v) =>
             v.trip === ride.departure?.trip &&
             v.start_secs === ride.departure?.start_secs,
@@ -158,7 +158,7 @@
       stops={ride.stops}
       marked={ride.view === "home" ? (ride.nearby?.map((p) => p.id) ?? []) : []}
       selected={ride.view === "stop" ? ride.stop : null}
-      vehicles={ride.live?.live.vehicles ?? []}
+      vehicles={ride.live?.vehicles ?? []}
       trip={ride.view === "stop" ? (ride.departure?.trip ?? null) : null}
       picked={ride.view === "bus" ? (ride.vehicle?.key ?? null) : null}
       follow={following}
