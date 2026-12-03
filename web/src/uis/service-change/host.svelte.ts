@@ -21,8 +21,12 @@ import {
   produced,
   publishedPickValue,
   served,
+  servedStreets,
   Doc,
 } from "../../engine";
+import type { Coord } from "../../types/Coord";
+import type { StreetPosition } from "../../types/StreetPosition";
+import type { StreetUse } from "../../types/StreetUse";
 
 import {
   declaredGraph,
@@ -79,6 +83,7 @@ import type { Timetable } from "../../types/Timetable";
 import type { DayType } from "../../types/DayType";
 import type { DayTypeComparison } from "../../types/DayTypeComparison";
 import type { ServiceKey } from "../../types/ServiceKey";
+import type { DirectionMap } from "../../types/DirectionMap";
 
 import type { FleetSummary } from "../../types/FleetSummary";
 import type { Suggestion } from "../../types/transit_runs/Suggestion";
@@ -152,6 +157,9 @@ export const sc = $state({
   route: "",
   direction: null as string | null,
   routeDetail: null as RouteDetail | null,
+  dirMap: null as DirectionMap | null,
+  /// The published streets' hash, once the streets module holds them.
+  streets: null as string | null,
   timetable: null as Timetable | null,
   editing: false,
   selectedTrip: "",
@@ -458,6 +466,10 @@ const request = declaredGraph(
     timetable: {
       visible: () => sc.stage === "route" && !!sc.route,
     },
+    direction_map: {
+      visible: () => sc.stage === "route" && !!sc.route,
+      clear: () => (sc.dirMap = null),
+    },
     stop_card: {
       visible: () => sc.stage === "stops" && !!sc.stopOpen,
     },
@@ -643,6 +655,21 @@ const readers = plannerReaders(held, async () => {
   sc.pickSet = held.plans;
   await syncPlanRows();
 });
+
+let streets: Doc | null = null;
+
+readers.streets = {
+  // A line is traced along them; without them it is drawn freehand.
+  read: async ({ signal }) => {
+    if (!held.manifest || !(await available("streets"))) return null;
+    const doc = await servedStreets({ manifest: held.manifest, signal });
+    return doc ? { value: doc, key: doc.pin ?? "" } : null;
+  },
+  adopt: (doc: Doc | null) => {
+    streets = doc;
+    sc.streets = doc?.pin ?? null;
+  },
+};
 
 const inputs = inputGraph(
   descriptor.inputs as InputDeclaration[],
@@ -1197,4 +1224,43 @@ async function published(): Promise<void> {
 /// A published pick that could not be read is said, never shown as none.
 export function label(input: string): string {
   return inputLabel(sc.inputs[input]);
+}
+
+/// A waypoint of a line being drawn: where it was put, and its street
+/// position when the streets hold one near it.
+export type Waypoint = { at: Coord; pos: StreetPosition | null };
+
+/// One leg of a line being drawn, to the waypoint `at`. It follows the
+/// streets (cap-streets `snap` and `route`) when the published streets
+/// place both ends and join them; else it is the straight line, drawn
+/// freehand.
+export async function traceLeg(
+  from: Waypoint | null,
+  at: Coord,
+): Promise<{ to: Waypoint; points: Coord[]; toConfirm: StreetUse[]; streeted: boolean }> {
+  const hash = streets;
+  const snapped = hash
+    ? (await ask("streets", "snap", { streets_hash: hash, lat: at.lat, lon: at.lon }))
+        .position
+    : null;
+  const to: Waypoint = {
+    at: snapped ? { lat: snapped.lat, lon: snapped.lon } : at,
+    pos: snapped,
+  };
+  if (!from) return { to, points: [to.at], toConfirm: [], streeted: !!snapped };
+  if (hash && from.pos && snapped) {
+    const leg = await ask("streets", "route", {
+      streets_hash: hash,
+      from: from.pos,
+      to: snapped,
+    });
+    if (leg.points.length)
+      return {
+        to,
+        points: leg.points.map((p) => ({ lat: p.lat, lon: p.lon })),
+        toConfirm: leg.to_confirm,
+        streeted: true,
+      };
+  }
+  return { to, points: [to.at], toConfirm: [], streeted: false };
 }

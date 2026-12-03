@@ -34,6 +34,7 @@ pub fn examples() -> Vec<Example> {
             json!({ "kind": "pattern_trips", "query": "wk" }),
         ),
         ask("route_detail", json!({ "route_id": "10" })),
+        ask("direction_map", json!({ "route_id": "10", "direction": "0" })),
         ask(
             "timetable",
             json!({ "route_id": "10", "direction": "0", "members": ["WK"] }),

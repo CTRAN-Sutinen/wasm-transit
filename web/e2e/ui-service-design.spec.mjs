@@ -99,7 +99,7 @@ test("service design chains its views over a plan, a fork, and a change", async 
   const trip = page.getByTestId("gesture-trip");
   await expect(trip).toContainText("Trip t10, now 8:00");
   await trip.getByLabel("trip leaves at").fill("7:55");
-  await trip.getByRole("button", { name: "Move" }).click();
+  await trip.getByRole("button", { name: "Move", exact: true }).click();
   await expect(line.locator("g.trip.moved")).toHaveCount(1);
   await expect(page.getByTestId("change-ledger")).toContainText("10");
 
@@ -172,7 +172,7 @@ test("a change says what it did, in a planner's words", async ({ page }) => {
   await line.locator("svg").dispatchEvent("pointerup", { pointerId: 1 });
   const trip = page.getByTestId("gesture-trip");
   await trip.getByLabel("trip leaves at").fill("8:15");
-  await trip.getByRole("button", { name: "Move" }).click();
+  await trip.getByRole("button", { name: "Move", exact: true }).click();
   const status = page.getByTestId("status");
   await expect(status).toContainText(
     /Changed\. The plan now has [1-9]\d* issues?/,

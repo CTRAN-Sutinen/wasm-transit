@@ -643,3 +643,25 @@ fn service_keys_name_each_calendar_and_what_runs_on_it() {
     assert_eq!(wk.rule, net.service_types["WK"].rule);
     assert!(wk.routes.iter().any(|r| r.route_id == "10" && r.trips > 0));
 }
+
+#[test]
+fn a_directions_map_draws_its_patterns_and_offers_the_stops_its_lines_pass() {
+    let hash = load_network();
+    let map = |route: &str| match dispatch(Request::DirectionMap {
+        network_hash: hash.clone(),
+        route_id: route.into(),
+        direction: Some("0".into()),
+    })
+    .unwrap()
+    {
+        Response::DirectionMap { map } => map,
+        _ => panic!("direction_map"),
+    };
+    let ten = map("10").expect("route 10 exists");
+    let ids: Vec<&str> = ten.patterns.iter().map(|p| p.pattern.as_str()).collect();
+    assert_eq!(ids, ["pat-10-0-0", "pat-10-0-1", "pat-10-0-2"]);
+    assert!(ten.patterns.iter().all(|p| p.line.len() >= 2 && p.stops.len() >= 2));
+    let bay = ten.nearby.iter().find(|n| n.stop == "SA").expect("Bay A is beside 10's C-B leg");
+    assert_eq!(bay.patterns, ["pat-10-0-2"]);
+    assert!(map("nope").is_none());
+}

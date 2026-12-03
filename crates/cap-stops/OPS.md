@@ -171,7 +171,9 @@ What does a pick read of the stops, over the dates it governs? `read_pick` answe
 
 The pick's period is from its own date until the date of the next pick in `published` that is not retired. `published` is the published plan set, as the server holds it (none before the first publish). The pick is placed in the set by its id, so the date it carries wins over the date the set holds for it. A retired pick bounds nothing. The last pick is open-ended: its `period` has no `until`.
 
-`network` and `network_hash` are what `read_records` answers on the period's first date. `warnings` are what `visit_warnings` answers over the period. A pick with no id, or with no date, is not a pick: `period` is absent, the network comes back as it was, and there are no warnings. Nothing is written to the stops document.
+`network` and `network_hash` are what `read_records` answers on the period's first date, with each moved stop re-measured. A stop is moved when its record's point is not the network's. On each pattern that visits it, a visit's distance moves by as far as the stop moved along the pattern's line (its alignment, else its stops' line), and stays between its neighbours' distances, never below 0. The visit is searched on the line no earlier than the visit before it. A re-measured distance is not published, so the export writes no `shape_dist_traveled` for it.
+
+`warnings` are what `visit_warnings` answers over the period, then `stop_far_from_line {stop, pattern, index, off_m}` for each re-measured visit whose stop is more than 100 m from its line (the MobilityData validator's `stop_too_far_from_shape` bound). `index` is 0-based. A pick with no id, or with no date, is not a pick: `period` is absent, the network comes back as it was, and there are no warnings. Nothing is written to the stops document.
 
 Every host asks this op. None derives the period itself.
 
@@ -206,6 +208,8 @@ Each pattern that visits such a stop splits at those dates:
 On every date, the export runs exactly the trips that the pick runs that day, at the stops' records of that day. Before `from`, the first version runs. From `until` on, the last version runs.
 
 A suspension or a retirement changes no record, so it splits nothing. With no record changing, the answer is `read_records` on `from`.
+
+A stop whose point differs from the network's is re-measured on every pattern (or pattern copy) that visits it, as `read_pick` re-measures it.
 
 `export_versions` registers the network and answers it with its `network_hash`.
 

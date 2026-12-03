@@ -315,3 +315,12 @@ test("an unread frame answers once its input does", async () => {
   assert.deepEqual(log, ["A"]);
   assert.deepEqual(frames, {});
 });
+
+test("a request that names no input, or a retry with nothing failed, leaves the next request to answer", async () => {
+  const { log, node } = ran();
+  const { request } = graph([node("A")]);
+  await request();
+  await request.retry();
+  await request("x");
+  assert.deepEqual(log, ["A"], "an empty request held the graph");
+});

@@ -265,6 +265,14 @@ pub enum NetworkWarning {
         #[cfg_attr(feature = "bindings", ts(optional))]
         until: Option<String>,
     },
+    /// A visit whose stop lies `off_m` meters from the pattern's line, past
+    /// [`crate::measure::FAR_FROM_LINE_M`]. `index` is 0-based.
+    StopFarFromLine {
+        stop: String,
+        pattern: String,
+        index: u32,
+        off_m: f64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]

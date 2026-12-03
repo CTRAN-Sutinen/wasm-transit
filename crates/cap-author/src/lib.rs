@@ -71,13 +71,15 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
                 network: next,
                 created,
                 touched,
+                warnings: measured,
             } = transit_network::apply_edits_reporting(&current, &edits)
                 .map_err(|e| e.to_string())?;
             let issues = transit_network::validation_issues_under(
                 &next,
                 &transit_runs::required(constraints.as_deref()),
             );
-            let warnings = transit_network::validation_warnings(&next);
+            let mut warnings = transit_network::validation_warnings(&next);
+            warnings.extend(measured);
             let (network_hash, next) = kind::<transit_network::Network>().register(next)?;
             Ok(Response::Apply {
                 network_hash,

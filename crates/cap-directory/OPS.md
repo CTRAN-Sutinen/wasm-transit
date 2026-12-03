@@ -135,6 +135,13 @@ Each variant has these fields:
 
 The answer is null for an unknown route.
 
+## direction_map
+
+The Route stage's map of one route's direction. An omitted `direction` means the route's patterns in no direction. The answer is null for an unknown route. It has these parts:
+
+- `patterns`: each pattern of the direction, in id order, with its name, its `line` (its alignment, else its stops joined), the line's `length_m` (meters, rounded), the `stops` it visits in order (id, name, and point), and `far`: each visit whose stop is more than 100 m from the line (`stop`, 0-based `index`, `off_m`). Each visit is searched on the line no earlier than the visit before it.
+- `nearby`: each stop that cap-author's `serve_stop` would place on one of those patterns, with `patterns`, the ones it would place it on. A stop is placed where the pattern's line passes within 100 m of it, between the pattern's first and last visit, on a pattern that does not visit it yet. A station is never listed. So the map offers only a stop the gesture takes.
+
 ## stop_detail
 
 One stop's composition. The answer is null for an unknown stop. It has these parts:
@@ -142,6 +149,7 @@ One stop's composition. The answer is null for an unknown stop. It has these par
 - The routes whose patterns visit the stop (id, name, and `long_name` rows, in id order). A stop with service of its own answers its own routes. A bay never answers its siblings' routes. A stop that no pattern visits (a station pin) answers its walking group's routes. When `members` is given, only the routes that run a trip under one of those service types are listed, so a date's `active_services` lists no route on a day the schedule does not run.
 - `stop`: the stop's own record (name, point, parent, kind, transfer, info).
 - `visits`: every pattern position that visits this stop. It never lists its group's positions. The order is by route, then pattern id, then position.
+- `bays`: the stops whose parent is this stop (id and name rows, in id order). It is empty for a stop that is no station.
 
 Each visit has these fields:
 

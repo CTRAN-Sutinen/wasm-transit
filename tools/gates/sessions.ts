@@ -451,6 +451,39 @@ export const SESSIONS = [
     const near = r.named("near").stops;
     must(near[0]?.stop_id === "A" && near[0].distance_m === 0 && near.length === 3, "A is not nearest its own point");
   }],
+  ["a stop moved, replaced, and withdrawn: the pick re-measures B and warns where its line is far, C's visits go to SA or nowhere", () => {
+    const r = caps(["author", "--op", LOAD,
+      "--as", "pick", "--op", op("author", { op: "apply", network_hash: "$load_network.network_hash", edits: [{ edit: "set_plan", plan: { id: "fall", name: "Fall 2026", effective_from: "2026-10-19" } }] }),
+      "--as", "rep", "--op", op("author", { op: "apply", network_hash: "$pick.network_hash", edits: [{ edit: "replace_stop", from: "C", to: "SA" }] }),
+      "--as", "wd", "--op", op("author", { op: "apply", network_hash: "$pick.network_hash", edits: [{ edit: "withdraw_stop", stop: "C" }] }),
+      "--cap", "stops", "--op", kernel({ op: "load_network", network: "$pick.network" }),
+      "--as", "seed", "--op", op("stops", { op: "seed", network_hash: "$pick.network_hash" }),
+      "--as", "mv", "--op", op("stops", { op: "add_event", stops_hash: "$seed.stops_hash", stop_id: "B", event: { on: "2026-10-01", event: "moved", lat: 45.52, lon: -73.51 } }),
+      "--as", "read", "--op", op("stops", { op: "read_pick", network_hash: "$pick.network_hash", stops_hash: "$mv.stops_hash" })]);
+    const visits = (net) => Object.values(net.patterns).flatMap((p) => p.stops.map((v) => v.stop));
+    must(!visits(r.named("rep").network).includes("C") && visits(r.named("rep").network).includes("SA"), "C's visits did not go to SA");
+    must(!visits(r.named("wd").network).includes("C"), "C is still visited");
+    must(r.named("wd").touched.every((t) => t.kind === "pattern") && r.named("wd").touched.length > 0, "the withdrawal touched no pattern");
+    const far = r.named("read").warnings.filter((w) => w.stop_far_from_line).map((w) => w.stop_far_from_line);
+    must(far.length > 0 && far.every((w) => w.stop === "B" && w.off_m > 100), `B is not warned far from its line: ${JSON.stringify(far)}`);
+    const read = r.named("read").network;
+    const b = Object.values(read.patterns).flatMap((p) => p.stops).filter((v) => v.stop === "B");
+    must(b.every((v) => !v.distance_published), "a re-measured visit claims to be published");
+  }],
+  ["the Route stage's map: Bay A offered beside 10's C-B leg and served there, then a redraw warns the stops it leaves far", () => {
+    const r = caps(["directory", "--op", LOAD,
+      "--as", "m", "--op", op("directory", { op: "direction_map", network_hash: "$load_network.network_hash", route_id: "10", direction: "0" }),
+      "--cap", "author", "--op", LOAD,
+      "--as", "serve", "--op", op("author", { op: "apply", network_hash: "$load_network.network_hash", edits: [{ edit: "serve_stop", route: "10", direction: "0", stop: "SA" }] }),
+      "--as", "draw", "--op", op("author", { op: "apply", network_hash: "$load_network.network_hash", edits: [{ edit: "draw_alignment", pattern: "pat-10-0-2", redraw: "one", points: [{ lat: 45.5, lon: -73.5 }, { lat: 45.5, lon: -73.53 }] }] })]);
+    const bay = r.named("m").map.nearby.find((n) => n.stop === "SA");
+    must(bay && bay.patterns.join() === "pat-10-0-2", `Bay A is not offered on pat-10-0-2: ${JSON.stringify(r.named("m").map.nearby)}`);
+    const visits = r.named("serve").network.patterns["pat-10-0-2"].stops.map((v) => v.stop);
+    must(visits.join() === "A,C,SA,B", `Bay A is not served between C and B: ${visits}`);
+    must(r.named("serve").touched.map((t) => t.id).join() === "pat-10-0-2", "serving touched another pattern");
+    const far = r.named("draw").warnings.filter((w) => w.stop_far_from_line).map((w) => w.stop_far_from_line.stop);
+    must(far.includes("B") && far.includes("C"), `a line drawn due west from A leaves B and C unwarned: ${far}`);
+  }],
   ["the map's geometry is answered (W4): a plan's segment, the detoured trip, a route framed", () => {
     const r = caps(["router", "--op", LOAD,
       "--as", "plan", "--op", op("router", { op: "plan", network_hash: "$load_network.network_hash", from: "A", to: "B", date: "2026-10-23", depart_secs: 25200, max_legs: 4 }),

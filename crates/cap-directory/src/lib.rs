@@ -124,6 +124,13 @@ pub enum Request {
         network_hash: String,
         route_id: String,
     },
+    DirectionMap {
+        network_hash: String,
+        route_id: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        direction: Option<String>,
+    },
     StopDetail {
         network_hash: String,
         stop_id: String,
@@ -182,6 +189,9 @@ pub enum Response {
     },
     RouteDetail {
         detail: Option<transit_network::RouteDetail>,
+    },
+    DirectionMap {
+        map: Option<transit_network::DirectionMap>,
     },
     StopDetail {
         detail: Option<transit_network::StopDetail>,
@@ -360,6 +370,16 @@ pub fn dispatch(request: Request) -> Result<Response, cap_abi::Refusal> {
             let network = network_arc(&network_hash)?;
             Ok(Response::RouteDetail {
                 detail: transit_network::route_detail(&network, &route_id),
+            })
+        }
+        Request::DirectionMap {
+            network_hash,
+            route_id,
+            direction,
+        } => {
+            let network = network_arc(&network_hash)?;
+            Ok(Response::DirectionMap {
+                map: transit_network::direction_map(&network, &route_id, direction.as_deref()),
             })
         }
         Request::StopDetail {

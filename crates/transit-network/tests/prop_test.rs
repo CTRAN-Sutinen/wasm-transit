@@ -563,6 +563,24 @@ proptest! {
         }
     }
 
+    /// A stop's bays are every stop that names it as parent, in id order,
+    /// and nothing else.
+    #[test]
+    fn stop_detail_lists_the_stops_that_name_it_as_parent(net in net_strategy()) {
+        for id in net.stops.keys() {
+            let expected: Vec<(String, String)> = net
+                .stops
+                .iter()
+                .filter(|(_, s)| s.parent.as_deref() == Some(id.as_str()))
+                .map(|(b, s)| (b.clone(), s.name.clone()))
+                .collect();
+            let detail = stop_detail(&net, id, None).expect("a known stop has a detail");
+            let got: Vec<(String, String)> =
+                detail.bays.iter().map(|r| (r.id.clone(), r.name.clone())).collect();
+            prop_assert_eq!(got, expected, "stop {}", id);
+        }
+    }
+
     /// A stop's detail has its own record and every pattern position that
     /// visits it, never its walking group's positions. Positions come from
     /// scanning every pattern, and trips from the oracle's expansion.

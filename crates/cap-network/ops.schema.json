@@ -2345,6 +2345,42 @@
               "stop_not_in_service"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A visit whose stop lies `off_m` meters from the pattern's line, past\n[`crate::measure::FAR_FROM_LINE_M`]. `index` is 0-based.",
+            "properties": {
+              "stop_far_from_line": {
+                "properties": {
+                  "index": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "off_m": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "stop": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stop",
+                  "pattern",
+                  "index",
+                  "off_m"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "stop_far_from_line"
+            ],
+            "type": "object"
           }
         ]
       },

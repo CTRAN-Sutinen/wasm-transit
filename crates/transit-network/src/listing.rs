@@ -219,6 +219,9 @@ pub struct StopDetail {
     pub stop: crate::Stop,
     #[serde(default)]
     pub visits: Vec<StopVisit>,
+    /// The stops whose parent is this one, in id order.
+    #[serde(default)]
+    pub bays: Vec<EntityRow>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -897,10 +900,17 @@ pub fn stop_detail(
         .filter(|rid| runs(rid))
         .map(|rid| route_row(network, &rid))
         .collect();
+    let bays = network
+        .stops
+        .iter()
+        .filter(|(_, s)| s.parent.as_deref() == Some(stop))
+        .map(|(id, _)| stop_row(network, id))
+        .collect();
     Some(StopDetail {
         routes,
         stop: record,
         visits,
+        bays,
     })
 }
 

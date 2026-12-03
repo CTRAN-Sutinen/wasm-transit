@@ -47,6 +47,7 @@ pub mod geometry;
 pub mod listing;
 pub mod load;
 pub mod materialize;
+pub mod measure;
 pub mod migrate;
 pub mod model;
 pub mod operators;
@@ -68,8 +69,9 @@ pub use edit::{
 };
 pub use error::{NetworkError, NetworkWarning, RecoverySource};
 pub use geometry::{
-    authored_alignment, entity_focus, pattern_alignment, pattern_stop_points, route_lines,
-    stop_point, stops_line, EntityFocus, EntityKind, RouteLines,
+    authored_alignment, direction_map, entity_focus, pattern_alignment, pattern_stop_points, route_lines,
+    stop_point, stops_line, DirectionMap, EntityFocus, EntityKind, FarVisit, MapPattern, MapStop, MapNearStop,
+    RouteLines,
 };
 pub use listing::{
     entity_rows, route_detail, service_keys, stop_detail, timetable, timetable_against,
@@ -87,6 +89,7 @@ pub use model::{
     Pattern, PatternStop, PatternTrips, PatternTripsId, PlanMeta, Route, ServiceType,
     ServiceTypeId, Stop, StopOffset, StopRule, TimingProfile, Trip, TripId, TripRef, WeekdaySet,
 };
+pub use measure::{measure_pattern, measure_visits, nearest_along, place_along, remeasure_pattern, FAR_FROM_LINE_M};
 pub use plan_set::{PlanSet, PlanSetKind, PLAN_SET_VERSION};
 pub use signs::visit_destination;
 pub use validate::{

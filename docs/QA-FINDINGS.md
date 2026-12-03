@@ -13,7 +13,7 @@ Format, grouped by theme:
   Pin: the caps-run ops (or UI steps) that reproduce it.
 ```
 
-IDs are never reused; the next new finding is **QAF-141**. The
+IDs are never reused; the next new finding is **QAF-142**. The
 standing route 99 test keeps its own findings (QAF-116) in
 `qa/route-99/README.md`, and the C-TRAN 2045 service-change sessions
 theirs in `LRP/SESSIONS.md`. A
@@ -77,6 +77,15 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   headsign.
 
 ## Resources and comparison (the planner's core loop)
+
+- **QAF-141 UI DEFECT** — in service change, a plan with no service in
+  its period has no day type, so the Stops stage's card never reads
+  (its frame needs `group`): a stop opened on the map shows an empty
+  side panel, with no card and no reason. The record, the bays, and
+  the stop's (absent) visits need no day type.
+  Pin: fork C-TRAN dated 2027-01-11 (past the feed's last date), open
+  the Stops stage, click any stop: the side panel stays empty
+  (2026-12-03, on the user's :8080 server).
 
 - **QAF-20 OP GAP** — the scenario diff is half there: per route
   (analysis `service_type_compare`) and per timetable (directory

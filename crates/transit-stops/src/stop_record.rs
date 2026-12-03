@@ -9,7 +9,7 @@ use transit_date::Date;
 use serde::Serialize;
 use transit_network::model::{Block, CalendarRule, DateRange, Layover, TripRef};
 use transit_network::places::{StopInfo, StopKind};
-use transit_network::{Network, NetworkEdit, NetworkWarning, Stop};
+use transit_network::{Coord, Network, NetworkEdit, NetworkWarning, Stop};
 use transit_plans::{PlanInfo, PublishedPlans};
 #[cfg(feature = "bindings")]
 use ts_rs::TS;
@@ -225,7 +225,35 @@ fn made_base(id: &str) -> Option<(&str, Date)> {
     Some((head, parse(tail)?))
 }
 
+/// The stops of `read` (a version `<id>@<date>` included) whose point is
+/// not the one `network` holds for them, each with that point.
+fn moved_points(network: &Network, read: &Network) -> BTreeMap<String, Coord> {
+    read.stops
+        .iter()
+        .filter_map(|(id, s)| {
+            let base = made_base(id).map_or(id.as_str(), |(b, _)| b);
+            let own = network.stops.get(base)?;
+            ((own.lat, own.lon) != (s.lat, s.lon))
+                .then(|| (id.clone(), Coord { lat: own.lat, lon: own.lon }))
+        })
+        .collect()
+}
+
+/// [`versions_of`], with each moved stop's visits re-measured along their
+/// lines.
 pub fn export_versions(
+    network: &Network,
+    stops: &Stops,
+    from: Date,
+    until: Option<Date>,
+) -> Network {
+    let mut out = versions_of(network, stops, from, until);
+    let moved = moved_points(network, &out);
+    transit_network::measure_visits(&mut out, &moved);
+    out
+}
+
+fn versions_of(
     network: &Network,
     stops: &Stops,
     from: Date,
@@ -646,9 +674,13 @@ pub fn read_pick(
 ) -> Option<PickReads> {
     let period = pick_period(network, published)?;
     let (from, until) = period_dates(&period)?;
+    let mut read = read_records(network, stops, from);
+    let moved = moved_points(network, &read);
+    let mut warnings = visit_warnings(network, stops, from, until);
+    warnings.extend(transit_network::measure_visits(&mut read, &moved));
     Some(PickReads {
-        network: read_records(network, stops, from),
-        warnings: visit_warnings(network, stops, from, until),
+        network: read,
+        warnings,
         period,
     })
 }

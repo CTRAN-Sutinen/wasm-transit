@@ -24,6 +24,7 @@ use crate::timetable_edit;
 mod gesture_entities;
 mod gesture_patterns;
 mod gesture_service;
+mod gesture_stops;
 mod gesture_timing;
 mod gesture_trips;
 
@@ -436,6 +437,23 @@ pub enum NetworkEdit {
         direction: Option<String>,
         stop: String,
     },
+    ReplaceStop {
+        from: String,
+        to: String,
+    },
+    WithdrawStop {
+        stop: String,
+    },
+    ServeStop {
+        route: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        direction: Option<String>,
+        stop: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "bindings", ts(optional))]
+        pattern: Option<String>,
+    },
 
     AddBlockTrip {
         block: String,
@@ -489,6 +507,9 @@ pub struct Applied {
     pub network: Network,
     pub created: Vec<CreatedEntity>,
     pub touched: Vec<TouchedEntity>,
+    /// What the edits themselves warn of, such as a stop far from a
+    /// redrawn line.
+    pub warnings: Vec<crate::error::NetworkWarning>,
 }
 
 /// One way of a route that `create_route` lays.
@@ -596,6 +617,7 @@ pub fn apply_edits_reporting(
     let mut next = network.clone();
     let mut created = Vec::new();
     let mut touched = Vec::new();
+    let mut warnings = Vec::new();
     for (index, edit) in edits.iter().enumerate() {
         if let NetworkEdit::CreateRoute {
             id,
@@ -620,8 +642,27 @@ pub fn apply_edits_reporting(
                 points,
                 redraw,
                 id,
-            } => draw_alignment(&mut next, pattern, points, *redraw, id, &mut touched),
+            } => draw_alignment(&mut next, pattern, points, *redraw, id, &mut touched, &mut warnings),
             NetworkEdit::RetireRoute { route } => retire_route(&mut next, route, &mut touched),
+            NetworkEdit::ReplaceStop { from, to } => {
+                gesture_stops::replace_stop(&mut next, from, to, &mut touched)
+            }
+            NetworkEdit::WithdrawStop { stop } => {
+                gesture_stops::withdraw_stop(&mut next, stop, &mut touched)
+            }
+            NetworkEdit::ServeStop {
+                route,
+                direction,
+                stop,
+                pattern,
+            } => gesture_stops::serve_stop(
+                &mut next,
+                route,
+                direction.as_deref(),
+                stop,
+                pattern.as_deref(),
+                &mut touched,
+            ),
             _ => apply_one(&mut next, edit),
         }
         .map_err(|reason| EditError { index, reason })?;
@@ -633,6 +674,7 @@ pub fn apply_edits_reporting(
         network: next,
         created,
         touched,
+        warnings,
     })
 }
 
@@ -709,6 +751,7 @@ fn draw_alignment(
     redraw: Redraw,
     id: &Option<String>,
     touched: &mut Vec<TouchedEntity>,
+    warnings: &mut Vec<crate::error::NetworkWarning>,
 ) -> Result<Option<CreatedEntity>, String> {
     let current = net
         .patterns
@@ -762,14 +805,7 @@ fn draw_alignment(
         }
     };
     for id in redrawn {
-        for stop in &mut net
-            .patterns
-            .get_mut(&id)
-            .expect("listed from the patterns")
-            .stops
-        {
-            stop.distance_published = false;
-        }
+        warnings.extend(crate::measure::measure_pattern(net, &id));
         touched.push(TouchedEntity {
             kind: "pattern".into(),
             id,

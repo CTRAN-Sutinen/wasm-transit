@@ -9,7 +9,9 @@
 //!    same alignment id. A pattern with no alignment gets a new one, as `one`
 //!    does.
 //! 3. A redraw changes nothing in the document beyond the lines of the
-//!    touched patterns. Their stop distances stop claiming to be published.
+//!    touched patterns and their stop distances, which are re-measured along
+//!    the new line (measure_law_test), never decrease, and stop claiming to
+//!    be published.
 //! 4. An unknown pattern, fewer than two points, a point off the globe, or a
 //!    taken alignment id is a named error, and the input is untouched.
 
@@ -153,6 +155,7 @@ fn rest(p: &Pattern) -> Pattern {
     p.alignment = None;
     for s in &mut p.stops {
         s.distance_published = false;
+        s.distance_m = 0.0;
     }
     p
 }
@@ -167,9 +170,13 @@ fn nothing_silent(net: &Network, next: &Network, touched: &[String]) -> Result<(
     for (id, before) in &net.patterns {
         let after = &next.patterns[id];
         prop_assert_eq!(rest(after), rest(before));
-        let distances = |p: &Pattern| p.stops.iter().map(|s| s.distance_m).collect::<Vec<_>>();
-        prop_assert_eq!(distances(after), distances(before));
         if touched.contains(id) {
+            prop_assert!(
+                after.stops.windows(2).all(|w| w[0].distance_m <= w[1].distance_m)
+                    && after.stops[0].distance_m >= 0.0,
+                "{} distances decrease",
+                id
+            );
             prop_assert!(
                 after.stops.iter().all(|s| !s.distance_published),
                 "{} still claims published distances",

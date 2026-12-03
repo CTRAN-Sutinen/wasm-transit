@@ -36,9 +36,6 @@ variation as information, never as an error.
   rest of the block, and the route's blocks show the ripple.
 - **The pattern strip.** A line diagram of a route's branches, stops,
   and timepoints. A click picks a stop.
-- **A pattern drawn along the streets.** The ops exist (author
-  `draw_alignment`, streets `route`). The gesture is
-  [ui-stops.md](ui-stops.md) item 5.
 - **The proposal's hours against a budget.** Blocked: D-108.
 - **The pick previewed as a rider will see it.** Before publishing,
   the rider pages open as of the pick's date, over the pick, not over

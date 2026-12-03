@@ -131,8 +131,6 @@ first, and open only the entries you need.
 | [D-134](decisions/D-134.md) | How does the network rank its longest waits? | encoded | nothing |
 | [D-136](decisions/D-136.md) | What does the worklist call weak? | encoded | nothing |
 | [D-137](decisions/D-137.md) | How are a plan's service combinations shown as day types? | encoded | nothing |
-| [D-142](decisions/D-142.md) | Does serving a stop act on the direction or on one pattern? | decided; not built | nothing |
-| [D-143](decisions/D-143.md) | What does redrawing a line do to running time? | decided; not built | nothing |
 | [D-161](decisions/D-161.md) | When a survey and the agency's other data disagree, which wins? | decided | nothing |
 | [D-164](decisions/D-164.md) | Does the store log hide who wrote each change from callers without audit? | unanswered | nothing |
 | [D-166](decisions/D-166.md) | What is the smallest part of the stops document two writers can change at once? | decided; partly built | the stops merge in `storage-model` |

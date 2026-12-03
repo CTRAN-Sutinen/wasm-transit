@@ -79,7 +79,6 @@ work; a group is only a way to find them.
 | unit | what it is |
 |---|---|
 | [stop-site-and-requests.md](stop-site-and-requests.md) | the stops app: the agency's other data beside a stop's survey, the work order system's real adapter, and the field forms dogfooded |
-| [ui-stops.md](ui-stops.md) | a plan's stops and lines in service change: a station's bays, a moved stop's visits re-measured, consolidating stops, the Route stage's map, and a line redrawn along the streets |
 | [streets-model.md](streets-model.md) | the streets document: walking on C-TRAN's streets, walksheds, street attributes, the geography release |
 
 ### Planning service

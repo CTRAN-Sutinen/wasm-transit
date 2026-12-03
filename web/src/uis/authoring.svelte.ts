@@ -226,15 +226,20 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
 
   /// The base import is never edited in place. Changing an unframed plan asks for a fork first.
   async function change(edits: NetworkEdit[]): Promise<boolean> {
+    return (await changed(edits)) !== null;
+  }
+
+  /// `change`, answering what the edits touched; null when nothing changed.
+  async function changed(edits: NetworkEdit[]) {
     const doc = active();
-    if (!doc) return false;
+    if (!doc) return null;
     const refusal = refuse(doc);
     if (refusal !== null) {
       say(refusal, true);
-      return false;
+      return null;
     }
     const applied = await apply(doc, edits);
-    if (!applied) return false;
+    if (!applied) return null;
     (undo[page.activeKey] ??= []).push(doc);
     redo[page.activeKey] = [];
     await adopt(
@@ -242,7 +247,7 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
       { issues: applied.issues, warnings: applied.warnings },
       "Changed.",
     );
-    return true;
+    return applied.touched;
   }
 
   async function undoChange(): Promise<void> {
@@ -346,6 +351,31 @@ export function authoring(page: AuthoringPage, host: AuthoringHost) {
       ]).then(() => {
         page.selectedStop = "";
       }),
+    replaceStop: (from: string, to: string) =>
+      change([{ edit: "replace_stop", from, to }]),
+    withdrawStop: (stop: string) =>
+      change([{ edit: "withdraw_stop", stop }]),
+    serveStop: (stop: string, pattern: string | null) =>
+      change([
+        {
+          edit: "serve_stop",
+          route: page.route,
+          direction: page.direction ?? undefined,
+          stop,
+          pattern: pattern ?? undefined,
+        },
+      ]),
+    removePatternStop: (pattern: string, index: number) =>
+      change([{ edit: "remove_pattern_stop", pattern, index }]),
+    drawAlignment: (
+      pattern: string,
+      points: { lat: number; lon: number }[],
+      redraw: "one" | "all",
+    ) =>
+      changed([{ edit: "draw_alignment", pattern, points, redraw }]).then(
+        (touched) =>
+          touched?.filter((t) => t.kind === "pattern").map((t) => t.id) ?? null,
+      ),
   };
 
   function sendNow(): Promise<void> {

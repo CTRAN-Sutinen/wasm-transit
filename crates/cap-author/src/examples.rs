@@ -89,6 +89,8 @@ fn edit_kinds() -> Vec<serde_json::Value> {
         json!({ "edit": "set_timing_profile", "pattern": "pat-10-0-2", "index": 1, "start_secs": 25200, "end_secs": 32400 }),
         json!({ "edit": "set_timepoint_time", "pattern": "pat-10-0-2", "profile": 1, "timepoint": 1, "secs": 300 }),
         json!({ "edit": "remove_timing_profile", "pattern": "pat-10-0-2", "index": 1 }),
+        json!({ "edit": "withdraw_stop", "stop": "D" }),
+        json!({ "edit": "serve_stop", "route": "10", "stop": "SA", "pattern": "pat-10-0-2" }),
         json!({ "edit": "remove_pattern_stop", "pattern": "pat-10-0-2", "index": 1 }),
         json!({ "edit": "draw_alignment", "pattern": "pat-10-0-2", "redraw": "one", "id": "line-10-0-2",
             "points": [ { "lat": 45.5, "lon": -73.5 }, { "lat": 45.505, "lon": -73.505 }, { "lat": 45.51, "lon": -73.51 } ] }),
@@ -124,6 +126,7 @@ fn edit_kinds() -> Vec<serde_json::Value> {
         json!({ "edit": "set_layover", "block": "B1", "after_trip": 0, "secs": 600 }),
         json!({ "edit": "remove_block_trip", "block": "B2", "index": 0 }),
         json!({ "edit": "upsert_stop", "id": "E", "stop": { "name": "Main & 5th", "lat": 45.54, "lon": -73.54 } }),
+        json!({ "edit": "replace_stop", "from": "C", "to": "SB" }),
         json!({ "edit": "upsert_route", "id": "50", "route": { "name": "50", "mode": "bus" } }),
         json!({ "edit": "upsert_pattern", "id": "pat-50", "pattern": { "route": "50", "name": "50 Main", "stops": [
             { "stop": "A", "distance_m": 0.0, "timepoint": true }, { "stop": "B", "distance_m": 800.0, "timepoint": true } ],

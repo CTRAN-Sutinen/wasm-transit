@@ -53,7 +53,7 @@ feed's numbers are already extracted (`scenarios.csv`,
 | A frequency change on a running route | **No.** Not built (QAF-90; D-54 decided) |
 | Service on a day the route does not run | Route stage, Edit: pick a pattern, Add a trip; then Span |
 | A route renamed or retired | Route stage, Edit: Name, Long name, Rename; Retire route |
-| A route rerouted | **No.** No gesture draws a pattern along the streets (`docs/units/ui-stops.md` item 5) |
+| A route rerouted | Route stage, Edit: the direction on the map, Redraw the line (along the streets), then each stop far from it: Stop serving it, or a nearby stop served |
 
 ## The sessions
 

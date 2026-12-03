@@ -9,8 +9,9 @@ server publishes it and its walk table, the store keeps both
 (`docs/FORMATS.md`), and ride-now walks them
 (`docs/architecture/generated-uis/ride-now.md`).
 
-Drawing on the streets is not this unit's. A pattern's line drawn
-along the streets is [ui-stops.md](ui-stops.md) item 5. A detour
+Drawing on the streets is not this unit's. A pattern's line is drawn
+along the streets on the service-change Route stage
+(`docs/architecture/generated-uis/service-change.md`). A detour
 traced along them is [ui-disruptions.md](ui-disruptions.md)
 question 4.
 

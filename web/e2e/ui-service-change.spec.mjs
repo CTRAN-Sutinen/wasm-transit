@@ -164,7 +164,7 @@ test("the stages: calendar, routes, vehicles, proposal", async ({
   await line.locator("svg").dispatchEvent("pointerup", { pointerId: 1 });
   const trip = page.getByTestId("gesture-trip");
   await trip.getByLabel("trip leaves at").fill("7:55");
-  await trip.getByRole("button", { name: "Move" }).click();
+  await trip.getByRole("button", { name: "Move", exact: true }).click();
   await expect(page.getByTestId("status")).toContainText("Changed.");
   await expect(trips).toContainText("moved from 8:00");
   await expect(rail.getByRole("radio", { name: /^10/ })).toContainText(
@@ -214,7 +214,9 @@ test("stops: a stop's card lists every pattern that visits it", async ({
   await expect(page.getByTestId("stop-map")).toBeVisible();
   await expect(page.getByTestId("stop-none")).toBeVisible();
 
-  const find = page.getByTestId("stage-stops").getByRole("combobox");
+  const find = page
+    .getByTestId("stage-stops")
+    .getByRole("combobox", { name: "Find a stop" });
   await find.fill("Main & 2nd");
   await page
     .getByRole("listbox", { name: "Find a stop" })
@@ -243,6 +245,67 @@ test("stops: a stop's card lists every pattern that visits it", async ({
   await expect(card.getByTestId("stop-unserved")).toContainText(
     "No pattern visits this station itself. Its stops are served by",
   );
+
+  const bays = card.getByTestId("stop-bays");
+  await expect(bays.getByRole("button")).toHaveText([
+    "Main Station: Bay A",
+    "Main Station: Bay B",
+  ]);
+  await bays.getByRole("button", { name: "Main Station: Bay A" }).click();
+  await expect(card.locator("h2")).toHaveText("Main Station: Bay A");
+  await expect(card).toContainText("Main Station");
+  await expect(card.getByTestId("stop-bays")).toHaveCount(0);
+});
+
+test("stops: a stop replaced on every pattern, and one no longer served", async ({
+  page,
+}) => {
+  await startPlan(page);
+  await page
+    .getByRole("navigation", { name: "Stages" })
+    .getByRole("button", { name: /Stops/ })
+    .click();
+  const find = page
+    .getByTestId("stage-stops")
+    .getByRole("combobox", { name: "Find a stop" });
+  const open = async (name) => {
+    await find.fill(name);
+    await page
+      .getByRole("listbox", { name: "Find a stop" })
+      .getByRole("option", { name: new RegExp(`^${name}`) })
+      .first()
+      .click();
+    await expect(page.getByTestId("stop-record").locator("h2")).toHaveText(name);
+  };
+  const card = page.getByTestId("stop-record");
+  const service = page.getByTestId("stop-service");
+
+  // Main & 2nd ends every pattern, so it cannot stop being served.
+  await open("Main & 2nd");
+  await service.getByRole("button", { name: "Stop serving it" }).click();
+  await expect(page.getByTestId("status")).toContainText("ends pattern");
+
+  // Main & 3rd is a middle stop: its visits go to Bay A.
+  await open("Main & 3rd");
+  const replace = service.getByRole("combobox", { name: "Replace it with" });
+  await replace.fill("Main Station: Bay A");
+  await page
+    .getByRole("listbox", { name: "Replace it with" })
+    .getByRole("option", { name: /^Main Station: Bay A/ })
+    .click();
+  await service.getByRole("button", { name: "Replace on every pattern" }).click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(card.getByTestId("stop-unserved")).toBeVisible();
+  await expect(service).toHaveCount(0);
+  await open("Main Station: Bay A");
+  await expect(card.getByTestId("stop-visit").filter({ hasText: "10" }).first()).toBeVisible();
+
+  // Undo, then withdraw Main & 3rd instead.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await open("Main & 3rd");
+  await service.getByRole("button", { name: "Stop serving it" }).click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(card.getByTestId("stop-unserved")).toBeVisible();
 });
 
 test("a new route: its stops picked in order, its trips per key, created as one change", async ({
@@ -585,4 +648,81 @@ test("a route renamed, a trip removed, and the route retired", async ({
   await expect(page.getByTestId("status")).toContainText("Changed.");
   await expect(rail).toBeVisible();
   await expect(rail.getByRole("radio", { name: /Ten Express/ })).toHaveCount(0);
+});
+
+test("the route's map: a nearby stop served where the line passes it, then no longer served, then opened", async ({
+  page,
+}) => {
+  await startPlan(page);
+  await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+  await page.getByTestId("route-rail").getByRole("radio", { name: /^10/ }).click();
+  await page.getByTestId("edit-toggle").click();
+
+  const map = page.getByTestId("route-map");
+  await expect(map).toBeVisible();
+  const nearby = map.getByTestId("route-map-nearby");
+  await expect(nearby).toContainText("Main Station: Bay A");
+  // A trip visits a station's bays, never the station, though it sits on the line.
+  await expect(nearby.getByRole("button", { name: "Main Station", exact: true })).toHaveCount(0);
+  await nearby.getByRole("button", { name: "Main Station: Bay A" }).click();
+  const open = map.getByTestId("route-map-open");
+  await expect(open).toContainText("Near the line of");
+
+  // One pattern at a time: the scope names each pattern of the direction.
+  await expect(map.getByTestId("route-map-scope").locator("option")).toHaveCount(4);
+
+  await open.getByRole("button", { name: "Serve it" }).click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(open).toContainText("Served by");
+  await expect(nearby).not.toContainText("Main Station: Bay A");
+
+  await open.getByRole("button", { name: "Stop serving it" }).click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(nearby).toContainText("Main Station: Bay A");
+
+  await nearby.getByRole("button", { name: "Main Station: Bay A" }).click();
+  await open.getByRole("button", { name: "Open on the Stops stage" }).click();
+  await expect(page.getByTestId("stage-stops")).toBeVisible();
+  await expect(page.getByTestId("stop-record").locator("h2")).toHaveText("Main Station: Bay A");
+});
+
+test("the route's map: one pattern's line redrawn, its new length shown, and the stops now far from it", async ({
+  page,
+}) => {
+  await startPlan(page);
+  await page.locator("nav.stages").getByRole("button", { name: /Routes/ }).click();
+  await page.getByTestId("route-rail").getByRole("radio", { name: /^10/ }).click();
+  await page.getByTestId("edit-toggle").click();
+
+  const map = page.getByTestId("route-map");
+  // Every pattern is in scope: a redraw waits for one pattern.
+  await expect(map.getByTestId("route-map-redraw")).toBeDisabled();
+  await map.getByTestId("route-map-scope").selectOption("pat-10-0-2");
+  await map.getByTestId("route-map-redraw").click();
+  const drawing = map.getByTestId("route-map-drawing");
+  await expect(drawing).toContainText("Redrawing");
+
+  // Three points across the map's canvas; wherever the streets do not
+  // join them, the legs are freehand.
+  const canvas = map.locator("canvas").first();
+  const box = await canvas.boundingBox();
+  for (const [x, y] of [[0.2, 0.8], [0.5, 0.3], [0.8, 0.6]]) {
+    await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  }
+  await expect(drawing).toContainText("3 points");
+  const confirm = drawing.getByTestId("route-map-confirm");
+  if (await confirm.count()) await confirm.getByRole("checkbox").check();
+  await drawing.getByRole("radio", { name: /only$/ }).check();
+  await drawing.getByRole("button", { name: "Save the line" }).click();
+  await expect(page.getByTestId("status")).toContainText("Changed.");
+  await expect(map.getByTestId("route-map-length")).toContainText("it is now");
+  await expect(map.getByTestId("route-map-length")).toContainText("Running times did not change");
+  // One pattern's own line moves that pattern alone, and the stage names it.
+  await expect(map.getByTestId("route-map-moved")).toHaveText(/^The new line moved 10 → Main & 2nd\.$/);
+
+  // A line drawn across the canvas passes its stops far away.
+  const far = map.getByTestId("route-map-far");
+  await expect(far).toBeVisible();
+  await far.getByRole("button", { name: "Open on the Stops stage" }).first().click();
+  await expect(page.getByTestId("stage-stops")).toBeVisible();
 });

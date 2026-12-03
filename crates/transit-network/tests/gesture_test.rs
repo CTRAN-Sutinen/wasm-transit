@@ -54,6 +54,7 @@ fn creation_mints_ids_and_reports_them() {
         network: next,
         created,
         touched,
+        ..
     } = apply_edits_reporting(
         &net,
         &[

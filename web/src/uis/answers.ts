@@ -167,6 +167,9 @@ export function answers(nodes: AnswerNode[], host: AnswerHost): Request {
 
   const request = function request(...inputs: string[]): Promise<void> {
     for (const input of inputs) pending.add(input);
+    // With nothing pending the drain would finish before `??=` stores
+    // it, and the settled promise would hold every later request.
+    if (!draining && !pending.size) return Promise.resolve();
     draining ??= (async () => {
       try {
         while (pending.size) {

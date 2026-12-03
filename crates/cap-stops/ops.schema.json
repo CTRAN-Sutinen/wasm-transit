@@ -3534,6 +3534,78 @@
           },
           {
             "properties": {
+              "edit": {
+                "const": "replace_stop",
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "withdraw_stop",
+                "type": "string"
+              },
+              "stop": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "stop"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "direction": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "edit": {
+                "const": "serve_stop",
+                "type": "string"
+              },
+              "pattern": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "route": {
+                "type": "string"
+              },
+              "stop": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "route",
+              "direction",
+              "stop",
+              "pattern"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
               "block": {
                 "type": "string"
               },
@@ -3706,6 +3778,42 @@
             },
             "required": [
               "stop_not_in_service"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A visit whose stop lies `off_m` meters from the pattern's line, past\n[`crate::measure::FAR_FROM_LINE_M`]. `index` is 0-based.",
+            "properties": {
+              "stop_far_from_line": {
+                "properties": {
+                  "index": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "off_m": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "stop": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stop",
+                  "pattern",
+                  "index",
+                  "off_m"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "stop_far_from_line"
             ],
             "type": "object"
           }

@@ -24,11 +24,14 @@
     "plans.in_force",
     "stops.stops_on",
     "stops.take_stops",
-    "stops.export_pick"
+    "stops.export_pick",
+    "streets.snap",
+    "streets.route"
   ],
   "components": [
     "NetworkMap",
     "StopMap",
+    "RouteMap",
     "StopRecord",
     "DayTypePicker",
     "HourWindowPicker",
@@ -96,6 +99,17 @@
       "limit_s": 60,
       "keeps": "last",
       "feeds": [],
+      "fails_as": ["The server, or the device's network"]
+    },
+    {
+      "id": "streets",
+      "name": "the streets",
+      "from": "the streets the manifest pins (blobs/<hash>.gz)",
+      "every_s": 300,
+      "limit_s": 60,
+      "keeps": "last",
+      "feeds": [],
+      "after": ["manifest"],
       "fails_as": ["The server, or the device's network"]
     }
   ],
@@ -310,6 +324,20 @@
         "args": {
           "network_hash": "$active",
           "route_id": "$route"
+        }
+      },
+      {
+        "id": "direction_map",
+        "frame": "RouteMap",
+        "needs": ["document_active", "route", "direction", "stage"],
+        "op": "directory.direction_map",
+        "args": {
+          "network_hash": "$active",
+          "route_id": "$route",
+          "direction?": "$direction"
+        },
+        "into": {
+          "dirMap": "map"
         }
       },
       {

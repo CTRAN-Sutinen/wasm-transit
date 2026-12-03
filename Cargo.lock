@@ -1420,6 +1420,7 @@ dependencies = [
  "cap-plans",
  "cap-runcut",
  "cap-stops",
+ "cap-streets",
 ]
 
 [[package]]

@@ -150,7 +150,8 @@ proptest! {
     }
 
     /// Each stop is one row per version, all with the stop's code. A stop
-    /// whose record does not change in the window is one row.
+    /// whose record does not change in the window is one row. With no
+    /// version, the export is the records of its first date.
     #[test]
     fn a_stop_is_one_row_per_version_sharing_its_code(stops in arb_stops(&fixture()), from in 0u32..40, len in proptest::option::of(5u32..60)) {
         let net = fixture();
@@ -166,7 +167,18 @@ proptest! {
         }
         let versioned = exported.stops.keys().any(|id| *id != base(id));
         if !versioned {
-            prop_assert_eq!(exported, read_records(&net, &stops, day(from)));
+            // Only a moved stop's visits are re-measured (measure_law_test).
+            let mut read = read_records(&net, &stops, day(from));
+            for (pid, p) in &mut read.patterns {
+                for (v, out) in p.stops.iter_mut().zip(&exported.patterns[pid].stops) {
+                    let (own, now) = (&net.stops[&v.stop], &read.stops[&v.stop]);
+                    if (own.lat, own.lon) != (now.lat, now.lon) {
+                        v.distance_m = out.distance_m;
+                        v.distance_published = out.distance_published;
+                    }
+                }
+            }
+            prop_assert_eq!(exported, read);
         }
     }
 

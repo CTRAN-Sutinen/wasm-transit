@@ -144,3 +144,63 @@ fn a_pick_reads_the_stops_over_its_period() {
         export_versions(&net, &stops, from, Some(until))
     );
 }
+
+/// A stop moved before the pick is re-measured on every pattern that visits
+/// it, and warned on each whose line is now past 100 m from it.
+#[test]
+fn a_pick_re_measures_a_moved_stop_and_warns_where_its_line_is_far() {
+    let net = pick("a", Some("2027-01-10"));
+    let set = published(&[("a", "2027-01-10", "published")]);
+    let moved = |dlat: f64| {
+        let b = &net.stops["B"];
+        seed(&net)
+            .add_event(
+                "B",
+                Event {
+                    on: Some("2027-01-01".into()),
+                    event: EventKind::Moved,
+                    lat: Some(b.lat + dlat),
+                    lon: Some(b.lon),
+                    ..Event::default()
+                },
+            )
+            .checked()
+            .unwrap()
+    };
+    let far = |w: &[transit_network::NetworkWarning]| -> Vec<String> {
+        w.iter()
+            .filter_map(|w| match w {
+                transit_network::NetworkWarning::StopFarFromLine { stop, pattern, .. } => {
+                    Some(format!("{stop} {pattern}"))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+
+    let near = read_pick(&net, &moved(0.0002), Some(&set)).unwrap();
+    assert!(far(&near.warnings).is_empty(), "{:?}", near.warnings);
+    for (pid, p) in &near.network.patterns {
+        for (v, own) in p.stops.iter().zip(&net.patterns[pid].stops) {
+            if v.stop == "B" {
+                assert!(!v.distance_published, "{pid}: a re-measured visit is not published");
+            } else {
+                assert_eq!(v, own, "{pid}: only B's visits are re-measured");
+            }
+        }
+    }
+    assert_ne!(near.network.patterns, net.patterns, "B's visits moved along their lines");
+
+    let away = read_pick(&net, &moved(0.01), Some(&set)).unwrap();
+    let mut want: Vec<String> = net
+        .patterns
+        .iter()
+        .filter(|(_, p)| p.alignment.is_some() && p.stops.iter().any(|v| v.stop == "B"))
+        .map(|(pid, _)| format!("B {pid}"))
+        .collect();
+    want.sort();
+    let mut got = far(&away.warnings);
+    got.sort();
+    assert_eq!(got, want, "a line drawn stop to stop runs through B");
+    assert!(!want.is_empty());
+}

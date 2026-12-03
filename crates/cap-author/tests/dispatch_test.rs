@@ -186,6 +186,54 @@ fn a_redraw_reports_the_patterns_it_touched() {
 }
 
 #[test]
+fn a_stop_replaced_or_withdrawn_everywhere_reports_what_it_touched() {
+    let base = load(network());
+    let edit = |v: serde_json::Value| -> NetworkEdit { serde_json::from_value(v).unwrap() };
+    let Response::Apply {
+        network, touched, ..
+    } = apply(&base, vec![edit(serde_json::json!({"edit": "replace_stop", "from": "C", "to": "A"}))])
+        .unwrap()
+    else {
+        panic!("apply")
+    };
+    let visits: Vec<&str> = network.patterns["10-inbound"].stops.iter().map(|v| v.stop.as_str()).collect();
+    assert_eq!(visits, ["A", "B", "A"]);
+    assert_eq!(network.blocks["400"].layovers[0].at.as_deref(), Some("A"));
+    let kinds: Vec<(&str, &str)> = touched.iter().map(|t| (t.kind.as_str(), t.id.as_str())).collect();
+    assert_eq!(kinds, [("pattern", "10-inbound"), ("block", "400")]);
+
+    let Response::Apply {
+        network, touched, ..
+    } = apply(&base, vec![edit(serde_json::json!({"edit": "withdraw_stop", "stop": "B"}))]).unwrap()
+    else {
+        panic!("apply")
+    };
+    let visits: Vec<&str> = network.patterns["10-inbound"].stops.iter().map(|v| v.stop.as_str()).collect();
+    assert_eq!(visits, ["A", "C"]);
+    assert_eq!(touched.len(), 1);
+
+    let refused = apply(&base, vec![edit(serde_json::json!({"edit": "withdraw_stop", "stop": "A"}))])
+        .unwrap_err();
+    assert!(format!("{refused:?}").contains("ends pattern 10-inbound"), "{refused:?}");
+}
+
+#[test]
+fn a_nearby_stop_is_served_where_it_falls_along_the_line() {
+    let base = load(network());
+    let edits: Vec<NetworkEdit> = serde_json::from_value(serde_json::json!([
+        { "edit": "upsert_stop", "id": "X", "stop": { "name": "Halfway", "lat": 45.505, "lon": -73.505 } },
+        { "edit": "serve_stop", "route": "10", "stop": "X" }
+    ]))
+    .unwrap();
+    let Response::Apply { network, touched, .. } = apply(&base, edits).unwrap() else {
+        panic!("apply")
+    };
+    let visits: Vec<&str> = network.patterns["10-inbound"].stops.iter().map(|v| v.stop.as_str()).collect();
+    assert_eq!(visits, ["A", "X", "B", "C"]);
+    assert_eq!(touched.len(), 1);
+}
+
+#[test]
 fn refusals_and_garbage_are_errors_not_panics() {
     let base = load(network());
     let err = apply(&base, vec![NetworkEdit::RemoveStop { id: "A".into() }]).unwrap_err();

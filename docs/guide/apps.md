@@ -52,11 +52,14 @@ A published schedule never changes in place; you copy it into a
 draft and change the draft. It follows the steps of the work in
 order: set up the plan and its calendar (which service runs on which
 days, holidays included), scan how often each route runs hour by
-hour, look up any stop (where it is, what it is, and every route
-that stops there), add a new route (its stops picked in order,
+hour, look up any stop (where it is, what it is, the stops of a
+transit center, and every route that stops there; then move all its
+visits to another stop, or stop serving it), add a new route (its stops picked in order,
 including new stops from the Stops app, and its trips by how often
 they run), change one route's day (its trips one at a time too, and
-its name, or retire it), check the buses and hours the change
+its name, or retire it), see each way a route runs on a map (add a
+stop near its line, drop one, or redraw the line along the streets),
+check the buses and hours the change
 needs (each bus's day drawn as a bar, with its trips one click away),
 and review the whole proposal for weekdays, Saturdays and
 Sundays, against a plan you choose there.

@@ -79,6 +79,11 @@ export function issueWords(item: object): { kind: string; detail: string } {
         detail: `The plan stops at ${f.stop}, which is ${status} ${when}, as the stops record has it.`,
       };
     }
+    case "stop_far_from_line":
+      return {
+        kind,
+        detail: `Stop ${f.stop} is ${f.off_m} m from the line of ${f.pattern} (stop ${(secs("index") ?? 0) + 1}). Stop serving it, or move it on the stops page.`,
+      };
     case "unassigned_trips":
       return {
         kind,

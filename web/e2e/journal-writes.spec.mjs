@@ -389,7 +389,7 @@ test("service design's writes: a fork, a retime, undo and redo replay", async ({
   const trip = page.getByTestId("gesture-trip");
   await expect(trip).toContainText("Trip t10, now 8:00");
   await trip.getByLabel("trip leaves at").fill("7:55");
-  await trip.getByRole("button", { name: "Move" }).click();
+  await trip.getByRole("button", { name: "Move", exact: true }).click();
   await expect(line.locator("g.trip.moved")).toHaveCount(1);
 
   const ledger = page.getByTestId("change-ledger");
@@ -473,7 +473,7 @@ test("service change's writes: a fork, a new route, a retime, and an export repl
   await line.locator("svg").dispatchEvent("pointerup", { pointerId: 1 });
   const trip = page.getByTestId("gesture-trip");
   await trip.getByLabel("trip leaves at").fill("7:55");
-  await trip.getByRole("button", { name: "Move" }).click();
+  await trip.getByRole("button", { name: "Move", exact: true }).click();
   await expect(page.getByTestId("status")).toContainText("Changed.");
 
   // The export: a download, or a refusal that says why.

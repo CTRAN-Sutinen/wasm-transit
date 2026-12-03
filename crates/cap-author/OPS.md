@@ -13,7 +13,7 @@ The answer has these parts:
 - `issues`: problems that gate export. A block's wait is `layover_infeasible {gap_secs, required_secs, required_by, next, start_secs, route}` when it is shorter than the recovery required there. `next` is the trip after the wait, `start_secs` its start, and `route` its route. A layover's own authored length is slack. It is never the requirement. The required recovery comes from the first source that applies:
   - With `scheduling_constraints_hash`, the scheduling constraints' most specific recovery rule. `required_by` is `policy`, and the rule wins.
   - Otherwise, for a pair that has an authored layover, the smallest authored layover at that terminal. `required_by` is `terminal`.
-- `warnings`: problems that never gate. They are unassigned trips, and a pick with no service in its period.
+- `warnings`: problems that never gate. They are unassigned trips, a pick with no service in its period, and each stop that a redrawn line passes more than 100 m away (`stop_far_from_line {stop, pattern, index, off_m}`).
 - `created`: `{kind, id}` for each entity the change made.
 - `touched`: `{kind, id}` for each entity the change altered beyond that. For example, the patterns that `draw_alignment` redrew. Nothing moves silently.
 
@@ -92,7 +92,7 @@ Lines and stops of a pattern:
   - `one`: the pattern gets a new alignment of its own. Its id is `id`, else `al{n}`. The id is reported in `created`. The other patterns on the old line keep it.
   - `all`: the alignment that the pattern runs is redrawn, so every pattern on it moves. A pattern with no alignment gets a new one, as with `one`.
   - The redrawn patterns are reported in `touched`.
-  - Their stop distances keep their meters, but stop claiming to be published.
+  - Each of their visits is measured afresh along the new line: its place on the line less the first visit's, never below the visit before it. The distances are not published. A visit whose stop is more than 100 m from the new line is warned (`stop_far_from_line`). No time moves: running time is the planner's, entered with `adjust_running_time`, and `interpolate_stop_times` re-times the visits between timepoints.
   - The points carry no published distance. `upsert_alignment` writes a line with its distances.
 - `insert_pattern_stop {pattern, stop, index?}`: add a visit to `stop` before visit `index`. The default is the last stop. The new visit is halfway along that leg. It is not a timepoint, and it is unscheduled on every trip. The endpoints stay the endpoints.
 - `remove_pattern_stop {pattern, index}`, `toggle_timepoint {pattern, index}`: change a middle visit only. Every timing profile and every trip's times stay aligned.
@@ -135,6 +135,12 @@ Timetable gestures. These address a route and a direction, and a service type fo
 - `adjust_running_time {route, direction, service_type, from_secs, to_secs, delta_secs}`: the direction's one-start trips under that service type, departing from `from_secs` until before `to_secs`, run `delta_secs` longer. A negative value makes them shorter. The change is in proportion along each trip. Each trip keeps its id and its start. Other service types, frequency trips, and the profiles are not changed.
 - `insert_direction_stop {route, direction, stop, after}`: visit `stop` right after the stop `after`, on every pattern of the direction that visits `after` before its end.
 - `remove_direction_stop {route, direction, stop}`: stop visiting `stop`, on every pattern of the direction. It is refused when the stop is an endpoint.
+
+A stop's service on every pattern. A stop's own record and its retirement are the stops app's (cap-stops).
+
+- `replace_stop {from, to}`: every pattern visits `to` wherever it visited `from`, with the same times and timepoints. Each such visit is re-measured from where `from` stood, as cap-stops' `read_pick` re-measures a moved stop. Every layover at `from` is at `to`. The patterns and blocks it changed are reported in `touched`. It is refused when no pattern visits `from`, when `from` is `to`, when `to` is a station (a trip visits a station's stops, never the station), or where a pattern would visit `to` twice in a row.
+- `serve_stop {route, direction?, stop, pattern?}`: visit `stop` where it falls along each pattern's line. By default it is every pattern of the direction whose line passes within 100 m of the stop. With `pattern`, it is that pattern of the route alone. The visit goes right after the last visit before the stop's place on the line. Its distance is that visit's plus the meters between them along the line, and it is not published. It is not a timepoint, and it is unscheduled on every trip. A pattern that already visits the stop, or where it falls before the first visit or after the last, is left alone. The patterns are reported in `touched`. A station is never served: a trip visits its stops. It is refused when no pattern takes the stop, or when the named pattern cannot.
+- `withdraw_stop {stop}`: no pattern visits `stop`. Each trip and each timing profile drops that visit's entries, as `remove_pattern_stop` drops them. The patterns are reported in `touched`. It is refused when no pattern visits the stop, or while it ends a pattern.
 
 ## stamp_pick
 

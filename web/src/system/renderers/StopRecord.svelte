@@ -9,12 +9,14 @@
     stationName,
     groupName,
     onvisit,
+    onstop,
   }: {
     stopId: string;
     detail: StopDetail;
     stationName: string | null;
     groupName: string;
     onvisit: (route: string, direction: string | null) => void;
+    onstop: (stop: string) => void;
   } = $props();
 
   const s = $derived(detail.stop);
@@ -66,6 +68,19 @@
     {#if s.info?.description}<dt>Description</dt>
       <dd>{s.info.description}</dd>{/if}
   </dl>
+
+  {#if detail.bays?.length}
+    <h3>Its stops</h3>
+    <ul class="bays" data-testid="stop-bays">
+      {#each detail.bays as b (b.id)}
+        <li>
+          <Button variant="link" onclick={() => onstop(b.id)}>
+            {b.name || b.id}
+          </Button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 
   <h3>What serves it</h3>
   {#if detail.visits.length === 0}
@@ -129,6 +144,7 @@
     font-size: var(--type-md);
     margin: var(--space-2) 0 var(--space-1);
   }
+  .bays,
   .visits,
   .visits ul {
     list-style: none;

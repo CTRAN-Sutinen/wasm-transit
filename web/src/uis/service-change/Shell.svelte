@@ -20,6 +20,7 @@
     openRoute,
     openStop,
     openVisit,
+    traceLeg,
     closeRoute,
     openBlock,
     showBlock,
@@ -59,6 +60,7 @@
   import SyncStatus from "../../system/frame/SyncStatus.svelte";
   import NetworkMap from "../../system/renderers/NetworkMap.svelte";
   import StopMap from "./StopMap.svelte";
+  import RouteMap from "./RouteMap.svelte";
   import StopRecord from "../../system/renderers/StopRecord.svelte";
   import DayTypePicker from "../../system/renderers/DayTypePicker.svelte";
   import HourWindowPicker from "../../system/primitives/HourWindowPicker.svelte";
@@ -129,6 +131,10 @@
   const stopNames = $derived(new Map(sc.stops.map((s) => [s.stop_id, s.name])));
   let hub = $state("");
   let stopFind = $state("");
+  let replaceWith = $state("");
+  const replaceOptions = $derived(
+    stopOptions.filter((o) => o.value !== sc.stopOpen),
+  );
   const openStation = $derived(
     sc.stopCard?.stop.parent
       ? (stopNames.get(sc.stopCard.stop.parent) ?? null)
@@ -336,8 +342,45 @@
                 stationName={openStation}
                 groupName={sc.group}
                 onvisit={openVisit}
+                onstop={openStop}
               />
             </div>
+            {#if editable() && sc.stopCard.visits.length}
+              <div class="card stop-service" data-testid="stop-service">
+                <h3>Its service in this plan</h3>
+                <p class="muted">
+                  The stop's own record is the stops page's. Here it changes
+                  only which patterns visit it.
+                </p>
+                <div class="find">
+                  <Combobox
+                    label="Replace it with"
+                    bind:value={replaceWith}
+                    options={replaceOptions}
+                    placeholder="Find the stop that takes its visits…"
+                  />
+                </div>
+                <div class="row">
+                  <Button
+                    disabled={!replaceWith || sc.busy}
+                    onclick={async () => {
+                      const to = replaceWith;
+                      if (await gestures.replaceStop(sc.stopOpen, to)) {
+                        replaceWith = "";
+                      }
+                    }}
+                  >
+                    Replace on every pattern
+                  </Button>
+                  <Button
+                    disabled={sc.busy}
+                    onclick={() => gestures.withdrawStop(sc.stopOpen)}
+                  >
+                    Stop serving it
+                  </Button>
+                </div>
+              </div>
+            {/if}
           {:else if sc.stops.length && !sc.stops.some((x) => x.stop_id === sc.stopOpen)}
             <Unavailable
               title="No such stop"
@@ -512,6 +555,24 @@
                     onremovetrip={gestures.removeTrip}
                   />
                 {/key}
+              {/if}
+              {#if sc.frames.RouteMap}{@render failure("RouteMap", "The map")}
+              {:else if sc.dirMap}
+                <RouteMap
+                  map={sc.dirMap}
+                  editable={sc.editing && framed}
+                  busy={sc.busy}
+                  onserve={(stop, pattern) => gestures.serveStop(stop, pattern)}
+                  onwithdraw={(stop, pattern, index) =>
+                    pattern
+                      ? gestures.removePatternStop(pattern, index)
+                      : gestures.removeStop(stop)}
+                  onopenstop={openStop}
+                  tracing={!!sc.streets}
+                  {traceLeg}
+                  ondraw={(pattern, points, redraw) =>
+                    gestures.drawAlignment(pattern, points, redraw)}
+                />
               {/if}
               <div class="row">
                 <RunTimes timetable={sc.timetable} />
@@ -846,6 +907,19 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     padding: var(--space-3);
+  }
+  .stop-service {
+    margin-top: var(--space-3);
+  }
+  .stop-service h3 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--type-md);
+  }
+  .stop-service .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
   .seg {
     display: flex;

@@ -131,6 +131,147 @@ pub fn route_lines(network: &Network, members: Option<&[String]>) -> Vec<RouteLi
     out
 }
 
+/// One pattern of a direction on the Route stage's map.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct MapPattern {
+    pub pattern: String,
+    pub name: String,
+    pub line: Vec<Coord>,
+    /// The line's length along it, in meters.
+    pub length_m: f64,
+    pub stops: Vec<MapStop>,
+    /// Each visit whose stop is past [`crate::FAR_FROM_LINE_M`] from the line.
+    pub far: Vec<FarVisit>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct FarVisit {
+    pub stop: String,
+    /// 0-based.
+    pub index: u32,
+    pub off_m: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct MapStop {
+    pub stop: String,
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+/// A stop the direction does not serve everywhere that `serve_stop` would
+/// place on `patterns`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct MapNearStop {
+    pub stop: String,
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub patterns: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct DirectionMap {
+    pub patterns: Vec<MapPattern>,
+    pub nearby: Vec<MapNearStop>,
+}
+
+/// The direction's patterns (`None`: the route's patterns in no direction),
+/// each with its line and the stops it visits in order, and every stop that
+/// `serve_stop` would place on one of them, with those patterns. `None` for
+/// an unknown route.
+pub fn direction_map(network: &Network, route: &str, direction: Option<&str>) -> Option<DirectionMap> {
+    network.routes.get(route)?;
+    let ids: Vec<&String> = network
+        .patterns
+        .iter()
+        .filter(|(_, p)| p.route == route && p.direction.as_deref() == direction)
+        .map(|(id, _)| id)
+        .collect();
+    let map_stop = |id: &str| {
+        network.stops.get(id).map(|s| MapStop {
+            stop: id.to_string(),
+            name: s.name.clone(),
+            lat: s.lat,
+            lon: s.lon,
+        })
+    };
+    let patterns: Vec<MapPattern> = ids
+        .iter()
+        .map(|id| {
+            let p = &network.patterns[*id];
+            let line = pattern_alignment(network, id);
+            let at: Vec<Option<Coord>> = p
+                .stops
+                .iter()
+                .map(|v| network.stops.get(&v.stop).map(|s| Coord { lat: s.lat, lon: s.lon }))
+                .collect();
+            let far = crate::measure::along_line(&line, &at)
+                .into_iter()
+                .enumerate()
+                .filter_map(|(k, a)| {
+                    let (_, off) = a?;
+                    (off > crate::measure::FAR_FROM_LINE_M).then(|| FarVisit {
+                        stop: p.stops[k].stop.clone(),
+                        index: k as u32,
+                        off_m: off.round(),
+                    })
+                })
+                .collect();
+            MapPattern {
+                pattern: id.to_string(),
+                name: p.name.clone(),
+                length_m: line
+                    .windows(2)
+                    .map(|w| transit_geo::distance_m(w[0].lat, w[0].lon, w[1].lat, w[1].lon))
+                    .sum::<f64>()
+                    .round(),
+                line,
+                stops: p.stops.iter().filter_map(|v| map_stop(&v.stop)).collect(),
+                far,
+            }
+        })
+        .collect();
+    // A stop past this box around every line is farther than the bound.
+    let margin = crate::measure::FAR_FROM_LINE_M / transit_geo::METERS_PER_DEGREE * 2.0;
+    let all: Vec<&Coord> = patterns.iter().flat_map(|p| &p.line).collect();
+    let (s, n) = all.iter().fold((f64::MAX, f64::MIN), |(lo, hi), c| (lo.min(c.lat), hi.max(c.lat)));
+    let (w, e) = all.iter().fold((f64::MAX, f64::MIN), |(lo, hi), c| (lo.min(c.lon), hi.max(c.lon)));
+    let k = 1.0 / s.to_radians().cos().max(n.to_radians().cos()).max(0.01);
+    let mut nearby = Vec::new();
+    for (sid, stop) in &network.stops {
+        if stop.lat < s - margin || stop.lat > n + margin || stop.lon < w - margin * k || stop.lon > e + margin * k {
+            continue;
+        }
+        let takes: Vec<String> = ids
+            .iter()
+            .filter(|pid| crate::measure::place_along(network, pid, sid).is_ok())
+            .map(|pid| pid.to_string())
+            .collect();
+        if !takes.is_empty() {
+            nearby.push(MapNearStop {
+                stop: sid.clone(),
+                name: stop.name.clone(),
+                lat: stop.lat,
+                lon: stop.lon,
+                patterns: takes,
+            });
+        }
+    }
+    Some(DirectionMap { patterns, nearby })
+}
+
 pub fn entity_focus(network: &Network, kind: EntityKind, id: &str) -> Option<EntityFocus> {
     let patterns: Vec<&str> = match kind {
         EntityKind::Stop => {
