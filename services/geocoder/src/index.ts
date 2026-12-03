@@ -32,8 +32,10 @@ const MAX_SIZE = 20;
 const kx = (lat: number) => M_PER_DEG * Math.cos((lat * Math.PI) / 180);
 
 /// Every word must match. With `prefix`, the last may be the start of one.
+/// A label reads "name, town" and the index holds names, so the words
+/// after a comma are not asked.
 export function ftsQuery(text: string, prefix: boolean): string | null {
-  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  const words = text.split(",")[0].toLowerCase().match(/[\p{L}\p{N}]+/gu);
   if (!words) return null;
   return words
     .map((w, i) => `"${w}"${prefix && i === words.length - 1 ? "*" : ""}`)

@@ -116,6 +116,16 @@ test("every address is found from the start of its last word", async () => {
   }
 });
 
+test("a label typed back finds its place", async () => {
+  for (const a of addresses) {
+    const { features } = await ask("search", { text: `${a.name}, ${a.locality}`, size: 20 });
+    assert.ok(
+      features.some((f) => f.properties.label === `${a.name}, ${a.locality}` && metres(at(f), a) < 1),
+      `${a.name}, ${a.locality}`,
+    );
+  }
+});
+
 test("with a focus, the nearer of two matches comes first", async () => {
   const there = { lat: 45.515, lon: -73.438 };
   const { features } = await ask("autocomplete", {
