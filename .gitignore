@@ -29,6 +29,7 @@ web/public/basemap-assets/
 mutants.out/
 # Real C-TRAN GTFS — licensed agency data, fetched for dogfood QA only (docs/TESTING.md)
 testdata/ctran-gtfs.zip
+testdata/GTFS.zip
 # County roads export for the street soak (`just soak`, COUNTY_GEOJSON) — ~99 MB
 testdata/CTRANTrapezeRoads_*.geojson
 # Recorded live feeds for the perf runner (web/perf/record-rt.mjs)

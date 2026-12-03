@@ -2173,6 +2173,117 @@
           },
           {
             "properties": {
+              "alignment": {
+                "$ref": "#/$defs/Alignment"
+              },
+              "edit": {
+                "const": "upsert_alignment",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "id",
+              "alignment"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "remove_alignment",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "upsert_operator",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "operator": {
+                "$ref": "#/$defs/Operator"
+              }
+            },
+            "required": [
+              "edit",
+              "id",
+              "operator"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "remove_operator",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "edit",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "set_publisher",
+                "type": "string"
+              },
+              "publisher": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Publisher"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "edit",
+              "publisher"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "edit": {
+                "const": "set_fares",
+                "type": "string"
+              },
+              "fares": {
+                "$ref": "#/$defs/Fares"
+              }
+            },
+            "required": [
+              "edit",
+              "fares"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
               "edit": {
                 "const": "add_stop",
                 "type": "string"

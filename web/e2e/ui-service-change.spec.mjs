@@ -44,6 +44,25 @@ async function startPlan(page) {
   await page.getByRole("button", { name: /Plan & calendar/ }).click();
 }
 
+test("a fork reopened after a reload is listed and still changes", async ({
+  page,
+}) => {
+  await startPlan(page);
+  await page.reload();
+  await expect(page.getByTestId("plan-select")).toHaveValue(/plan-/, {
+    timeout: 10_000,
+  });
+  await expect(
+    page.getByTestId("plan-list").getByTestId("pick-row").filter({ hasText: "Spring" }),
+  ).toContainText("draft");
+  await expect(page.getByTestId("service-key")).not.toContainText(
+    "has no pick date",
+  );
+  await expect(
+    page.getByTestId("service-key").getByRole("button", { name: "mon" }),
+  ).toBeEnabled();
+});
+
 test("the stages: calendar, scan, route, vehicles, proposal", async ({
   page,
 }) => {

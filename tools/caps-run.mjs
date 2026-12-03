@@ -52,10 +52,11 @@
 // --full on any command prints the whole answer or the registry's JSON.
 //
 // --session NAME keeps the session across commands. Each result named
-// with --as is saved in the session's store (.caps-sessions/NAME/, or
-// $CAPS_RUN_SESSIONS/NAME/). A later command with the same --session
-// reaches it as $name, without running its step again. Only --as names
-// reach across commands. Save happens only when every step succeeds.
+// with --as (which names the step after it) is saved in the session's
+// store (.caps-sessions/NAME/, or $CAPS_RUN_SESSIONS/NAME/). A later
+// command with the same --session reaches it as $name, without running
+// its step again. Only --as names reach across commands. Save happens
+// only when every step succeeds.
 // The session also keeps a journal of every module call: hashes only,
 // with each request's bytes stored once by hash (tools/caps-run/journal.ts).
 // `replay NAME` runs it again on fresh instances and reports each

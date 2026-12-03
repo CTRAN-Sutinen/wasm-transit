@@ -646,6 +646,9 @@ export async function boot(): Promise<void> {
   });
   sc.activeKey = getAllPlans()[getActivePlanId()] ? getActivePlanId() : "";
   readHash();
+  // The published set's reader lists the plans too, but it never fires on
+  // a deployment that has published none.
+  await syncPlanRows();
   if (sc.activeKey) {
     await openPlan(sc.activeKey);
     return;

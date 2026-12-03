@@ -13,7 +13,7 @@ Format, grouped by theme:
   Pin: the caps-run ops (or UI steps) that reproduce it.
 ```
 
-IDs are never reused; the next new finding is **QAF-135**. The
+IDs are never reused; the next new finding is **QAF-141**. The
 standing route 99 test keeps its own findings (QAF-114..117) in
 `qa/route-99/README.md`, and the C-TRAN 2045 service-change sessions
 theirs (QAF-118..120) in `LRP/SESSIONS.md`. A
@@ -46,6 +46,11 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
 - Population layer: `testdata/clark-population.geojson` (`just
   population`), `sha256:a17d4372bef1122fa8152fe0c8b6f240db2a9d40
   b1dbdb4cfb7c6395505a2602`.
+- Fall 2024 revisions: `testdata/GTFS.zip` (NOT COMMITTED), `sha256:
+  f710e16a983d2f5c8ffeae1065f88e460497d112f1999a6722c363f159422062`.
+  Each folder's `google_transit_orig.zip` is the Trapeze export of the
+  schedule from 2024-09-08: `20240908_Prod_v1` (08-13 and 08-19),
+  `_v2` (09-18), `_v3` (09-25).
 - The four proposals the timetable findings use, all on 1-WKDY
   against the import:
   - **A** — 019 every 15 min, 06:50–08:50 out / 07:09–09:09 in
@@ -223,7 +228,18 @@ user carries `Blocked: D-N`, the question in `docs/DECISIONS.md`.
   2027-01-10 with "Runs through" empty, then Change dates, Runs
   through 2027-05-31 — 1-WKDY says "This key has no range", the bar
   shows no day types.
-
+- **QAF-136 OP GAP** — no gesture re-times the stops between
+  timepoints after a shape change. In C-TRAN's exports, 99.4% of the
+  times between timepoints are the timepoints' times interpolated by
+  stop distance, rounded down to the minute. A shape edit moves the
+  distances, so Trapeze re-times those stops: 765, 42, and 38 trips
+  across the three Fall 2024 revisions, with no timepoint moved. The
+  only edit that reproduces them is `upsert_pattern_trips`, one whole
+  pattern-trips row at a time.
+  Pin: 2026-12-02, the Fall 2024 revisions in `testdata/GTFS.zip`,
+  imported and compared trip by trip (the trip ids carry over). Every
+  trip time that changed between revisions is at a stop that is not a
+  timepoint.
 
 
 ## Live operations

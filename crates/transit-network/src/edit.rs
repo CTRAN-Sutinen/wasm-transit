@@ -11,12 +11,14 @@ use std::collections::BTreeMap;
 
 use transit_date::Date;
 
+use crate::fares::Fares;
 use crate::materialize::produce_times;
 use crate::model::{
     Alignment, AlignmentPoint, Block, CalendarException, CalendarRule, Coord, DateRange, DayState,
     Departs, Direction, HeadwayBand, Layover, Mode, Network, Pattern, PatternStop, PatternTrips,
     PlanMeta, Route, ServiceType, Stop, StopOffset, TimingProfile, Trip, TripRef, WeekdaySet,
 };
+use crate::operators::{AttributionScope, Operator, Publisher};
 use crate::timetable_edit;
 
 mod gesture_entities;
@@ -105,6 +107,26 @@ pub enum NetworkEdit {
     },
     RemoveBlock {
         id: String,
+    },
+    UpsertAlignment {
+        id: String,
+        alignment: Alignment,
+    },
+    RemoveAlignment {
+        id: String,
+    },
+    UpsertOperator {
+        id: String,
+        operator: Operator,
+    },
+    RemoveOperator {
+        id: String,
+    },
+    SetPublisher {
+        publisher: Option<Publisher>,
+    },
+    SetFares {
+        fares: Fares,
     },
 
     AddStop {
@@ -990,11 +1012,19 @@ fn apply_one(net: &mut Network, edit: &NetworkEdit) -> Result<Option<CreatedEnti
                 .ok_or_else(|| format!("unknown pattern trips {id}"))?;
             let ids: std::collections::BTreeSet<&str> =
                 pt.trips.iter().map(|t| t.id.as_str()).collect();
-            if let Some((b, _)) = net
-                .blocks
+            // A trip that another row also holds stays reachable, so a block
+            // that names it keeps a live reference.
+            let elsewhere: std::collections::BTreeSet<&str> = net
+                .pattern_trips
                 .iter()
-                .find(|(_, b)| b.trips.iter().any(|t| ids.contains(t.trip.as_str())))
-            {
+                .filter(|(other, _)| *other != id)
+                .flat_map(|(_, p)| p.trips.iter().map(|t| t.id.as_str()))
+                .collect();
+            if let Some((b, _)) = net.blocks.iter().find(|(_, b)| {
+                b.trips.iter().any(|t| {
+                    ids.contains(t.trip.as_str()) && !elsewhere.contains(t.trip.as_str())
+                })
+            }) {
                 return Err(format!("pattern trips {id} have trips in block {b}"));
             }
             net.pattern_trips.remove(id);
@@ -1006,6 +1036,51 @@ fn apply_one(net: &mut Network, edit: &NetworkEdit) -> Result<Option<CreatedEnti
             exists(net.blocks.contains_key(id), "block", id)?;
             net.blocks.remove(id);
         }
+        NetworkEdit::UpsertAlignment { id, alignment } => {
+            net.alignments.insert(id.clone(), alignment.clone());
+        }
+        NetworkEdit::RemoveAlignment { id } => {
+            exists(net.alignments.contains_key(id), "alignment", id)?;
+            if let Some((p, _)) = net
+                .patterns
+                .iter()
+                .find(|(_, p)| p.alignment.as_ref() == Some(id))
+            {
+                return Err(format!("alignment {id} is run by pattern {p}"));
+            }
+            net.alignments.remove(id);
+        }
+        NetworkEdit::UpsertOperator { id, operator } => {
+            net.operators.insert(id.clone(), operator.clone());
+        }
+        NetworkEdit::RemoveOperator { id } => {
+            exists(net.operators.contains_key(id), "operator", id)?;
+            if let Some((r, _)) = net
+                .routes
+                .iter()
+                .find(|(_, r)| r.operator.as_ref() == Some(id))
+            {
+                return Err(format!("operator {id} runs route {r}"));
+            }
+            if let Some((f, _)) = net
+                .fares
+                .zone_fares
+                .iter()
+                .find(|(_, f)| f.operator.as_ref() == Some(id))
+            {
+                return Err(format!("operator {id} sets fare {f}"));
+            }
+            if net
+                .attributions
+                .iter()
+                .any(|a| matches!(&a.scope, Some(AttributionScope::Operator(o)) if o == id))
+            {
+                return Err(format!("operator {id} is named by an attribution"));
+            }
+            net.operators.remove(id);
+        }
+        NetworkEdit::SetPublisher { publisher } => net.publisher = publisher.clone(),
+        NetworkEdit::SetFares { fares } => net.fares = fares.clone(),
         _ => {
             unreachable!("gestures apply in apply_gesture; draw_alignment in apply_edits_reporting")
         }

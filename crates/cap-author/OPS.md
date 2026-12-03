@@ -36,8 +36,17 @@ Plan and name:
 
 Whole entities:
 
-- `upsert_stop`, `upsert_route`, `upsert_pattern`, `upsert_service_type`, `upsert_pattern_trips`, `upsert_block`: put the whole entity under its id. An entity with that id is replaced. To change one, read it from the document, change it, and send it back.
-- `remove_stop`, `remove_route`, `remove_pattern`, `remove_service_type`, `remove_pattern_trips`, `remove_block`: remove the entity. A removal is refused while something references the entity.
+- `upsert_stop`, `upsert_route`, `upsert_pattern`, `upsert_service_type`, `upsert_pattern_trips`, `upsert_block`, `upsert_alignment`, `upsert_operator`: put the whole entity under its id. An entity with that id is replaced. To change one, read it from the document, change it, and send it back.
+  - `upsert_alignment` keeps each point's published `distance`, and changes no pattern.
+  - An operator's id is its `agency_id`.
+- `remove_stop`, `remove_route`, `remove_pattern`, `remove_service_type`, `remove_pattern_trips`, `remove_block`, `remove_alignment`, `remove_operator`: remove the entity. A removal is refused while something references the entity.
+  - A block that names a trip of the pattern trips refuses their removal, unless another row of pattern trips holds a trip with that id. So a trip moves to another row by an upsert of the new row, then the removal of the old one.
+  - A pattern names its alignment. A route, a zone fare, or an attribution names its operator.
+
+The feed's records:
+
+- `set_publisher {publisher}`: replace the publisher record (`feed_info.txt`) whole. `null` removes it.
+- `set_fares {fares}`: replace the fares whole. `{}` removes them.
 
 Trips:
 
@@ -82,6 +91,7 @@ Lines and stops of a pattern:
   - `all`: the alignment that the pattern runs is redrawn, so every pattern on it moves. A pattern with no alignment gets a new one, as with `one`.
   - The redrawn patterns are reported in `touched`.
   - Their stop distances keep their meters, but stop claiming to be published.
+  - The points carry no published distance. `upsert_alignment` writes a line with its distances.
 - `insert_pattern_stop {pattern, stop, index?}`: add a visit to `stop` before visit `index`. The default is the last stop. The new visit is halfway along that leg. It is not a timepoint, and it is unscheduled on every trip. The endpoints stay the endpoints.
 - `remove_pattern_stop {pattern, index}`, `toggle_timepoint {pattern, index}`: change a middle visit only. Every timing profile and every trip's times stay aligned.
   - A new timepoint takes its neighbours' midpoint in each profile. Each trip is scheduled there where it ran.

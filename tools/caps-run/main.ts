@@ -81,7 +81,13 @@ function parseArgs(argv: string[]): SessionArgs & { capability: string } {
     } else if (arg === "--ask") step("ask", argv[++i] ?? usage());
     else if (arg === "--post") step("post", { url: argv[++i] ?? usage(), ref: argv[++i] ?? usage() });
     else if (arg === "--cap") current = argv[++i] ?? usage();
-    else if (arg === "--as") pendingName = argv[++i] ?? usage();
+    else if (arg === "--as") {
+      const name = argv[++i] ?? usage();
+      if (pendingName !== null) {
+        refuse(`--as ${name}: the step before it is still unnamed by --as ${pendingName}; one --as names one step`);
+      }
+      pendingName = name;
+    }
     else if (arg === "--timeout") out.timeout = Number(argv[++i]);
     else if (arg === "--full") out.full = true;
     else if (arg === "--print") out.prints.push(argv[++i] ?? usage());
@@ -103,7 +109,10 @@ function parseArgs(argv: string[]): SessionArgs & { capability: string } {
     else if (out.capability === null) out.capability = current = arg;
     else usage();
   }
-  if (!out.capability || pendingName !== null) usage();
+  if (pendingName !== null) {
+    refuse(`--as ${pendingName}: --as names the step after it (--load, --op, --ask, or --post); put it before that step`);
+  }
+  if (!out.capability) usage();
   return out as SessionArgs & { capability: string };
 }
 

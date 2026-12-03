@@ -131,7 +131,16 @@ fn edit_kinds() -> Vec<serde_json::Value> {
             "days": { "mon": false, "tue": false, "wed": false, "thu": false, "fri": false, "sat": false, "sun": false },
             "ranges": [], "exceptions": [ { "date": "2026-12-25", "state": "added" } ] } } }),
         json!({ "edit": "upsert_block", "id": "B3", "block": { "trips": [ { "trip": "t11" } ], "layovers": [] } }),
+        json!({ "edit": "upsert_alignment", "id": "al-50", "alignment": { "points": [
+            { "lat": 45.53, "lon": -73.53, "distance": 0.0 }, { "lat": 45.535, "lon": -73.535, "distance": 680.0 } ] } }),
+        json!({ "edit": "upsert_operator", "id": "night", "operator": {
+            "name": "Night Owl", "url": "https://example.org/night", "timezone": "America/Montreal" } }),
+        json!({ "edit": "set_publisher", "publisher": { "name": "Example Transit", "url": "https://example.org",
+            "language": "en", "contact_email": "gtfs@example.org" } }),
+        json!({ "edit": "set_fares", "fares": { "networks": { "LOCAL": { "name": "Local" } } } }),
         // Removals refuse while referenced. These name what nothing references.
+        json!({ "edit": "remove_alignment", "id": "al-50" }),
+        json!({ "edit": "remove_operator", "id": "night" }),
         json!({ "edit": "remove_block", "id": "B3" }),
         json!({ "edit": "remove_service_type", "id": "XMAS" }),
         json!({ "edit": "remove_stop", "id": "E" }),
